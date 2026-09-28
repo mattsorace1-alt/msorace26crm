@@ -1,0 +1,155 @@
+// Manage Lists (BUILD_SPEC §0 rule 9). Effective options for the four
+// user-editable master lists = seed defaults ∪ values in use on real
+// records ∪ extra, minus deleted.
+import { v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import {
+  DEFAULT_TAGS,
+  DEFAULT_TENANTS,
+  PROPERTY_TYPES,
+  PROPERTY_SUBTYPES,
+  ACCOUNT_CONTACT_TYPES,
+} from "../lib/constants";
+
+export type ListName = "tags" | "tenants" | "propertyTypes" | "subtypes" | "types";
+const LIST_NAMES: ListName[] = ["tags", "tenants", "propertyTypes", "subtypes", "types"];
+
+function seedFor(name: ListName): string[] {
+  switch (name) {
+    case "tags":
+      return DEFAULT_TAGS;
+    case "tenants":
+      return DEFAULT_TENANTS;
+    case "propertyTypes":
+      return PROPERTY_TYPES;
+    case "subtypes":
+      return PROPERTY_SUBTYPES;
+    case "types":
+      return ACCOUNT_CONTACT_TYPES;
+  }
+}
+
+async function inUseFor(ctx: { db: any }, name: ListName): Promise<string[]> {
+  if (name === "tags") {
+    const contacts = await ctx.db.query("contacts").collect();
+    const set = new Set<string>();
+    for (const c of contacts) for (const t of c.tags ?? []) set.add(t);
+    return Array.from(set);
+  }
+  if (name === "types") {
+    // Type is shared/synced between a contact and its linked account (rule
+    // 8), but the contact side is authoritative, so scanning contacts alone
+    // captures every value actually in use.
+    const contacts = await ctx.db.query("contacts").collect();
+    const set = new Set<string>();
+    for (const c of contacts) if (c.type) set.add(c.type);
+    return Array.from(set);
+  }
+  const deals = await ctx.db.query("deals").collect();
+  const field = name === "tenants" ? "tenant" : name === "propertyTypes" ? "propertyType" : "subtype";
+  const set = new Set<string>();
+  for (const d of deals) if (d[field]) set.add(d[field]);
+  return Array.from(set);
+}
+
+async function getRow(ctx: { db: any }, name: ListName) {
+  return await ctx.db
+    .query("lists")
+    .withIndex("by_name", (q: any) => q.eq("name", name))
+    .unique();
+}
+
+export const getMasterLists = query({
+  args: {},
+  handler: async (ctx) => {
+    const result: Record<ListName, string[]> = { tags: [], tenants: [], propertyTypes: [], subtypes: [], types: [] };
+    for (const name of LIST_NAMES) {
+      const row = await getRow(ctx, name);
+      const extra: string[] = row?.extra ?? [];
+      const deleted = new Set<string>(row?.deleted ?? []);
+      const inUse = await inUseFor(ctx, name);
+      const union = new Set<string>([...seedFor(name), ...inUse, ...extra]);
+      for (const d of deleted) union.delete(d);
+      result[name] = Array.from(union).sort();
+    }
+    return result;
+  },
+});
+
+export const addListValue = mutation({
+  args: { name: v.string(), value: v.string() },
+  handler: async (ctx, { name, value }) => {
+    const listName = name as ListName;
+    const row = await getRow(ctx, listName);
+    const v2 = value.trim();
+    if (!v2) return;
+    if (row) {
+      const extra = Array.from(new Set([...(row.extra ?? []), v2]));
+      const deleted = (row.deleted ?? []).filter((d: string) => d !== v2);
+      await ctx.db.patch(row._id, { extra, deleted });
+    } else {
+      await ctx.db.insert("lists", { name: listName, extra: [v2], deleted: [] });
+    }
+  },
+});
+
+// Returns how many records currently use this value, so the UI can show a
+// confirm dialog stating the impact before deleting.
+export const listValueImpact = query({
+  args: { name: v.string(), value: v.string() },
+  handler: async (ctx, { name, value }) => {
+    const listName = name as ListName;
+    if (listName === "tags") {
+      const contacts = await ctx.db.query("contacts").collect();
+      return contacts.filter((c) => (c.tags ?? []).includes(value)).length;
+    }
+    if (listName === "types") {
+      const contacts = await ctx.db.query("contacts").collect();
+      return contacts.filter((c) => c.type === value).length;
+    }
+    const field = listName === "tenants" ? "tenant" : listName === "propertyTypes" ? "propertyType" : "subtype";
+    const deals = await ctx.db.query("deals").collect();
+    return deals.filter((d: any) => d[field] === value).length;
+  },
+});
+
+export const deleteListValue = mutation({
+  args: { name: v.string(), value: v.string() },
+  handler: async (ctx, { name, value }) => {
+    const listName = name as ListName;
+    const row = await getRow(ctx, listName);
+    const extra = (row?.extra ?? []).filter((v2: string) => v2 !== value);
+    const deleted = Array.from(new Set([...(row?.deleted ?? []), value]));
+    if (row) await ctx.db.patch(row._id, { extra, deleted });
+    else await ctx.db.insert("lists", { name: listName, extra: [], deleted });
+
+    // Cascade: clear the value off every record currently using it.
+    if (listName === "tags") {
+      const contacts = await ctx.db.query("contacts").collect();
+      for (const c of contacts) {
+        if ((c.tags ?? []).includes(value)) {
+          await ctx.db.patch(c._id, { tags: c.tags!.filter((t: string) => t !== value) });
+        }
+      }
+    } else if (listName === "types") {
+      // Type is shared/synced between a contact and its account (rule 8) —
+      // clear it on both sides.
+      const contacts = await ctx.db.query("contacts").collect();
+      for (const c of contacts) {
+        if (c.type === value) await ctx.db.patch(c._id, { type: undefined });
+      }
+      const accounts = await ctx.db.query("accounts").collect();
+      for (const a of accounts) {
+        if (a.type === value) await ctx.db.patch(a._id, { type: undefined });
+      }
+    } else {
+      const field = listName === "tenants" ? "tenant" : listName === "propertyTypes" ? "propertyType" : "subtype";
+      const deals = await ctx.db.query("deals").collect();
+      for (const d of deals) {
+        if ((d as any)[field] === value) {
+          await ctx.db.patch(d._id, { [field]: undefined });
+        }
+      }
+    }
+  },
+});

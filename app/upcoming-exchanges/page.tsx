@@ -1,0 +1,256 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { Id } from "@/convex/_generated/dataModel";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import Modal from "@/components/Modal";
+import EntityCombobox from "@/components/EntityCombobox";
+import QuickContactForm from "@/components/QuickContactForm";
+import ResizableTh from "@/components/ResizableTh";
+import { InlineDate, InlineSelect, InlineText } from "@/components/InlineEdit";
+import { withBack } from "@/components/BackLink";
+import { UPX_STATUSES } from "@/lib/constants";
+import { useColumnWidths } from "@/lib/useColumnWidths";
+
+const UPX_COL_DEFAULTS = [143, 117, 182, 104, 104, 78, 130, 156, 208, 1];
+
+function ltv(debtAmount: number | undefined, estValue: number | undefined) {
+  if (!debtAmount || !estValue) return undefined;
+  return Math.round((debtAmount / estValue) * 100 * 10) / 10;
+}
+
+export default function UpcomingExchangesPage() {
+  const rows = useQuery(api.upcomingExchanges.list);
+  const contacts = useQuery(api.contacts.list);
+  const update = useMutation(api.upcomingExchanges.update);
+  const remove = useMutation(api.upcomingExchanges.remove);
+  const convert = useMutation(api.upcomingExchanges.convertToActive);
+  const router = useRouter();
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("upcoming-exchanges", UPX_COL_DEFAULTS);
+  const [addOpen, setAddOpen] = useState(false);
+  const statusOptions = Array.from(new Set([...UPX_STATUSES, ...(rows ?? []).map((r) => r.status)]));
+
+  return (
+    <div>
+      <div className="flex items-start justify-between mb-6">
+        <div>
+          <h1 className="page-title">Upcoming 1031 Exchanges</h1>
+          <p className="page-subtitle">Prospecting list for clients who haven&apos;t started a 1031 yet.</p>
+        </div>
+        <button onClick={() => setAddOpen(true)} className="btn-primary">+ Add</button>
+      </div>
+
+      <div className="crm-table-wrap scrollable" ref={wrapRef}>
+        <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
+          <colgroup>
+            {colWidths.map((w, i) => <col key={i} style={{ width: `${w}${widthUnit}` }} />)}
+          </colgroup>
+          <thead>
+            <tr>
+              <ResizableTh index={0} onResizeStart={startResize}>Contact</ResizableTh>
+              <ResizableTh index={1} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={2} onResizeStart={startResize}>Property They Own</ResizableTh>
+              <ResizableTh index={3} onResizeStart={startResize}>Est. Value</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Debt</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>LTV</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>Expected Timing</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>Status</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>Notes</ResizableTh>
+              <ResizableTh index={-1} className="row-actions"></ResizableTh>
+            </tr>
+          </thead>
+          <tbody>
+            {(rows ?? []).map((r) => (
+              <tr key={r._id} className="group">
+                <td>
+                  {r.clientContactId ? (
+                    <Link href={withBack(`/contacts/${r.clientContactId}`, "/upcoming-exchanges")} className="hover:underline" style={{ color: "var(--text)" }}>
+                      {r.contactName}
+                    </Link>
+                  ) : "—"}
+                </td>
+                <td className="text-slate-500">{r.lastContacted ? new Date(r.lastContacted).toLocaleDateString() : "—"}</td>
+                <td><InlineText value={r.property ?? ""} onCommit={(property) => update({ id: r._id, property })} placeholder="—" /></td>
+                <td>
+                  <input
+                    type="number" className="inline-cell" defaultValue={r.estValue ?? ""}
+                    onBlur={(e) => update({ id: r._id, estValue: e.target.value ? Number(e.target.value) : undefined })}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number" className="inline-cell" defaultValue={r.debtAmount ?? ""}
+                    onBlur={(e) => update({ id: r._id, debtAmount: e.target.value ? Number(e.target.value) : undefined })}
+                  />
+                </td>
+                <td className="text-slate-500">{ltv(r.debtAmount, r.estValue) !== undefined ? `${ltv(r.debtAmount, r.estValue)}%` : "—"}</td>
+                <td><InlineDate value={r.expectedTiming} onCommit={(expectedTiming) => update({ id: r._id, expectedTiming })} /></td>
+                <td><InlineSelect value={r.status} options={statusOptions} onCommit={(status) => update({ id: r._id, status })} createLabel="status" /></td>
+                <td><InlineText value={r.notes ?? ""} onCommit={(notes) => update({ id: r._id, notes })} placeholder="—" /></td>
+                <td className="row-actions">
+                  <div className="row-actions-float">
+                    <button
+                      className="btn-text"
+                      onClick={async () => { const newId = await convert({ id: r._id }); if (newId) router.push("/exchanges"); }}
+                    >
+                      → Convert to Active
+                    </button>
+                    <button className="btn-danger-text" onClick={() => remove({ id: r._id })}>Delete</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {(rows ?? []).length === 0 && (
+              <tr><td colSpan={10} className="text-center text-slate-400 py-6">None yet.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <AddUpcomingModal open={addOpen} onClose={() => setAddOpen(false)} contacts={contacts ?? []} />
+    </div>
+  );
+}
+
+function AddUpcomingModal({ open, onClose, contacts }: { open: boolean; onClose: () => void; contacts: any[] }) {
+  const create = useMutation(api.upcomingExchanges.create);
+  const createContact = useMutation(api.contacts.create);
+  const createCompany = useMutation(api.accounts.create);
+  const companies = useQuery(api.accounts.list);
+
+  const [clientContactId, setClientContactId] = useState<string | null>(null);
+  const [property, setProperty] = useState("");
+  const [estValue, setEstValue] = useState("");
+  const [debtAmount, setDebtAmount] = useState("");
+  const [expectedTiming, setExpectedTiming] = useState("");
+  const [status, setStatus] = useState(UPX_STATUSES[0]);
+  const [notes, setNotes] = useState("");
+  const [quickContactOpen, setQuickContactOpen] = useState(false);
+  const [quickContactName, setQuickContactName] = useState("");
+  const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
+  const [quickCompanyName, setQuickCompanyName] = useState("");
+
+  const contactItems = contacts.map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
+  const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
+
+  const ltvPreview = debtAmount && estValue && Number(estValue) > 0
+    ? `${((Number(debtAmount) / Number(estValue)) * 100).toFixed(1)}%`
+    : "";
+
+  function close() {
+    setClientContactId(null);
+    setProperty(""); setEstValue(""); setDebtAmount(""); setExpectedTiming("");
+    setStatus(UPX_STATUSES[0]); setNotes("");
+    onClose();
+  }
+
+  return (
+    <Modal open={open} onClose={close} title="Add upcoming exchange" xl>
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="field-label">Client</label>
+            <EntityCombobox
+              items={contactItems}
+              value={clientContactId}
+              onSelect={setClientContactId}
+              onCreateNew={(query) => { setQuickContactName(query); setQuickContactOpen(true); }}
+              placeholder="Search contacts..."
+              createLabel="Contact"
+            />
+          </div>
+          <div>
+            <label className="field-label">Property They Currently Own (Planned Downleg)</label>
+            <input className="input" value={property} onChange={(e) => setProperty(e.target.value)} placeholder='Address, or description' />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="field-label">Estimated Exchange Value ($)</label>
+            <input type="number" className="input" value={estValue} onChange={(e) => setEstValue(e.target.value)} />
+          </div>
+          <div>
+            <label className="field-label">Debt to replace ($) <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(0 is fine)</span></label>
+            <input type="number" className="input" value={debtAmount} onChange={(e) => setDebtAmount(e.target.value)} placeholder="0" />
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="field-label">LTV <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(calculated)</span></label>
+            <input type="text" className="input" value={ltvPreview} disabled />
+          </div>
+          <div>
+            <label className="field-label">Expected Timing of Downleg Sale</label>
+            <input type="date" className="input" value={expectedTiming} onChange={(e) => setExpectedTiming(e.target.value)} />
+          </div>
+          <div>
+            <label className="field-label">Status</label>
+            <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+              {UPX_STATUSES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="field-label">Notes</label>
+          <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button className="btn-secondary" onClick={close}>Back</button>
+          <button
+            className="btn-primary"
+            onClick={async () => {
+              await create({
+                clientContactId: (clientContactId as Id<"contacts">) || undefined,
+                property: property || undefined,
+                estValue: estValue ? Number(estValue) : undefined,
+                debtAmount: debtAmount ? Number(debtAmount) : undefined,
+                expectedTiming: expectedTiming || undefined,
+                status,
+                notes: notes || undefined,
+              });
+              close();
+            }}
+          >
+            Add
+          </button>
+        </div>
+      </div>
+
+      <Modal open={quickContactOpen} onClose={() => setQuickContactOpen(false)} title="New contact">
+        <QuickContactForm
+          initialName={quickContactName}
+          companies={companyItems}
+          onCreateAccount={(query) => { setQuickCompanyName(query); setQuickCompanyOpen(true); }}
+          onCancel={() => setQuickContactOpen(false)}
+          onCreate={async (name, cId) => {
+            const id = await createContact({ name, companyId: cId as Id<"accounts"> });
+            setClientContactId(id);
+            setQuickContactOpen(false);
+          }}
+        />
+      </Modal>
+      <Modal open={quickCompanyOpen} onClose={() => setQuickCompanyOpen(false)} title="New account">
+        <div className="space-y-3">
+          <label className="field-label">Account name</label>
+          <input className="input" autoFocus value={quickCompanyName} onChange={(e) => setQuickCompanyName(e.target.value)} />
+          <div className="flex justify-end gap-2 pt-2">
+            <button className="btn-secondary" onClick={() => setQuickCompanyOpen(false)}>Back</button>
+            <button
+              className="btn-primary"
+              onClick={async () => {
+                if (!quickCompanyName.trim()) return;
+                await createCompany({ name: quickCompanyName.trim() });
+                setQuickCompanyOpen(false);
+              }}
+            >
+              Create
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </Modal>
+  );
+}

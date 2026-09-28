@@ -1,0 +1,249 @@
+import { v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import { cascadeOnDealDelete, crossPostNote, newId, lastContactedForContactOrAccount } from "./helpers";
+import type { Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
+
+function deriveCapRate(noi: number | undefined, price: number | undefined) {
+  if (!noi || !price) return undefined;
+  return Math.round((noi / price) * 100 * 100) / 100;
+}
+
+// Keeps a Task in sync with a listing's expiration date — created the first
+// time a date is set, re-dated/re-labeled on every change, and cleared out
+// entirely (task deleted) if the date is removed.
+async function syncListingExpirationTask(
+  ctx: MutationCtx,
+  taskId: Id<"tasks"> | undefined,
+  due: string | undefined,
+  desc: string,
+  contactId: Id<"contacts"> | undefined
+): Promise<Id<"tasks"> | undefined> {
+  if (!due) {
+    if (taskId) await ctx.db.delete(taskId).catch(() => {});
+    return undefined;
+  }
+  if (taskId) {
+    const existing = await ctx.db.get(taskId);
+    if (existing) {
+      await ctx.db.patch(taskId, { due, desc, contactId });
+      return taskId;
+    }
+  }
+  return await ctx.db.insert("tasks", {
+    desc,
+    due,
+    priority: "Medium",
+    done: false,
+    contactId,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export const list = query({
+  args: {},
+  handler: async (ctx) => {
+    const deals = await ctx.db.query("deals").order("desc").collect();
+    return await Promise.all(
+      deals.map(async (d) => ({
+        ...d,
+        lastContacted: await lastContactedForContactOrAccount(ctx, d.contactId, d.accountId),
+      }))
+    );
+  },
+});
+
+export const get = query({
+  args: { id: v.id("deals") },
+  handler: async (ctx, { id }) => {
+    const deal = await ctx.db.get(id);
+    if (!deal) return null;
+    const contact = deal.contactId ? await ctx.db.get(deal.contactId) : null;
+    const account = deal.accountId ? await ctx.db.get(deal.accountId) : null;
+    return { ...deal, contactName: contact?.name ?? "", accountName: account?.name ?? "" };
+  },
+});
+
+export const byContact = query({
+  args: { contactId: v.id("contacts") },
+  handler: async (ctx, { contactId }) =>
+    await ctx.db.query("deals").withIndex("by_contact", (q) => q.eq("contactId", contactId)).collect(),
+});
+
+export const byAccount = query({
+  args: { accountId: v.id("accounts") },
+  handler: async (ctx, { accountId }) =>
+    await ctx.db.query("deals").withIndex("by_account", (q) => q.eq("accountId", accountId)).collect(),
+});
+
+export const checkDuplicateAddress = query({
+  args: { address: v.string(), excludeId: v.optional(v.id("deals")) },
+  handler: async (ctx, { address, excludeId }) => {
+    const a = address.trim().toLowerCase();
+    if (!a) return false;
+    const all = await ctx.db.query("deals").collect();
+    return all.some((d) => d._id !== excludeId && (d.address ?? "").trim().toLowerCase() === a);
+  },
+});
+
+export const create = mutation({
+  args: {
+    property: v.optional(v.string()),
+    address: v.string(),
+    city: v.optional(v.string()),
+    state: v.optional(v.string()),
+    zip: v.optional(v.string()),
+    yearBuilt: v.optional(v.number()),
+    lotSize: v.optional(v.number()),
+    buildingSize: v.optional(v.number()),
+    tenant: v.optional(v.string()),
+    franchisee: v.optional(v.string()),
+    propertyType: v.optional(v.string()),
+    subtype: v.optional(v.string()),
+    leaseType: v.optional(v.string()),
+    leaseExpiration: v.optional(v.string()),
+    dealType: v.optional(v.string()),
+    stage: v.string(),
+    side: v.optional(v.string()),
+    targetClose: v.optional(v.string()),
+    contactId: v.id("contacts"), // required (rule 6)
+    accountId: v.id("accounts"), // required (rule 6)
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, { notes, ...args }) => {
+    const notesLog = notes?.trim() ? [{ id: newId(), date: new Date().toISOString(), text: notes.trim() }] : [];
+    return await ctx.db.insert("deals", { ...args, notesLog, createdAt: new Date().toISOString() });
+  },
+});
+
+export const update = mutation({
+  args: {
+    id: v.id("deals"),
+    property: v.optional(v.string()),
+    address: v.optional(v.string()),
+    city: v.optional(v.string()),
+    state: v.optional(v.string()),
+    zip: v.optional(v.string()),
+    yearBuilt: v.optional(v.number()),
+    lotSize: v.optional(v.number()),
+    buildingSize: v.optional(v.number()),
+    tenant: v.optional(v.string()),
+    franchisee: v.optional(v.string()),
+    propertyType: v.optional(v.string()),
+    subtype: v.optional(v.string()),
+    leaseType: v.optional(v.string()),
+    leaseExpiration: v.optional(v.string()),
+    dealType: v.optional(v.string()),
+    stage: v.optional(v.string()),
+    side: v.optional(v.string()),
+    targetClose: v.optional(v.string()),
+    contactId: v.optional(v.id("contacts")),
+    accountId: v.optional(v.id("accounts")),
+    listingExpiration: v.optional(v.string()),
+    price: v.optional(v.number()),
+    noi: v.optional(v.number()),
+    leaseTermAtListing: v.optional(v.string()),
+  },
+  handler: async (ctx, { id, ...rest }) => {
+    const patch: Record<string, unknown> = { ...rest };
+    if ("price" in rest || "noi" in rest) {
+      const deal = await ctx.db.get(id);
+      const price = "price" in rest ? rest.price : deal?.price;
+      const noi = "noi" in rest ? rest.noi : deal?.noi;
+      patch.capRate = deriveCapRate(noi, price);
+    }
+    if ("listingExpiration" in rest) {
+      const deal = await ctx.db.get(id);
+      const contactId = "contactId" in rest ? rest.contactId : deal?.contactId;
+      const label = ("tenant" in rest ? rest.tenant : deal?.tenant) || deal?.property || deal?.address || "Property";
+      patch.listingExpirationTaskId = await syncListingExpirationTask(
+        ctx, deal?.listingExpirationTaskId, rest.listingExpiration, `Listing Expiration — ${label}`, contactId
+      );
+    }
+    await ctx.db.patch(id, patch);
+  },
+});
+
+export const remove = mutation({
+  args: { id: v.id("deals") },
+  handler: async (ctx, { id }) => {
+    const existing = await ctx.db.get(id);
+    if (existing?.listingExpirationTaskId) await ctx.db.delete(existing.listingExpirationTaskId).catch(() => {});
+    await cascadeOnDealDelete(ctx, id);
+    await ctx.db.delete(id);
+  },
+});
+
+export const setCoords = mutation({
+  args: { id: v.id("deals"), lat: v.number(), lng: v.number() },
+  handler: async (ctx, { id, lat, lng }) => {
+    await ctx.db.patch(id, { lat, lng });
+  },
+});
+
+// "Create Listing" action — flips isListing on and snapshots the lease term
+// at that moment (frozen after, editable/overridable at creation only).
+export const createListing = mutation({
+  args: {
+    id: v.id("deals"),
+    listingExpiration: v.optional(v.string()),
+    leaseExpiration: v.optional(v.string()),
+    price: v.optional(v.number()),
+    noi: v.optional(v.number()),
+    leaseTermAtListing: v.optional(v.string()),
+  },
+  handler: async (ctx, { id, price, noi, ...rest }) => {
+    const deal = await ctx.db.get(id);
+    const finalPrice = price ?? deal?.price;
+    const finalNoi = noi ?? deal?.noi;
+    const label = deal?.tenant || deal?.property || deal?.address || "Property";
+    const listingExpirationTaskId = await syncListingExpirationTask(
+      ctx, deal?.listingExpirationTaskId, rest.listingExpiration, `Listing Expiration — ${label}`, deal?.contactId
+    );
+    await ctx.db.patch(id, {
+      isListing: true,
+      price: finalPrice,
+      noi: finalNoi,
+      capRate: deriveCapRate(finalNoi, finalPrice),
+      ...rest,
+      listingExpirationTaskId,
+    });
+  },
+});
+
+// ---------- Dated notes log (cross-posts to linked contact, rule 10) ----------
+export const addNote = mutation({
+  args: { id: v.id("deals"), text: v.string() },
+  handler: async (ctx, { id, text }) => {
+    const deal = await ctx.db.get(id);
+    if (!deal || !text.trim()) return;
+    const notesLog = deal.notesLog ?? [];
+    await ctx.db.patch(id, { notesLog: [...notesLog, { id: newId(), date: new Date().toISOString(), text }] });
+    const label = deal.tenant || deal.property || deal.address || "Property";
+    await crossPostNote(ctx, deal.contactId, text, `via ${label} (Property)`);
+  },
+});
+
+export const updateNote = mutation({
+  args: { id: v.id("deals"), noteId: v.string(), text: v.string() },
+  handler: async (ctx, { id, noteId, text }) => {
+    const deal = await ctx.db.get(id);
+    if (!deal) return;
+    const existing = (deal.notesLog ?? []).find((n) => n.id === noteId);
+    const changed = existing && existing.text !== text;
+    await ctx.db.patch(id, { notesLog: (deal.notesLog ?? []).map((n) => (n.id === noteId ? { ...n, text } : n)) });
+    if (changed) {
+      const label = deal.tenant || deal.property || deal.address || "Property";
+      await crossPostNote(ctx, deal.contactId, text, `via ${label} (Property)`);
+    }
+  },
+});
+
+export const removeNote = mutation({
+  args: { id: v.id("deals"), noteId: v.string() },
+  handler: async (ctx, { id, noteId }) => {
+    const deal = await ctx.db.get(id);
+    if (!deal) return;
+    await ctx.db.patch(id, { notesLog: (deal.notesLog ?? []).filter((n) => n.id !== noteId) });
+  },
+});

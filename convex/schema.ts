@@ -1,0 +1,235 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+const noteEntry = v.object({
+  id: v.string(),
+  date: v.string(),
+  subject: v.optional(v.string()),
+  text: v.string(),
+  source: v.optional(v.string()),
+});
+
+const activityEntry = v.object({
+  id: v.string(),
+  date: v.string(),
+  type: v.string(), // "Call" | "Email"
+  subject: v.optional(v.string()),
+  note: v.string(),
+  source: v.optional(v.string()),
+  // Outlook message id (or similar) for imported entries — lets an import
+  // run be re-run safely without double-logging the same email.
+  externalId: v.optional(v.string()),
+});
+
+const dealNoteEntry = v.object({
+  id: v.string(),
+  date: v.string(),
+  text: v.string(),
+});
+
+export default defineSchema({
+  contacts: defineTable({
+    name: v.string(),
+    tags: v.optional(v.array(v.string())), // Contact Group, multi-select
+    type: v.optional(v.string()), // synced with linked account, see rule 8/accounts
+    companyId: v.optional(v.id("accounts")), // required at creation (rule 7)
+    company: v.optional(v.string()), // legacy cached label, prefer live lookup
+    email: v.optional(v.string()),
+    email2: v.optional(v.string()),
+    phone: v.optional(v.string()), // mobile
+    officePhone: v.optional(v.string()),
+    address: v.optional(v.string()),
+    city: v.optional(v.string()),
+    state: v.optional(v.string()),
+    zip: v.optional(v.string()),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    notes: v.optional(v.string()), // Contact Summary
+    notesLog: v.optional(v.array(noteEntry)),
+    activityLog: v.optional(v.array(activityEntry)),
+    createdAt: v.string(),
+  })
+    .index("by_company", ["companyId"])
+    .index("by_name", ["name"])
+    .index("by_state", ["state"]),
+
+  accounts: defineTable({
+    name: v.string(),
+    type: v.optional(v.string()), // read-only in UI, set from Contact side
+    phone: v.optional(v.string()),
+    website: v.optional(v.string()),
+    address: v.optional(v.string()),
+    city: v.optional(v.string()),
+    state: v.optional(v.string()),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    summary: v.optional(v.string()), // Account Summary
+    notes: v.optional(v.string()), // legacy free text
+    notesLog: v.optional(v.array(noteEntry)),
+    createdAt: v.string(),
+  })
+    .index("by_name", ["name"])
+    .index("by_state", ["state"]),
+
+  deals: defineTable({
+    property: v.optional(v.string()), // Property Description
+    address: v.optional(v.string()),
+    city: v.optional(v.string()),
+    state: v.optional(v.string()),
+    zip: v.optional(v.string()),
+    yearBuilt: v.optional(v.number()),
+    lotSize: v.optional(v.number()),
+    buildingSize: v.optional(v.number()),
+    tenant: v.optional(v.string()),
+    franchisee: v.optional(v.string()),
+    propertyType: v.optional(v.string()),
+    subtype: v.optional(v.string()),
+    leaseType: v.optional(v.string()),
+    leaseExpiration: v.optional(v.string()),
+    dealType: v.optional(v.string()),
+    stage: v.string(),
+    side: v.optional(v.string()),
+    targetClose: v.optional(v.string()),
+    contactId: v.optional(v.id("contacts")), // required (rule 6)
+    accountId: v.optional(v.id("accounts")), // required (rule 6)
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    notesLog: v.optional(v.array(dealNoteEntry)),
+    // Listing fields — only meaningful once isListing is true
+    isListing: v.optional(v.boolean()),
+    listingExpiration: v.optional(v.string()),
+    listingExpirationTaskId: v.optional(v.id("tasks")),
+    price: v.optional(v.number()), // Purchase Price
+    noi: v.optional(v.number()),
+    capRate: v.optional(v.number()), // derived: noi / price * 100
+    leaseTermAtListing: v.optional(v.string()), // frozen snapshot
+    createdAt: v.string(),
+  })
+    .index("by_stage", ["stage"])
+    .index("by_tenant", ["tenant"])
+    .index("by_state", ["state"])
+    .index("by_contact", ["contactId"])
+    .index("by_account", ["accountId"]),
+
+  exchanges: defineTable({
+    clientContactId: v.optional(v.id("contacts")),
+    debtAmount: v.optional(v.number()),
+    relinquishedProperty: v.optional(v.string()),
+    relinquishedPrice: v.optional(v.number()),
+    relinquishedCloseDate: v.optional(v.string()),
+    replacementProperty: v.optional(v.string()),
+    replacementPrice: v.optional(v.number()),
+    replacementCloseDate: v.optional(v.string()),
+    deadline45: v.optional(v.string()),
+    deadline180: v.optional(v.string()), // derived: deadline45 + 135 days
+    status: v.string(),
+    notes: v.optional(v.string()),
+    deadline45TaskId: v.optional(v.id("tasks")),
+    deadline180TaskId: v.optional(v.id("tasks")),
+    createdAt: v.string(),
+  }).index("by_contact", ["clientContactId"]),
+
+  upcomingExchanges: defineTable({
+    clientContactId: v.optional(v.id("contacts")),
+    property: v.optional(v.string()),
+    estValue: v.optional(v.number()),
+    debtAmount: v.optional(v.number()),
+    expectedTiming: v.optional(v.string()),
+    status: v.string(),
+    notes: v.optional(v.string()),
+    expectedTimingTaskId: v.optional(v.id("tasks")),
+    createdAt: v.string(),
+  }).index("by_contact", ["clientContactId"]),
+
+  buyerNeeds: defineTable({
+    buyerContactId: v.optional(v.id("contacts")),
+    buyerNeedText: v.optional(v.string()),
+    geography: v.optional(v.array(v.string())),
+    propertyTypes: v.optional(v.array(v.string())),
+    status: v.string(),
+    notes: v.optional(v.string()),
+    createdAt: v.string(),
+  }).index("by_contact", ["buyerContactId"]),
+
+  bovs: defineTable({
+    dealId: v.id("deals"),
+    contactId: v.optional(v.id("contacts")),
+    accountId: v.optional(v.id("accounts")),
+    datePresented: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    followUpTaskId: v.optional(v.id("tasks")),
+    createdAt: v.string(),
+  })
+    .index("by_deal", ["dealId"])
+    .index("by_contact", ["contactId"])
+    .index("by_account", ["accountId"]),
+
+  listingActivity: defineTable({
+    dealId: v.id("deals"),
+    contactId: v.id("contacts"),
+    interestLevel: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    createdAt: v.string(),
+  })
+    .index("by_deal", ["dealId"])
+    .index("by_contact", ["contactId"]),
+
+  peFirms: defineTable({
+    firmName: v.optional(v.string()),
+    contactId: v.optional(v.id("contacts")),
+    investmentFocus: v.optional(v.string()),
+    geography: v.optional(v.string()),
+    fundSize: v.optional(v.string()),
+    lastContactDate: v.optional(v.string()),
+    status: v.string(),
+    notes: v.optional(v.string()),
+    createdAt: v.string(),
+  }),
+
+  tasks: defineTable({
+    desc: v.string(),
+    due: v.optional(v.string()),
+    dueTime: v.optional(v.string()),
+    priority: v.string(),
+    done: v.boolean(),
+    contactId: v.optional(v.id("contacts")),
+    dealId: v.optional(v.id("deals")),
+    accountId: v.optional(v.id("accounts")),
+    notes: v.optional(v.string()),
+    // Set only on tasks auto-created by the proactive buyer-match cron
+    // (convex/matching.ts) — "buyer-match" — so the daily scan can tell an
+    // already-surfaced match apart from an unrelated task that happens to
+    // reference the same deal/contact, and skip re-alerting on it.
+    source: v.optional(v.string()),
+    createdAt: v.string(),
+  })
+    .index("by_due", ["due"])
+    .index("by_done", ["done"]),
+
+  closings: defineTable({
+    borrower: v.optional(v.string()),
+    lender: v.optional(v.string()),
+    type: v.string(),
+    status: v.string(),
+    amount: v.optional(v.number()),
+    closeDate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    createdAt: v.string(),
+  }),
+
+  // Manage Lists (rule 9) — one row per list name.
+  lists: defineTable({
+    name: v.string(), // "tags" | "tenants" | "propertyTypes" | "subtypes"
+    extra: v.array(v.string()),
+    deleted: v.array(v.string()),
+  }).index("by_name", ["name"]),
+
+  files: defineTable({
+    storageId: v.id("_storage"),
+    name: v.string(),
+    dealId: v.optional(v.id("deals")),
+    contactId: v.optional(v.id("contacts")),
+  })
+    .index("by_deal", ["dealId"])
+    .index("by_contact", ["contactId"]),
+});

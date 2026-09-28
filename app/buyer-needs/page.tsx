@@ -1,0 +1,275 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { Id } from "@/convex/_generated/dataModel";
+import { useState } from "react";
+import Link from "next/link";
+import Modal from "@/components/Modal";
+import EntityCombobox from "@/components/EntityCombobox";
+import FullContactForm from "@/components/FullContactForm";
+import FullAccountForm from "@/components/FullAccountForm";
+import ResizableTh from "@/components/ResizableTh";
+import { InlineMultiSelect, InlineText } from "@/components/InlineEdit";
+import { withBack } from "@/components/BackLink";
+import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES } from "@/lib/constants";
+import { useColumnWidths } from "@/lib/useColumnWidths";
+import { downloadCSV } from "@/lib/csvExport";
+
+// Status (a full-width <select>, unlike the other tables' compact custom
+// dropdowns) is the last data column here, right against the actions
+// column — the floating hover-overlay used elsewhere would sit on top of
+// the select's own dropdown arrow. This one keeps a small reserved width
+// instead of floating, so the select stays fully clickable.
+const BN_COL_DEFAULTS = [156, 130, 260, 208, 400, 130, 70];
+
+export default function BuyerNeedsPage() {
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("buyer-needs", BN_COL_DEFAULTS);
+  const items = useQuery(api.buyerNeeds.list);
+  const contacts = useQuery(api.contacts.list);
+  const update = useMutation(api.buyerNeeds.update);
+  const remove = useMutation(api.buyerNeeds.remove);
+  const upsertForContact = useMutation(api.buyerNeeds.upsertForContact);
+  const [search, setSearch] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+
+  // Keyword search against buyerNeedText — the primary use case (rule).
+  const filtered = (items ?? []).filter((b) =>
+    !search.trim() || (b.buyerNeedText ?? "").toLowerCase().includes(search.trim().toLowerCase())
+  );
+
+  const contactsWithoutNeed = (contacts ?? []).filter(
+    (c) => !(items ?? []).some((b) => b.buyerContactId === c._id)
+  );
+
+  return (
+    <div>
+      <div className="flex items-start justify-between mb-6">
+        <div>
+          <h1 className="page-title">Buyer Needs</h1>
+          <p className="page-subtitle">What buyers are actively looking for.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            className="input" style={{ maxWidth: "20rem" }}
+            placeholder="Search buyer need text..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button
+            className="btn-secondary whitespace-nowrap"
+            onClick={() =>
+              downloadCSV("buyer-needs", filtered, [
+                { header: "Contact", value: (b) => b.contactName ?? "" },
+                { header: "Last Contacted", value: (b) => b.lastContacted ?? "" },
+                { header: "Geography", value: (b) => (b.geography ?? []).join("; ") },
+                { header: "Type", value: (b) => (b.propertyTypes ?? []).join("; ") },
+                { header: "Buyer Need", value: (b) => b.buyerNeedText ?? "" },
+                { header: "Status", value: (b) => b.status },
+              ])
+            }
+          >
+            Export CSV
+          </button>
+          <button onClick={() => setAddOpen(true)} className="btn-primary whitespace-nowrap">
+            + Add buyer need
+          </button>
+        </div>
+      </div>
+
+      <div className="crm-table-wrap scrollable" ref={wrapRef}>
+        <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
+          <colgroup>
+            {colWidths.map((w, i) => <col key={i} style={{ width: `${w}${widthUnit}` }} />)}
+          </colgroup>
+          <thead>
+            <tr>
+              <ResizableTh index={0} onResizeStart={startResize}>Contact</ResizableTh>
+              <ResizableTh index={1} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={2} onResizeStart={startResize}>Geography</ResizableTh>
+              <ResizableTh index={3} onResizeStart={startResize}>Type</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Buyer Need</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Status</ResizableTh>
+              <ResizableTh index={-1}></ResizableTh>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((b) => (
+              <tr key={b._id} className="group">
+                <td className="font-medium">
+                  {b.buyerContactId ? (
+                    <Link href={withBack(`/contacts/${b.buyerContactId}`, "/buyer-needs")} className="hover:underline" style={{ color: "var(--text)" }}>
+                      {b.contactName}
+                    </Link>
+                  ) : "—"}
+                </td>
+                <td className="text-slate-500">{b.lastContacted ? new Date(b.lastContacted).toLocaleDateString() : "—"}</td>
+                <td>
+                  <InlineMultiSelect
+                    values={b.geography ?? []}
+                    options={GEOGRAPHY_OPTIONS}
+                    onCommit={(geography) => update({ id: b._id, geography })}
+                  />
+                </td>
+                <td>
+                  <InlineMultiSelect
+                    values={b.propertyTypes ?? []}
+                    options={BUYER_NEED_TYPES}
+                    onCommit={(propertyTypes) => update({ id: b._id, propertyTypes })}
+                  />
+                </td>
+                <td>
+                  <InlineText value={b.buyerNeedText ?? ""} onCommit={(buyerNeedText) => update({ id: b._id, buyerNeedText })} placeholder="—" />
+                </td>
+                <td>
+                  <select className="inline-cell" value={b.status} onChange={(e) => update({ id: b._id, status: e.target.value })}>
+                    {BN_STATUSES.map((s) => <option key={s}>{s}</option>)}
+                  </select>
+                </td>
+                <td className="text-right">
+                  <button className="btn-danger-text opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => remove({ id: b._id })}>Delete</button>
+                </td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr><td colSpan={7} className="text-center text-slate-400 py-6">No buyer needs logged yet.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <AddBuyerNeedModal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        contacts={contactsWithoutNeed}
+        onCreate={async (payload) => {
+          await upsertForContact(payload);
+          setAddOpen(false);
+        }}
+      />
+    </div>
+  );
+}
+
+function AddBuyerNeedModal({
+  open, onClose, contacts, onCreate,
+}: {
+  open: boolean;
+  onClose: () => void;
+  contacts: { _id: Id<"contacts">; name: string; companyName?: string }[];
+  onCreate: (payload: {
+    contactId: Id<"contacts">;
+    buyerNeedText?: string;
+    geography?: string[];
+    propertyTypes?: string[];
+    status?: string;
+    notes?: string;
+  }) => void;
+}) {
+  const companies = useQuery(api.accounts.list);
+
+  const [contactId, setContactId] = useState<string | null>(null);
+  const [geography, setGeography] = useState<string[]>([]);
+  const [propertyTypes, setPropertyTypes] = useState<string[]>([]);
+  const [buyerNeedText, setBuyerNeedText] = useState("");
+  const [status, setStatus] = useState(BN_STATUSES[0]);
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+  const [quickContactOpen, setQuickContactOpen] = useState(false);
+  const [quickContactName, setQuickContactName] = useState("");
+  const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
+  const [quickCompanyName, setQuickCompanyName] = useState("");
+  const [pendingAccountId, setPendingAccountId] = useState<string | null>(null);
+
+  const contactItems = contacts.map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
+
+  function close() {
+    setContactId(null); setGeography([]); setPropertyTypes([]); setBuyerNeedText(""); setStatus(BN_STATUSES[0]); setNotes(""); setError("");
+    setPendingAccountId(null);
+    onClose();
+  }
+
+  function save() {
+    if (!contactId) { setError("Pick a contact for this buyer need first."); return; }
+    setError("");
+    onCreate({ contactId: contactId as Id<"contacts">, buyerNeedText, geography, propertyTypes, status, notes });
+    close();
+  }
+
+  return (
+    <Modal open={open} onClose={close} title="Add buyer need">
+      <div className="space-y-3">
+        <div>
+          <label className="field-label">Contact (required)</label>
+          <EntityCombobox
+            items={contactItems}
+            value={contactId}
+            onSelect={setContactId}
+            onCreateNew={(query) => { setQuickContactName(query); setQuickContactOpen(true); }}
+            placeholder="Search contacts without a buyer need yet..."
+            createLabel="Contact"
+          />
+        </div>
+        <div>
+          <label className="field-label">Buyer Need <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(type it out — everything specific goes here)</span></label>
+          <textarea
+            className="input" rows={4}
+            placeholder='e.g. Likes blend and extends, vacant buildings, and low cap ground leases. Will do sale-leasebacks up to $15M.'
+            value={buyerNeedText}
+            onChange={(e) => setBuyerNeedText(e.target.value)}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="field-label">Geography <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(states + regions, pick as many)</span></label>
+            <InlineMultiSelect values={geography} options={GEOGRAPHY_OPTIONS} onCommit={setGeography} />
+          </div>
+          <div>
+            <label className="field-label">Property Type <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(pick as many)</span></label>
+            <InlineMultiSelect values={propertyTypes} options={BUYER_NEED_TYPES} onCommit={setPropertyTypes} />
+          </div>
+        </div>
+        <div>
+          <label className="field-label">Status</label>
+          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+            {BN_STATUSES.map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="field-label">Notes</label>
+          <textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+        {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button className="btn-secondary" onClick={close}>Cancel</button>
+          <button className="btn-primary" onClick={save}>Add buyer need</button>
+        </div>
+      </div>
+
+      <Modal open={quickContactOpen} onClose={() => setQuickContactOpen(false)} title="Add contact" xl>
+        <FullContactForm
+          initialName={quickContactName}
+          companies={companies ?? []}
+          pendingAccountId={pendingAccountId}
+          onCreateAccount={(query) => { setQuickCompanyName(query); setQuickCompanyOpen(true); }}
+          onBack={() => setQuickContactOpen(false)}
+          onCreate={(id) => {
+            setContactId(id);
+            setPendingAccountId(null);
+            setQuickContactOpen(false);
+          }}
+        />
+      </Modal>
+      <Modal open={quickCompanyOpen} onClose={() => setQuickCompanyOpen(false)} title="Add account" wide>
+        <FullAccountForm
+          initialName={quickCompanyName}
+          onBack={() => setQuickCompanyOpen(false)}
+          onCreate={(id) => {
+            setPendingAccountId(id);
+            setQuickCompanyOpen(false);
+          }}
+        />
+      </Modal>
+    </Modal>
+  );
+}

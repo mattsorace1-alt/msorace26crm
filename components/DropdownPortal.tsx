@@ -1,0 +1,61 @@
+"use client";
+
+import { createPortal } from "react-dom";
+import { useLayoutEffect, useState, RefObject } from "react";
+
+// Renders dropdown content into document.body at a fixed position anchored
+// to a trigger element, so it's never clipped by an ancestor's
+// `overflow: hidden` (e.g. .crm-table-wrap's rounded-corner clipping).
+export default function DropdownPortal({
+  anchorRef,
+  panelRef,
+  open,
+  children,
+  minWidth,
+}: {
+  anchorRef: RefObject<HTMLElement | null>;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  open: boolean;
+  children: React.ReactNode;
+  minWidth?: number;
+}) {
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    function update() {
+      const el = anchorRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const width = Math.max(rect.width, minWidth ?? 0);
+      // Keep the panel on-screen horizontally if the anchor sits near the
+      // right edge (e.g. last column of a wide table).
+      const left = Math.min(rect.left, window.innerWidth - width - 8);
+      setPos({ top: rect.bottom + 4, left: Math.max(8, left), width });
+    }
+    update();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [open, anchorRef, minWidth]);
+
+  if (!open || !pos || typeof document === "undefined") return null;
+
+  return createPortal(
+    // React bubbles portal events through the *React* tree, not the DOM
+    // tree — a click in here would otherwise reach ancestors like a table
+    // row's onClick (e.g. row-click-to-navigate) even though this div isn't
+    // a DOM descendant of the row at all. Stop it here, once, for everyone.
+    <div
+      ref={panelRef}
+      onClick={(e) => e.stopPropagation()}
+      style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width, zIndex: 1000 }}
+    >
+      {children}
+    </div>,
+    document.body
+  );
+}

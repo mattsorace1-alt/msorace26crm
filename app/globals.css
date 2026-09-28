@@ -1,0 +1,593 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #EEF1F4;
+  --panel: #FFFFFF;
+  --panel-2: #F7F8FA;
+  --text: #0F2135;
+  --text-dim: #5B6B82;
+  --text-dimmer: #8B98A8;
+  --border: #E3E7EC;
+  --border-soft: #EAEDF1;
+  --sidebar-bg: #0B3B37;
+  --sidebar-bg-2: #0E4A44;
+  --sidebar-border: rgba(255,255,255,0.10);
+  --sidebar-text: #E4F3EF;
+  --sidebar-text-dim: #9FC2BB;
+  --accent: #0B3B37;
+  --accent-mint: #7FE6CE;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  /* A long unbroken string (a pasted URL, a note with no spaces) should
+     wrap inside whatever box it's in rather than forcing that box — and
+     its scrollable ancestor — to scroll sideways. Inherited everywhere,
+     so this is a one-line fix for the whole app rather than a per-page one. */
+  overflow-wrap: break-word;
+}
+
+/* ---------- Buttons ---------- */
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13.5px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  transition: filter .12s;
+}
+.btn-primary:hover { filter: brightness(1.12); }
+.btn-primary:disabled { opacity: .4; filter: none; }
+
+.btn-secondary {
+  background: var(--panel);
+  color: var(--text-dim);
+  font-weight: 500;
+  font-size: 13.5px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: background .12s, color .12s;
+}
+.btn-secondary:hover { background: var(--panel-2); color: var(--text); }
+
+.btn-text {
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 500;
+  transition: color .12s;
+}
+.btn-text:hover { color: var(--text); }
+
+.btn-danger-text {
+  color: #C0392B;
+  font-size: 13px;
+  font-weight: 500;
+}
+.btn-danger-text:hover { color: #96281D; }
+
+.btn-danger {
+  background: #C0392B;
+  color: #fff;
+  font-weight: 600;
+  font-size: 13.5px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  transition: filter .12s;
+}
+.btn-danger:hover { filter: brightness(1.1); }
+
+/* ---------- Inline-edit cells ---------- */
+.inline-cell {
+  display: block;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: text;
+  transition: background .1s, border-color .1s;
+}
+.inline-cell:hover { background: var(--panel-2); }
+.inline-cell:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--accent);
+  cursor: auto;
+}
+.inline-cell-empty { color: var(--text-dimmer); font-style: italic; }
+
+/* In dense table rows, inline-cell stays subtle (bordered only on
+   hover/focus) so a grid of them doesn't turn into a wall of boxes. But
+   inside a detail/edit panel — one field per line, like a real form — that
+   subtlety just reads as "is this even editable?". .form-fields gives every
+   field inside it a persistent visible box instead. */
+.form-fields .inline-cell {
+  border-color: var(--border);
+  background: var(--panel-2);
+  margin: 0;
+}
+.form-fields .inline-cell:hover { background: #fff; border-color: var(--text-dimmer); }
+.form-fields .inline-cell:focus { background: #fff; border-color: var(--accent); }
+.form-fields input[type="date"].inline-cell,
+.form-fields select.inline-cell {
+  margin: 0;
+}
+
+.dropdown-panel {
+  position: absolute;
+  z-index: 30;
+  margin-top: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(15,33,53,0.16);
+  max-height: 240px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.dropdown-option {
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dropdown-option:hover, .dropdown-option-active { background: var(--panel-2); }
+.dropdown-option-create { color: #276350; font-weight: 600; border-top: 1px solid var(--border-soft); }
+
+/* Fixed, proportional-width table that never needs horizontal scroll —
+   used for Contacts (rule: long text wraps instead of overflowing). */
+.crm-table-fixed { table-layout: fixed; }
+.crm-table-fixed td, .crm-table-fixed th {
+  white-space: normal;
+  overflow-wrap: break-word;
+  vertical-align: top;
+}
+/* Trailing actions column (Edit/Delete/etc.) reserves ~no layout width of
+   its own — colgroup gives it a nominal sliver and this zeroes its
+   padding — so it never competes with the data columns for space. The
+   controls themselves float over the row's right edge as an overlay,
+   absolutely positioned off this now-empty cell, and only render on row
+   hover. Explicit class rather than :last-child since on tables where the
+   last column is real data (e.g. Listings' "Lease Term Remaining") that
+   column must keep behaving like a normal column. */
+.crm-table-fixed td.row-actions, .crm-table-fixed th.row-actions {
+  width: 0;
+  padding: 0;
+  position: relative;
+  overflow: visible;
+}
+.row-actions-float {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 4px 14px rgba(15,33,53,0.18);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s;
+  white-space: nowrap;
+  z-index: 2;
+}
+tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
+
+.collapsible-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  padding: 8px 0;
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-dim);
+  transition: background .12s, color .12s;
+}
+.icon-btn:hover { background: var(--panel-2); color: var(--text); }
+
+/* ---------- Activity quick-actions (Task/Note/Call/Email/AI) ----------
+   Colored per type using the same palette as the status pills, so a
+   glance at the row tells you what kind of action each button logs. */
+.activity-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s, box-shadow .12s, transform .12s;
+}
+.activity-btn:hover { box-shadow: 0 2px 8px rgba(15,33,53,0.1); transform: translateY(-1px); }
+.activity-btn:active { transform: translateY(0); }
+
+.activity-btn-task { background: #F5E8D3; color: #96601A; }
+.activity-btn-task:hover { background: #EFDCB6; }
+
+.activity-btn-note { background: #E7EAEE; color: #5B6B82; }
+.activity-btn-note:hover { background: #DBDFE5; }
+
+.activity-btn-call { background: #DBEEE6; color: #276350; }
+.activity-btn-call:hover { background: #C7E6D9; }
+
+.activity-btn-email { background: #DCE7F5; color: #2E5D91; }
+.activity-btn-email:hover { background: #C9DBF0; }
+
+.activity-btn-ai {
+  background: linear-gradient(135deg, rgba(127,230,206,0.35), rgba(11,59,55,0.08));
+  color: var(--accent);
+  border-color: rgba(127,230,206,0.6);
+}
+.activity-btn-ai:hover { background: linear-gradient(135deg, rgba(127,230,206,0.55), rgba(11,59,55,0.12)); }
+
+/* Show more/less on a truncated note or logged activity entry. */
+.expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.expand-btn:hover { background: var(--border-soft); color: var(--text); border-color: var(--text-dimmer); }
+
+/* ---------- Panels / cards ---------- */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.crm-table-wrap {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+/* Two classes beats the single-class rule above regardless of source
+   order — needed since Tailwind's overflow-x-auto utility alone loses
+   the cascade to .crm-table-wrap's own `overflow: hidden`. */
+.crm-table-wrap.scrollable {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.crm-table { width: 100%; font-size: 13.5px; border-collapse: collapse; }
+.crm-table thead {
+  background: var(--panel-2);
+  color: var(--text-dimmer);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.crm-table th, .crm-table td { padding: 12px 16px; text-align: left; }
+.col-resize-handle { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; user-select: none; z-index: 2; }
+.col-resize-handle:hover, .col-resize-handle.resizing { background: var(--accent); opacity: 0.5; }
+.crm-table tbody tr { border-top: 1px solid var(--border-soft); transition: background .1s; }
+.crm-table tbody tr:hover { background: var(--panel-2); }
+
+/* ---------- Forms ---------- */
+.input, select.input, textarea.input {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  color: var(--text);
+  font-family: var(--sans);
+  transition: border-color .12s, background .12s;
+}
+.input:focus, select.input:focus, textarea.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: #fff;
+}
+.field-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-bottom: 5px;
+}
+
+/* ---------- Pills / badges ---------- */
+.pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill-slate { background: #E7EAEE; color: #5B6B82; }
+.pill-blue { background: #DCE7F5; color: #2E5D91; }
+.pill-amber { background: #F5E8D3; color: #96601A; }
+.pill-emerald { background: #DBEEE6; color: #276350; }
+.pill-red { background: #F5DCDA; color: #A3352E; }
+
+/* Multi-select cells (e.g. Contact Group) must wrap long pill labels onto
+   their own line instead of overflowing into the neighboring column. */
+.inline-cell .pill { white-space: normal; word-break: break-word; }
+
+/* Compact tag chip — used for selected values in multi-select cells
+   (Contact Group, Geography, Property Types) so several fit neatly on one
+   line inside a narrow column instead of a wall of bold colored pills. */
+.tag-pill {
+  display: inline-block;
+  background: var(--panel-2);
+  color: var(--text-dim);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 500;
+  margin: 1px 4px 1px 0;
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* ---------- Detail overlay (contact/company popup, not a full page) ---------- */
+.detail-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 33, 53, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 3vh 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 50;
+}
+.detail-card {
+  width: 100%;
+  max-width: 1120px;
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgba(10, 25, 20, 0.35), 0 2px 8px rgba(10, 25, 20, 0.12);
+  padding: 28px 32px;
+  margin-bottom: 3vh;
+  zoom: 0.92;
+}
+.detail-card-wide { max-width: 1500px; }
+.detail-card-tall {
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.detail-two-col {
+  display: grid;
+  grid-template-columns: 1fr 440px;
+  gap: 28px;
+  flex: 1;
+  min-height: 0;
+}
+.detail-main { overflow-y: auto; overflow-x: hidden; padding-right: 6px; min-height: 0; }
+.detail-side {
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  padding-left: 24px;
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 900px) {
+  .detail-two-col { grid-template-columns: 1fr; overflow-y: auto; overflow-x: hidden; }
+  .detail-main, .detail-side { overflow-y: visible; }
+  .detail-side { border-left: none; border-top: 1px solid var(--border-soft); padding-left: 0; padding-top: 16px; margin-top: 16px; }
+}
+/* Compact record-view fields (reference's .detail-grid) — plain text with
+   a dotted underline at rest instead of a persistent boxed input, so a
+   contact's details read like a record, not a form. */
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 22px;
+  margin-bottom: 20px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+.detail-grid .dl {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: var(--text-dim);
+  margin-bottom: 3px;
+}
+.detail-grid > div { font-size: 13px; }
+.detail-grid .inline-cell,
+.detail-grid .inline-cell-empty {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  border-bottom: 1px dotted var(--text-dimmer);
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+}
+.detail-grid .inline-cell:hover { background: transparent; border-bottom-color: var(--accent-mint); color: var(--accent-mint); }
+.detail-grid .inline-cell:focus {
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  display: block;
+  width: 100%;
+}
+.detail-grid .ac-list-anchor { display: block; }
+
+.detail-section {
+  margin-bottom: 20px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+.detail-section-highlight { background: rgba(176, 138, 62, 0.08); border-color: #B08A3E; border-width: 1.5px; }
+.detail-section input, .detail-section select, .detail-section textarea { background: var(--panel); }
+.detail-section-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.detail-list-item {
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+  display: block;
+}
+.detail-list-item:hover { border-color: var(--border); }
+.detail-list-item .n { font-size: 12.5px; font-weight: 600; margin-bottom: 2px; color: var(--text); }
+.detail-list-item .l { font-size: 11.5px; color: var(--text-dimmer); }
+.detail-empty { font-size: 12.5px; color: var(--text-dimmer); }
+
+.detail-back-btn {
+  position: fixed;
+  top: 3vh;
+  left: 20px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--sans);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(10, 25, 20, 0.25);
+}
+.detail-back-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- Stat cards ---------- */
+.stat-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  transition: box-shadow .15s, transform .1s;
+}
+.stat-card:hover { box-shadow: 0 6px 20px rgba(15,33,53,0.07); transform: translateY(-1px); }
+.stat-card .stat-value { font-size: 30px; font-weight: 700; color: var(--text); line-height: 1.1; }
+.stat-card .stat-label { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
+
+/* ---------- Page header ---------- */
+.page-title { font-size: 24px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.page-subtitle { font-size: 13.5px; color: var(--text-dim); margin-top: 3px; }
+
+/* ---------- Sidebar: global search ---------- */
+.global-search-wrap { position: relative; margin-bottom: 14px; }
+.global-search-wrap input {
+  width: 100%; background: var(--sidebar-bg-2); border: 1px solid var(--sidebar-border);
+  color: var(--sidebar-text); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; font-family: inherit;
+}
+.global-search-wrap input::placeholder { color: var(--sidebar-text-dim); }
+.global-search-wrap input:focus { outline: none; border-color: var(--accent-mint); }
+.global-search-results {
+  position: absolute; z-index: 50; top: 100%; left: 0; right: 0; margin-top: 5px;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+  max-height: 420px; overflow-y: auto; overflow-x: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.35);
+}
+.gs-section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dimmer); padding: 9px 12px 4px; }
+.gs-item { display: block; padding: 7px 12px; cursor: pointer; border-bottom: 1px solid var(--border-soft); }
+.gs-item:hover { background: var(--panel); }
+.gs-item-title { font-size: 13px; color: var(--text); font-weight: 500; }
+.gs-item-sub { font-size: 11px; color: var(--text-dimmer); margin-top: 1px; }
+.gs-empty { padding: 14px 12px; font-size: 12.5px; color: var(--text-dimmer); text-align: center; }
+
+/* ---------- Sidebar: contact groups ---------- */
+.sidebar-tags { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sidebar-border); }
+.sidebar-tags-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 600; color: var(--sidebar-text-dim); margin-bottom: 9px; }
+.sidebar-tags-clear { cursor: pointer; color: var(--accent-mint); font-weight: 600; background: none; border: none; font-size: 11.5px; }
+.sidebar-tags-grid { display: flex; flex-wrap: wrap; gap: 5px; max-height: 180px; overflow-y: auto; overflow-x: hidden; }
+.sidebar-tag-chip {
+  padding: 4px 9px; border-radius: 12px; font-size: 11px; font-weight: 600; border: 1px solid var(--sidebar-border);
+  background: var(--sidebar-bg-2); color: var(--sidebar-text-dim); cursor: pointer; font-family: inherit;
+}
+.sidebar-tag-chip:hover { border-color: var(--sidebar-text-dim); color: var(--sidebar-text); }
+.sidebar-tag-chip.active { background: rgba(127,230,206,0.20); color: var(--accent-mint); border-color: var(--accent-mint); }
+.sidebar-tags-results { margin-top: 10px; max-height: 180px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 4px; }
+.sidebar-tags-results a { font-size: 11.5px; color: var(--sidebar-text); padding: 4px 0; border-bottom: 1px solid var(--sidebar-border); }
+.sidebar-tags-results a:hover { color: var(--accent-mint); }
+
+/* ---------- Sidebar: tenant lookup ---------- */
+.sidebar-tenants { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sidebar-border); }
+.sidebar-tenant-input {
+  width: 100%; background: var(--sidebar-bg-2); border: 1px solid var(--sidebar-border); color: var(--sidebar-text);
+  border-radius: 6px; padding: 7px 8px; font-size: 12px; font-family: inherit; margin-bottom: 10px;
+}
+.sidebar-tenant-input::placeholder { color: var(--sidebar-text-dim); }
+.sidebar-tenant-results { max-height: 240px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 7px; }
+.tenant-result-item { background: var(--sidebar-bg-2); border: 1px solid var(--sidebar-border); border-radius: 8px; padding: 8px 10px; display: block; }
+.tenant-result-item .n { font-size: 12px; font-weight: 600; color: var(--sidebar-text); margin-bottom: 2px; }
+.tenant-result-item .n:hover { text-decoration: underline; }
+.tenant-result-item .l { font-size: 10.5px; color: var(--sidebar-text-dim); }
+.sidebar-empty { font-size: 11.5px; color: var(--sidebar-text-dim); }
+
+/* ---------- Dashboard map: results list ---------- */
+.map-list-head { font-size: 12.5px; font-weight: 600; color: var(--text-dim); margin-bottom: 10px; }
+.map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; overflow-x: hidden; padding: 2px; }
+.map-list-item { display: block; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; cursor: pointer; transition: background .1s, border-color .1s; }
+.map-list-item:hover { background: var(--panel-2); border-color: var(--border); }
+.map-list-item .n { font-size: 12.5px; font-weight: 600; margin-bottom: 2px; color: var(--text); }
+.map-list-item .l { font-size: 11.5px; color: var(--text-dimmer); }
+.map-list-empty { grid-column: 1/-1; padding: 30px 10px; text-align: center; color: var(--text-dimmer); font-size: 12.5px; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 8px; }
