@@ -232,4 +232,33 @@ export default defineSchema({
   })
     .index("by_deal", ["dealId"])
     .index("by_contact", ["contactId"]),
+
+  // Read-only MCP connector (convex/http.ts) — lets claude.ai query this CRM
+  // directly via OAuth 2.0 + Dynamic Client Registration. Claude registers
+  // itself as an mcpClient, the /authorize step reuses the same
+  // CRM_ACCESS_PASSWORD as the web app's login gate, then short-lived
+  // mcpAuthCodes exchange for mcpTokens.
+  mcpClients: defineTable({
+    clientId: v.string(),
+    redirectUris: v.array(v.string()),
+    clientName: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_clientId", ["clientId"]),
+
+  mcpAuthCodes: defineTable({
+    code: v.string(),
+    clientId: v.string(),
+    redirectUri: v.string(),
+    codeChallenge: v.string(),
+    expiresAt: v.number(),
+  }).index("by_code", ["code"]),
+
+  mcpTokens: defineTable({
+    accessToken: v.string(),
+    refreshToken: v.string(),
+    clientId: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_accessToken", ["accessToken"])
+    .index("by_refreshToken", ["refreshToken"]),
 });
