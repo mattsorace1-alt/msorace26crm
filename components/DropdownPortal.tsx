@@ -23,9 +23,19 @@ export default function DropdownPortal({
 
   useLayoutEffect(() => {
     if (!open) return;
+    let raf = 0;
     function update() {
       const el = anchorRef.current;
-      if (!el) return;
+      if (!el) {
+        // The anchor's ref can commit a tick after this effect runs (seen
+        // in production builds, not dev — dev's extra Strict Mode effect
+        // pass papers over it). Retry on the next frame instead of giving
+        // up silently, since the effect won't fire again on its own (its
+        // deps don't change between this render and the one where the ref
+        // is actually attached).
+        raf = requestAnimationFrame(update);
+        return;
+      }
       const rect = el.getBoundingClientRect();
       const width = Math.max(rect.width, minWidth ?? 0);
       // Keep the panel on-screen horizontally if the anchor sits near the
@@ -37,6 +47,7 @@ export default function DropdownPortal({
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
     return () => {
+      if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("scroll", update, true);
       window.removeEventListener("resize", update);
     };
