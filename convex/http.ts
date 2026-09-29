@@ -92,7 +92,7 @@ function authorizeFormHtml(opts: {
 <body>
   <form method="POST" action="/authorize">
     <h1>Net Lease · CRM</h1>
-    <p>Claude wants read-only access to your CRM data. Enter the password to allow it.</p>
+    <p>Claude wants access to your CRM data — it can look things up and, once you approve each action, log calls/notes, update buyer needs, and create tasks. Enter the password to allow it.</p>
     ${opts.error ? `<p class="error">${esc(opts.error)}</p>` : ""}
     <input type="password" name="password" placeholder="Password" autofocus />
     <input type="hidden" name="client_id" value="${esc(opts.clientId)}" />
