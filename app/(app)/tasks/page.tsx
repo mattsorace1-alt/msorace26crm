@@ -4,11 +4,22 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
+import QuickLogModal from "@/components/QuickLogModal";
 import { TASK_PRIORITIES } from "@/lib/constants";
+
+// Tasks with no due date sort after everything that has one, so the
+// closest deadline is always at the top (rule).
+function byDueDateAsc(a: { due?: string }, b: { due?: string }) {
+  if (a.due && b.due) return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+  if (a.due) return -1;
+  if (b.due) return 1;
+  return 0;
+}
 
 export default function TasksPage() {
   const tasks = useQuery(api.tasks.list);
@@ -34,7 +45,9 @@ export default function TasksPage() {
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
 
-  const open = (tasks ?? []).filter((t) => !t.done);
+  const openAll = (tasks ?? []).filter((t) => !t.done);
+  const open = openAll.filter((t) => t.source !== "listing-expiration").sort(byDueDateAsc);
+  const listingExpirations = openAll.filter((t) => t.source === "listing-expiration").sort(byDueDateAsc);
   const done = (tasks ?? []).filter((t) => t.done);
 
   function resetForm() {
@@ -70,31 +83,61 @@ export default function TasksPage() {
         </button>
       </div>
 
-      <div className="mb-8">
-        <h2 className="text-sm font-semibold text-slate-500 mb-2">Open ({open.length})</h2>
-        <div className="space-y-2">
-          {open.map((t) => (
-            <div
-              key={t._id}
-              className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
-              onClick={(e) => {
-                const target = e.target as HTMLElement;
-                if (target.closest("input, button")) return;
-                setEditingTaskId(t._id);
-              }}
-            >
-              <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
-              <div className="flex-1">
-                <div className="text-sm">{t.desc}</div>
-                <div className="text-xs text-slate-400">
-                  {t.due ? `${t.due}${t.dueTime ? ` at ${t.dueTime}` : ""}` : "No due date"} · {t.priority}
-                  {t.notes ? " · has notes" : ""}
+      <div className="grid grid-cols-3 gap-6 mb-8 items-start">
+        <div className="col-span-2">
+          <h2 className="text-sm font-semibold text-slate-500 mb-2">Open ({open.length})</h2>
+          <div className="space-y-2">
+            {open.map((t) => (
+              <div
+                key={t._id}
+                className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
+                onClick={(e) => {
+                  const target = e.target as HTMLElement;
+                  if (target.closest("input, button")) return;
+                  setEditingTaskId(t._id);
+                }}
+              >
+                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
+                <div className="flex-1">
+                  <div className="text-sm">{t.desc}</div>
+                  <div className="text-xs text-slate-400">
+                    {t.due ? `${t.due}${t.dueTime ? ` at ${t.dueTime}` : ""}` : "No due date"} · {t.priority}
+                    {t.notes ? " · has notes" : ""}
+                  </div>
                 </div>
+                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">Delete</button>
               </div>
-              <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">Delete</button>
-            </div>
-          ))}
-          {open.length === 0 && <div className="text-slate-400 text-sm">Nothing open — nice.</div>}
+            ))}
+            {open.length === 0 && <div className="text-slate-400 text-sm">Nothing open — nice.</div>}
+          </div>
+        </div>
+
+        {/* Listing expirations live in their own quieter column, off to the
+            side — so day-to-day follow-ups (calls, voicemails) stay the
+            focal point of the main list instead of getting buried. */}
+        <div>
+          <h2 className="text-sm font-semibold text-slate-500 mb-2">Listing Expirations ({listingExpirations.length})</h2>
+          <div className="space-y-2">
+            {listingExpirations.map((t) => (
+              <div
+                key={t._id}
+                className="group bg-white border border-slate-100 rounded-lg px-3 py-2.5 flex items-center gap-2.5 cursor-pointer hover:border-slate-300"
+                onClick={(e) => {
+                  const target = e.target as HTMLElement;
+                  if (target.closest("input, button")) return;
+                  setEditingTaskId(t._id);
+                }}
+              >
+                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs truncate" style={{ color: "var(--text-dim)" }}>{t.desc}</div>
+                  <div className="text-xs text-slate-400">{t.due ?? "No due date"}</div>
+                </div>
+                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">Delete</button>
+              </div>
+            ))}
+            {listingExpirations.length === 0 && <div className="text-slate-400 text-sm">None coming up.</div>}
+          </div>
         </div>
       </div>
 
@@ -224,6 +267,7 @@ function EditTaskModal({
   const [contactId, setContactId] = useState<string | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [delConfirm, setDelConfirm] = useState(false);
+  const [quickLogOpen, setQuickLogOpen] = useState(false);
 
   useEffect(() => {
     if (!task) return;
@@ -296,7 +340,14 @@ function EditTaskModal({
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="field-label">Related contact</label>
+            <div className="flex items-center justify-between">
+              <label className="field-label">Related contact</label>
+              {contactId && (
+                <Link href={`/contacts/${contactId}`} className="text-xs font-semibold" style={{ color: "var(--accent)" }}>
+                  View contact &rarr;
+                </Link>
+              )}
+            </div>
             <EntityCombobox items={contactItems} value={contactId} onSelect={setContactId} allowCreate={false} placeholder="Search contacts..." createLabel="Contact" />
           </div>
           <div>
@@ -304,6 +355,18 @@ function EditTaskModal({
             <EntityCombobox items={companyItems} value={accountId} onSelect={setAccountId} allowCreate={false} placeholder="Search accounts..." createLabel="Account" />
           </div>
         </div>
+
+        {contactId && (
+          <div className="panel p-3 flex items-center justify-between" style={{ background: "var(--panel-2)" }}>
+            <div className="text-xs" style={{ color: "var(--text-dim)" }}>
+              Done with this task? Log what happened and line up the next one.
+            </div>
+            <button className="btn-secondary whitespace-nowrap" onClick={() => setQuickLogOpen(true)}>
+              Log call & set follow-up
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center justify-between pt-2">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={!!task.done} onChange={() => toggleDone({ id: task._id })} />
@@ -324,6 +387,10 @@ function EditTaskModal({
         onConfirm={async () => { await removeTask({ id: task._id }); setDelConfirm(false); onClose(); }}
         onCancel={() => setDelConfirm(false)}
       />
+
+      {contactId && (
+        <QuickLogModal open={quickLogOpen} onClose={() => setQuickLogOpen(false)} contactId={contactId as Id<"contacts">} />
+      )}
     </Modal>
   );
 }

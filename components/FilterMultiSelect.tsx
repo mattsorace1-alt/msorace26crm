@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import DropdownPortal from "./DropdownPortal";
 
 // Searchable multi-select filter (Dashboard Stage/Type/Subtype/Tenant
 // filters all share this one component). Empty selection = no filter
@@ -19,10 +20,13 @@ export default function FilterMultiSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (wrapRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     }
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
@@ -49,8 +53,8 @@ export default function FilterMultiSelect({
           </span>
         )}
       </button>
-      {open && (
-        <div className="dropdown-panel w-64">
+      <DropdownPortal anchorRef={wrapRef} panelRef={panelRef} open={open} minWidth={256}>
+        <div className="dropdown-panel" style={{ width: "100%", position: "static", margin: 0 }}>
           <div className="p-1.5 border-b flex gap-2" style={{ borderColor: "var(--border-soft)" }}>
             <input
               autoFocus
@@ -73,7 +77,7 @@ export default function FilterMultiSelect({
           ))}
           {filtered.length === 0 && <div className="dropdown-option text-slate-400">No matches.</div>}
         </div>
-      )}
+      </DropdownPortal>
     </div>
   );
 }

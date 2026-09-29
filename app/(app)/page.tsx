@@ -18,13 +18,6 @@ const ACTIVE_EXCHANGE = "Active 1031 Exchange";
 const UPCOMING_EXCHANGE = "Upcoming 1031 Exchange";
 const STAGE_FILTER_OPTIONS = [...DEAL_STAGES, ACTIVE_EXCHANGE, UPCOMING_EXCHANGE];
 
-type MapTab = "contacts" | "properties" | "tags";
-const MAP_TABS: { key: MapTab; label: string }[] = [
-  { key: "contacts", label: "Contacts" },
-  { key: "properties", label: "Properties" },
-  { key: "tags", label: "Contact Groups" },
-];
-
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -42,7 +35,11 @@ export default function DashboardPage() {
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
 
-  const [mapTab, setMapTab] = useState<MapTab>("properties");
+  // Properties and contacts are independent layers, not exclusive tabs — you
+  // can turn either or both on, and the contact-group filter narrows
+  // whichever contacts are showing regardless of what properties are doing.
+  const [showProperties, setShowProperties] = useState(true);
+  const [showContacts, setShowContacts] = useState(false);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
   const [stageFilter, setStageFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
@@ -90,9 +87,10 @@ export default function DashboardPage() {
   const stageOnlyFilter = stageFilter.filter((s) => s !== ACTIVE_EXCHANGE && s !== UPCOMING_EXCHANGE);
   const propSearchLower = propSearch.trim().toLowerCase();
 
-  // Each map tab is its own layer — only one of properties/contacts plots
-  // at a time, matching the tabbed source prototype.
-  const filteredDeals = mapTab !== "properties" ? [] : (deals ?? []).filter((d) => {
+  // Properties and contacts are independent layers — either, both, or
+  // neither can be on at once, and each plots (or doesn't) regardless of
+  // the other's state.
+  const filteredDeals = !showProperties ? [] : (deals ?? []).filter((d) => {
     if (stageOnlyFilter.length && !stageOnlyFilter.includes(d.stage)) return false;
     if (typeFilter.length && !typeFilter.includes(d.propertyType ?? "")) return false;
     if (subtypeFilter.length && !subtypeFilter.includes(d.subtype ?? "")) return false;
@@ -101,7 +99,7 @@ export default function DashboardPage() {
     return true;
   });
 
-  const exchangePoints = mapTab !== "properties" ? [] : [
+  const exchangePoints = !showProperties ? [] : [
     ...(showActiveExchanges ? (activeExchanges ?? []).map((e) => ({
       _id: e._id, lat: e.lat, lng: e.lng, label: e.contactName || e.relinquishedProperty || "Active Exchange", kind: "active" as const,
     })) : []),
@@ -110,19 +108,19 @@ export default function DashboardPage() {
     })) : []),
   ];
 
+  // Contact-group filter always applies alongside the search box whenever
+  // the contacts layer is on — not a separate mode.
   const contactSearchLower = contactSearch.trim().toLowerCase();
-  const filteredContacts = mapTab === "contacts"
-    ? (contacts ?? []).filter((c) => !contactSearchLower || [c.name, c.companyName, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(contactSearchLower))
-    : mapTab === "tags"
-    ? (contacts ?? []).filter((c) => groupFilter.length === 0 || (c.tags ?? []).some((t) => groupFilter.includes(t)))
-    : [];
+  const filteredContacts = !showContacts ? [] : (contacts ?? []).filter((c) => {
+    if (contactSearchLower && ![c.name, c.companyName, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(contactSearchLower)) return false;
+    if (groupFilter.length > 0 && !(c.tags ?? []).some((t) => groupFilter.includes(t))) return false;
+    return true;
+  });
   const contactPoints = filteredContacts.map((c) => ({ _id: c._id, lat: c.lat, lng: c.lng, name: c.name }));
 
   const anyPropertyFilterActive = stageFilter.length + typeFilter.length + subtypeFilter.length + tenantFilter.length > 0 || propSearch.trim().length > 0;
-  const mapLocatedCount = mapTab === "properties"
-    ? filteredDeals.filter((d) => typeof d.lat === "number").length
-    : filteredContacts.filter((c) => typeof c.lat === "number").length;
-  const mapTotalCount = mapTab === "properties" ? (deals ?? []).length : filteredContacts.length;
+  const propertyLocatedCount = filteredDeals.filter((d) => typeof d.lat === "number").length;
+  const contactLocatedCount = filteredContacts.filter((c) => typeof c.lat === "number").length;
 
   return (
     <div>
@@ -160,26 +158,29 @@ export default function DashboardPage() {
       <div className="panel p-4 mb-8">
         <h2 className="font-semibold mb-3">Map</h2>
 
-        <div className="flex gap-1 mb-4" style={{ borderBottom: "1px solid var(--border-soft)" }}>
-          {MAP_TABS.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => { setMapTab(tab.key); setSelectedMapId(null); }}
-              className="px-3 py-2 text-sm font-medium"
-              style={{
-                borderBottom: mapTab === tab.key ? "2px solid var(--accent)" : "2px solid transparent",
-                color: mapTab === tab.key ? "var(--text)" : "var(--text-dim)",
-                marginBottom: -1,
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Independent toggles, not tabs — either, both, or neither layer
+            can be on, so you can see properties and contacts together. */}
+        <div className="flex gap-2 mb-4">
+          <button
+            type="button"
+            onClick={() => setShowProperties((v) => !v)}
+            className={showProperties ? "pill pill-blue" : "pill pill-slate"}
+            style={{ border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: "13px", padding: "6px 14px" }}
+          >
+            {showProperties ? "✓ " : ""}Properties
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowContacts((v) => !v)}
+            className={showContacts ? "pill pill-blue" : "pill pill-slate"}
+            style={{ border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: "13px", padding: "6px 14px" }}
+          >
+            {showContacts ? "✓ " : ""}Contacts
+          </button>
         </div>
 
-        {mapTab === "properties" && (
-          <div className="flex items-center gap-2 flex-wrap mb-4">
+        {showProperties && (
+          <div className="flex items-center gap-2 flex-wrap mb-3">
             <FilterMultiSelect label="Stage" values={stageFilter} options={STAGE_FILTER_OPTIONS} onChange={setStageFilter} />
             <FilterMultiSelect label="Property Type" values={typeFilter} options={typeOptions} onChange={setTypeFilter} />
             <FilterMultiSelect label="Subtype" values={subtypeFilter} options={subtypeOptions} onChange={setSubtypeFilter} />
@@ -198,23 +199,18 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {mapTab === "contacts" && (
+        {showContacts && (
           <div className="mb-4">
             <input
-              className="input" style={{ width: "20rem" }}
+              className="input mb-2" style={{ width: "20rem" }}
               placeholder="Filter by name, account, location..."
               value={contactSearch}
               onChange={(e) => setContactSearch(e.target.value)}
             />
-          </div>
-        )}
-
-        {mapTab === "tags" && (
-          <div className="mb-4">
-            {groupFilter.length > 0 && (
-              <button className="btn-text text-xs mb-2" onClick={() => setGroupFilter([])}>Clear ({groupFilter.length})</button>
-            )}
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              {groupFilter.length > 0 && (
+                <button className="btn-text text-xs" onClick={() => setGroupFilter([])}>Clear groups ({groupFilter.length})</button>
+              )}
               {tagOptions.map((tag) => {
                 const active = groupFilter.includes(tag);
                 return (
@@ -241,78 +237,90 @@ export default function DashboardPage() {
           <PropertyMap deals={filteredDeals} exchanges={exchangePoints} contacts={contactPoints} selectedId={selectedMapId} />
         )}
         <div className="flex items-center gap-4 mt-2 mb-4 flex-wrap text-xs" style={{ color: "var(--text-dimmer)" }}>
-          {mapTab === "properties" ? (
+          {showProperties && (
             <>
-              <span>{mapLocatedCount} of {mapTotalCount} properties located.</span>
+              <span>{propertyLocatedCount} of {(deals ?? []).length} properties located.</span>
               <LegendDot color="#7C3AED" label="Active 1031 Exchange" />
               <LegendDot color="#EA580C" label="Upcoming 1031 Exchange" />
             </>
-          ) : (
-            <span>{mapLocatedCount} of {mapTotalCount} contacts located.</span>
           )}
+          {showContacts && <span>{contactLocatedCount} of {filteredContacts.length} contacts located.</span>}
+          {!showProperties && !showContacts && <span>Turn on Properties or Contacts above to plot something.</span>}
         </div>
 
-        <div className="map-list-head">
-          {mapTab === "properties"
-            ? `${filteredDeals.length} ${filteredDeals.length === 1 ? "property" : "properties"}`
-            : `${filteredContacts.length} ${filteredContacts.length === 1 ? "contact" : "contacts"}`}
-        </div>
-        <div className="map-list">
-          {mapTab === "properties" && filteredDeals.map((d) => (
-            <div
-              key={d._id}
-              className="map-list-item"
-              style={selectedMapId === d._id ? { borderColor: "var(--accent)", background: "var(--panel-2)" } : undefined}
-              onClick={() => setSelectedMapId(d._id)}
-              title="Click to zoom the map to this property"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="n truncate">{d.tenant || "Untitled"} - {d.address || "No address"}</div>
-                  <div className="l truncate">{[d.stage, d.property].filter(Boolean).join(" · ")}</div>
-                </div>
-                <Link
-                  href={`/properties?edit=${d._id}`}
-                  className="text-xs font-semibold whitespace-nowrap shrink-0"
-                  style={{ color: "var(--accent)" }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  View &rarr;
-                </Link>
-              </div>
+        {showProperties && (
+          <>
+            <div className="map-list-head">
+              {filteredDeals.length} {filteredDeals.length === 1 ? "property" : "properties"}
             </div>
-          ))}
-          {mapTab === "properties" && filteredDeals.length === 0 && (
-            <div className="map-list-empty">No properties match these filters.</div>
-          )}
-          {mapTab !== "properties" && filteredContacts.map((c) => (
-            <div
-              key={c._id}
-              className="map-list-item"
-              style={selectedMapId === c._id ? { borderColor: "var(--accent)", background: "var(--panel-2)" } : undefined}
-              onClick={() => setSelectedMapId(c._id)}
-              title="Click to zoom the map to this contact"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="n truncate">{c.name}</div>
-                  <div className="l truncate">{[c.companyName, [c.city, c.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</div>
-                </div>
-                <Link
-                  href={`/contacts/${c._id}`}
-                  className="text-xs font-semibold whitespace-nowrap shrink-0"
-                  style={{ color: "var(--accent)" }}
-                  onClick={(e) => e.stopPropagation()}
+            <div className="map-list mb-4">
+              {filteredDeals.map((d) => (
+                <div
+                  key={d._id}
+                  className="map-list-item"
+                  style={selectedMapId === d._id ? { borderColor: "var(--accent)", background: "var(--panel-2)" } : undefined}
+                  onClick={() => setSelectedMapId(d._id)}
+                  title="Click to zoom the map to this property"
                 >
-                  View &rarr;
-                </Link>
-              </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="n truncate">{d.tenant || "Untitled"} - {d.address || "No address"}</div>
+                      <div className="l truncate">{[d.stage, d.property].filter(Boolean).join(" · ")}</div>
+                    </div>
+                    <Link
+                      href={`/properties?edit=${d._id}`}
+                      className="text-xs font-semibold whitespace-nowrap shrink-0"
+                      style={{ color: "var(--accent)" }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      View &rarr;
+                    </Link>
+                  </div>
+                </div>
+              ))}
+              {filteredDeals.length === 0 && (
+                <div className="map-list-empty">No properties match these filters.</div>
+              )}
             </div>
-          ))}
-          {mapTab !== "properties" && filteredContacts.length === 0 && (
-            <div className="map-list-empty">No contacts match these filters.</div>
-          )}
-        </div>
+          </>
+        )}
+
+        {showContacts && (
+          <>
+            <div className="map-list-head">
+              {filteredContacts.length} {filteredContacts.length === 1 ? "contact" : "contacts"}
+            </div>
+            <div className="map-list">
+              {filteredContacts.map((c) => (
+                <div
+                  key={c._id}
+                  className="map-list-item"
+                  style={selectedMapId === c._id ? { borderColor: "var(--accent)", background: "var(--panel-2)" } : undefined}
+                  onClick={() => setSelectedMapId(c._id)}
+                  title="Click to zoom the map to this contact"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="n truncate">{c.name}</div>
+                      <div className="l truncate">{[c.companyName, [c.city, c.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</div>
+                    </div>
+                    <Link
+                      href={`/contacts/${c._id}`}
+                      className="text-xs font-semibold whitespace-nowrap shrink-0"
+                      style={{ color: "var(--accent)" }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      View &rarr;
+                    </Link>
+                  </div>
+                </div>
+              ))}
+              {filteredContacts.length === 0 && (
+                <div className="map-list-empty">No contacts match these filters.</div>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

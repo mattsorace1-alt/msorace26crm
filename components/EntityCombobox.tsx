@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useDropdownNav } from "@/lib/useDropdownNav";
+import DropdownPortal from "./DropdownPortal";
 
 export type ComboItem = { id: string; name: string; sub?: string };
 
@@ -26,6 +27,7 @@ export default function EntityCombobox({
   const [query, setQuery] = useState(selected?.name ?? "");
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setQuery(selected?.name ?? "");
@@ -34,7 +36,9 @@ export default function EntityCombobox({
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (wrapRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     }
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
@@ -74,8 +78,8 @@ export default function EntityCombobox({
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
       />
-      {open && (
-        <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-md shadow-lg max-h-56 overflow-y-auto overflow-x-hidden">
+      <DropdownPortal anchorRef={wrapRef} panelRef={panelRef} open={open}>
+        <div className="bg-white border border-slate-200 rounded-md shadow-lg max-h-56 overflow-y-auto overflow-x-hidden">
           {rows.map((row, i) => (
             <div
               key={row.kind === "item" ? row.item.id : "__create__"}
@@ -96,7 +100,7 @@ export default function EntityCombobox({
             </div>
           ))}
         </div>
-      )}
+      </DropdownPortal>
     </div>
   );
 }

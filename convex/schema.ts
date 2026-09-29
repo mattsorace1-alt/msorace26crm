@@ -146,6 +146,7 @@ export default defineSchema({
     buyerNeedText: v.optional(v.string()),
     geography: v.optional(v.array(v.string())),
     propertyTypes: v.optional(v.array(v.string())),
+    subtypes: v.optional(v.array(v.string())),
     status: v.string(),
     notes: v.optional(v.string()),
     createdAt: v.string(),

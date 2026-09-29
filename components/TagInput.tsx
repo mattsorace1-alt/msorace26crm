@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import DropdownPortal from "./DropdownPortal";
 
 export default function TagInput({
   tags,
@@ -14,10 +15,13 @@ export default function TagInput({
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (wrapRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     }
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
@@ -63,8 +67,8 @@ export default function TagInput({
           }}
         />
       </div>
-      {open && (
-        <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-md shadow-lg max-h-56 overflow-y-auto overflow-x-hidden">
+      <DropdownPortal anchorRef={wrapRef} panelRef={panelRef} open={open && (matches.length > 0 || (!exactExists && !!input.trim()))}>
+        <div className="bg-white border border-slate-200 rounded-md shadow-lg max-h-56 overflow-y-auto overflow-x-hidden">
           {matches.map((s) => (
             <div
               key={s}
@@ -83,7 +87,7 @@ export default function TagInput({
             </div>
           )}
         </div>
-      )}
+      </DropdownPortal>
     </div>
   );
 }

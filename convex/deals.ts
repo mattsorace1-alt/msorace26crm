@@ -26,7 +26,7 @@ async function syncListingExpirationTask(
   if (taskId) {
     const existing = await ctx.db.get(taskId);
     if (existing) {
-      await ctx.db.patch(taskId, { due, desc, contactId });
+      await ctx.db.patch(taskId, { due, desc, contactId, source: "listing-expiration" });
       return taskId;
     }
   }
@@ -36,6 +36,7 @@ async function syncListingExpirationTask(
     priority: "Medium",
     done: false,
     contactId,
+    source: "listing-expiration",
     createdAt: new Date().toISOString(),
   });
 }

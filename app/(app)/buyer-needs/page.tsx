@@ -12,8 +12,9 @@ import FullAccountForm from "@/components/FullAccountForm";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineMultiSelect, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
-import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES } from "@/lib/constants";
+import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
+import { useMasterList } from "@/lib/useMasterList";
 import { downloadCSV } from "@/lib/csvExport";
 
 // Status (a full-width <select>, unlike the other tables' compact custom
@@ -21,7 +22,7 @@ import { downloadCSV } from "@/lib/csvExport";
 // column — the floating hover-overlay used elsewhere would sit on top of
 // the select's own dropdown arrow. This one keeps a small reserved width
 // instead of floating, so the select stays fully clickable.
-const BN_COL_DEFAULTS = [156, 130, 260, 208, 400, 130, 70];
+const BN_COL_DEFAULTS = [156, 130, 260, 190, 190, 340, 130, 70];
 
 export default function BuyerNeedsPage() {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("buyer-needs", BN_COL_DEFAULTS);
@@ -30,6 +31,7 @@ export default function BuyerNeedsPage() {
   const update = useMutation(api.buyerNeeds.update);
   const remove = useMutation(api.buyerNeeds.remove);
   const upsertForContact = useMutation(api.buyerNeeds.upsertForContact);
+  const subtypeOptions = useMasterList("subtypes", PROPERTY_SUBTYPES);
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
 
@@ -64,6 +66,7 @@ export default function BuyerNeedsPage() {
                 { header: "Last Contacted", value: (b) => b.lastContacted ?? "" },
                 { header: "Geography", value: (b) => (b.geography ?? []).join("; ") },
                 { header: "Type", value: (b) => (b.propertyTypes ?? []).join("; ") },
+                { header: "Subtype", value: (b) => (b.subtypes ?? []).join("; ") },
                 { header: "Buyer Need", value: (b) => b.buyerNeedText ?? "" },
                 { header: "Status", value: (b) => b.status },
               ])
@@ -88,8 +91,9 @@ export default function BuyerNeedsPage() {
               <ResizableTh index={1} onResizeStart={startResize}>Last Contacted</ResizableTh>
               <ResizableTh index={2} onResizeStart={startResize}>Geography</ResizableTh>
               <ResizableTh index={3} onResizeStart={startResize}>Type</ResizableTh>
-              <ResizableTh index={4} onResizeStart={startResize}>Buyer Need</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>Status</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Subtype</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Buyer Need</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>Status</ResizableTh>
               <ResizableTh index={-1}></ResizableTh>
             </tr>
           </thead>
@@ -119,6 +123,13 @@ export default function BuyerNeedsPage() {
                   />
                 </td>
                 <td>
+                  <InlineMultiSelect
+                    values={b.subtypes ?? []}
+                    options={subtypeOptions}
+                    onCommit={(subtypes) => update({ id: b._id, subtypes })}
+                  />
+                </td>
+                <td>
                   <InlineText value={b.buyerNeedText ?? ""} onCommit={(buyerNeedText) => update({ id: b._id, buyerNeedText })} placeholder="—" />
                 </td>
                 <td>
@@ -132,7 +143,7 @@ export default function BuyerNeedsPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={7} className="text-center text-slate-400 py-6">No buyer needs logged yet.</td></tr>
+              <tr><td colSpan={8} className="text-center text-slate-400 py-6">No buyer needs logged yet.</td></tr>
             )}
           </tbody>
         </table>
@@ -162,15 +173,18 @@ function AddBuyerNeedModal({
     buyerNeedText?: string;
     geography?: string[];
     propertyTypes?: string[];
+    subtypes?: string[];
     status?: string;
     notes?: string;
   }) => void;
 }) {
   const companies = useQuery(api.accounts.list);
+  const subtypeOptions = useMasterList("subtypes", PROPERTY_SUBTYPES);
 
   const [contactId, setContactId] = useState<string | null>(null);
   const [geography, setGeography] = useState<string[]>([]);
   const [propertyTypes, setPropertyTypes] = useState<string[]>([]);
+  const [subtypes, setSubtypes] = useState<string[]>([]);
   const [buyerNeedText, setBuyerNeedText] = useState("");
   const [status, setStatus] = useState(BN_STATUSES[0]);
   const [notes, setNotes] = useState("");
@@ -184,7 +198,7 @@ function AddBuyerNeedModal({
   const contactItems = contacts.map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
 
   function close() {
-    setContactId(null); setGeography([]); setPropertyTypes([]); setBuyerNeedText(""); setStatus(BN_STATUSES[0]); setNotes(""); setError("");
+    setContactId(null); setGeography([]); setPropertyTypes([]); setSubtypes([]); setBuyerNeedText(""); setStatus(BN_STATUSES[0]); setNotes(""); setError("");
     setPendingAccountId(null);
     onClose();
   }
@@ -192,7 +206,7 @@ function AddBuyerNeedModal({
   function save() {
     if (!contactId) { setError("Pick a contact for this buyer need first."); return; }
     setError("");
-    onCreate({ contactId: contactId as Id<"contacts">, buyerNeedText, geography, propertyTypes, status, notes });
+    onCreate({ contactId: contactId as Id<"contacts">, buyerNeedText, geography, propertyTypes, subtypes, status, notes });
     close();
   }
 
@@ -227,6 +241,10 @@ function AddBuyerNeedModal({
           <div>
             <label className="field-label">Property Type <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(pick as many)</span></label>
             <InlineMultiSelect values={propertyTypes} options={BUYER_NEED_TYPES} onCommit={setPropertyTypes} />
+          </div>
+          <div>
+            <label className="field-label">Subtype <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(pick as many)</span></label>
+            <InlineMultiSelect values={subtypes} options={subtypeOptions} onCommit={setSubtypes} />
           </div>
         </div>
         <div>
