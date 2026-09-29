@@ -1,14 +1,19 @@
-// Read-only MCP connector so claude.ai (web/mobile) can query this CRM's
-// live data directly — "who did I talk to last week", "buyers for a
-// Chipotle in TX", etc. Auth is OAuth 2.0 + Dynamic Client Registration
-// (Claude registers itself, no pre-shared client id needed) gated by the
-// same CRM_ACCESS_PASSWORD as the web app's login screen. See
+// MCP connector so claude.ai (web/mobile) can query — and, via the write
+// tools, update — this CRM's live data: "who did I talk to last week",
+// "buyers for a Chipotle in TX", log a call, create a follow-up task, etc.
+// Auth is OAuth 2.0 + Dynamic Client Registration (Claude registers itself,
+// no pre-shared client id needed) gated by the same CRM_ACCESS_PASSWORD as
+// the web app's login screen. See
 // https://claude.com/docs/connectors/building/authentication for the
 // requirements this implements (401 discovery, PKCE S256, DCR, etc).
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { TOOLS, runTool } from "./mcpTools";
+import { WRITE_TOOLS, runWriteTool } from "./mcpWriteTools";
+
+const ALL_TOOLS = [...TOOLS, ...WRITE_TOOLS];
+const WRITE_TOOL_NAMES = new Set(WRITE_TOOLS.map((t) => t.name));
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -117,14 +122,16 @@ async function handleRpc(ctx: any, msg: any): Promise<any> {
         break;
       case "tools/list":
         result = {
-          tools: TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema })),
+          tools: ALL_TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema })),
         };
         break;
       case "tools/call": {
         const toolName = params?.name;
         const toolArgs = params?.arguments ?? {};
         try {
-          const toolResult = await runTool(ctx, toolName, toolArgs);
+          const toolResult = WRITE_TOOL_NAMES.has(toolName)
+            ? await runWriteTool(ctx, toolName, toolArgs)
+            : await runTool(ctx, toolName, toolArgs);
           result = { content: [{ type: "text", text: JSON.stringify(toolResult) }] };
         } catch (err: any) {
           result = { content: [{ type: "text", text: `Error: ${err?.message ?? "tool call failed"}` }], isError: true };
