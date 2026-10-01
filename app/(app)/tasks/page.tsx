@@ -90,22 +90,22 @@ export default function TasksPage() {
             {open.map((t) => (
               <div
                 key={t._id}
-                className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
+                className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-start gap-3 cursor-pointer hover:border-slate-300"
                 onClick={(e) => {
                   const target = e.target as HTMLElement;
                   if (target.closest("input, button")) return;
                   setEditingTaskId(t._id);
                 }}
               >
-                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
-                <div className="flex-1">
+                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} className="mt-0.5" />
+                <div className="flex-1 min-w-0">
                   <div className="text-sm">{t.desc}</div>
                   <div className="text-xs text-slate-400">
                     {t.due ? `${t.due}${t.dueTime ? ` at ${t.dueTime}` : ""}` : "No due date"} · {t.priority}
-                    {t.notes ? " · has notes" : ""}
                   </div>
+                  {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
                 </div>
-                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">Delete</button>
+                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Delete</button>
               </div>
             ))}
             {open.length === 0 && <div className="text-slate-400 text-sm">Nothing open — nice.</div>}
@@ -121,19 +121,20 @@ export default function TasksPage() {
             {listingExpirations.map((t) => (
               <div
                 key={t._id}
-                className="group bg-white border border-slate-100 rounded-lg px-3 py-2.5 flex items-center gap-2.5 cursor-pointer hover:border-slate-300"
+                className="group bg-white border border-slate-100 rounded-lg px-3 py-2.5 flex items-start gap-2.5 cursor-pointer hover:border-slate-300"
                 onClick={(e) => {
                   const target = e.target as HTMLElement;
                   if (target.closest("input, button")) return;
                   setEditingTaskId(t._id);
                 }}
               >
-                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
+                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} className="mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <div className="text-xs truncate" style={{ color: "var(--text-dim)" }}>{t.desc}</div>
                   <div className="text-xs text-slate-400">{t.due ?? "No due date"}</div>
+                  {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
                 </div>
-                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">Delete</button>
+                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Delete</button>
               </div>
             ))}
             {listingExpirations.length === 0 && <div className="text-slate-400 text-sm">None coming up.</div>}

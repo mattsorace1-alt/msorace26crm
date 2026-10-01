@@ -228,6 +228,9 @@ export default function ContactDetailPage() {
         <DetailField label="Email 2">
           <InlineText value={contact.email2 ?? ""} onCommit={(email2) => updateContact({ id, email2 })} placeholder="Click to add" />
         </DetailField>
+        <DetailField label="Website">
+          <InlineText value={contact.website ?? ""} onCommit={(website) => updateContact({ id, website })} placeholder="Click to add" />
+        </DetailField>
       </div>
 
       <div className="detail-section">

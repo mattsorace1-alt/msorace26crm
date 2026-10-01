@@ -38,6 +38,7 @@ export default defineSchema({
     email2: v.optional(v.string()),
     phone: v.optional(v.string()), // mobile
     officePhone: v.optional(v.string()),
+    website: v.optional(v.string()), // synced with linked account, see rule 8/accounts
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),

@@ -56,6 +56,7 @@ export const create = mutation({
     email2: v.optional(v.string()),
     phone: v.optional(v.string()),
     officePhone: v.optional(v.string()),
+    website: v.optional(v.string()),
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),
@@ -68,6 +69,9 @@ export const create = mutation({
       ...args,
       type: company?.type,
       company: company?.name,
+      // Inherit the account's website if the contact isn't given one of
+      // its own — matches the same auto-populate direction as type/company.
+      website: args.website ?? company?.website,
       createdAt: new Date().toISOString(),
     });
   },
@@ -84,6 +88,7 @@ export const update = mutation({
     email2: v.optional(v.string()),
     phone: v.optional(v.string()),
     officePhone: v.optional(v.string()),
+    website: v.optional(v.string()),
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),
@@ -96,9 +101,16 @@ export const update = mutation({
     if (rest.companyId) {
       const company = await ctx.db.get(rest.companyId);
       await ctx.db.patch(id, { ...rest, company: company?.name, type: company?.type });
-      return;
+    } else {
+      await ctx.db.patch(id, rest);
     }
-    await ctx.db.patch(id, rest);
+
+    // Website syncs bidirectionally with the linked account, same pattern
+    // as type/setType — push this edit up to the account.
+    if (rest.website !== undefined) {
+      const contact = await ctx.db.get(id);
+      if (contact?.companyId) await ctx.db.patch(contact.companyId, { website: rest.website });
+    }
   },
 });
 
