@@ -1,9 +1,14 @@
 // Write tools for the MCP connector (convex/http.ts) ONLY — deliberately not
 // merged into mcpTools.ts, which also backs the in-app Ask feature. Ask
 // stays read-only; write access from chat is a separate, explicit grant.
-// Mirrors exactly what the in-app Quick Log flow does: log a call/email/
-// note, update a buyer need, create a follow-up task.
+// Covers logging activity/buyer needs/tasks (mirrors the in-app Quick Log
+// flow) plus creating every core record type — accounts, contacts,
+// properties, exchanges, upcoming exchanges, BOVs, and PE firm prospects —
+// so the broker can build out the CRM entirely by talking to Claude.
 import { api } from "./_generated/api";
+import {
+  DEAL_STAGES, EXCHANGE_STATUSES, UPX_STATUSES, PE_STATUSES,
+} from "../lib/constants";
 
 export const WRITE_TOOLS = [
   {
@@ -55,6 +60,147 @@ export const WRITE_TOOLS = [
       required: ["desc"],
     },
   },
+  {
+    name: "create_account",
+    description: "Create a new account (company). Do this before create_contact if the contact's company doesn't exist yet — check with search_accounts first to avoid duplicates.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        phone: { type: "string" },
+        website: { type: "string" },
+        address: { type: "string" },
+        city: { type: "string" },
+        state: { type: "string", description: "Two-letter state code" },
+        summary: { type: "string" },
+        notes: { type: "string" },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    name: "create_contact",
+    description: "Create a new contact. Requires an account — use search_accounts to find an existing one or create_account first if it doesn't exist. Check search_contacts first to avoid creating a duplicate.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        companyId: { type: "string", description: "The linked account's id (required)" },
+        tags: { type: "array", items: { type: "string" }, description: "Contact Group tags" },
+        email: { type: "string" },
+        email2: { type: "string" },
+        phone: { type: "string" },
+        officePhone: { type: "string" },
+        website: { type: "string" },
+        address: { type: "string" },
+        city: { type: "string" },
+        state: { type: "string", description: "Two-letter state code" },
+        zip: { type: "string" },
+        notes: { type: "string", description: "Contact summary" },
+      },
+      required: ["name", "companyId"],
+    },
+  },
+  {
+    name: "create_property",
+    description: "Create a new property/deal. Requires an existing contact and account — use search_contacts/search_accounts (or create_contact/create_account) first.",
+    input_schema: {
+      type: "object",
+      properties: {
+        address: { type: "string" },
+        property: { type: "string", description: "Property description" },
+        city: { type: "string" },
+        state: { type: "string", description: "Two-letter state code" },
+        zip: { type: "string" },
+        yearBuilt: { type: "number" },
+        lotSize: { type: "number" },
+        buildingSize: { type: "number" },
+        tenant: { type: "string", description: "Tenant/concept name, e.g. Chipotle" },
+        franchisee: { type: "string" },
+        propertyType: { type: "string" },
+        subtype: { type: "string" },
+        leaseType: { type: "string" },
+        leaseExpiration: { type: "string", description: "ISO date" },
+        dealType: { type: "string" },
+        stage: { type: "string", description: `Exact pipeline stage. One of: ${DEAL_STAGES.join(", ")}` },
+        side: { type: "string" },
+        targetClose: { type: "string", description: "ISO date" },
+        contactId: { type: "string" },
+        accountId: { type: "string" },
+        notes: { type: "string" },
+      },
+      required: ["address", "stage", "contactId", "accountId"],
+    },
+  },
+  {
+    name: "create_exchange",
+    description: "Create a new Active 1031 Exchange record (client already has a relinquished property and is sourcing/under contract on a replacement).",
+    input_schema: {
+      type: "object",
+      properties: {
+        clientContactId: { type: "string" },
+        debtAmount: { type: "number" },
+        relinquishedProperty: { type: "string" },
+        relinquishedPrice: { type: "number" },
+        relinquishedCloseDate: { type: "string", description: "ISO date" },
+        replacementProperty: { type: "string" },
+        replacementPrice: { type: "number" },
+        replacementCloseDate: { type: "string", description: "ISO date" },
+        deadline45: { type: "string", description: "ISO date — auto-derived from relinquishedCloseDate+45 days if omitted" },
+        status: { type: "string", description: `Exact status. One of: ${EXCHANGE_STATUSES.join(", ")}` },
+        notes: { type: "string" },
+      },
+      required: ["status"],
+    },
+  },
+  {
+    name: "create_upcoming_exchange",
+    description: "Create a new Upcoming 1031 Exchange (prospecting — client hasn't started a 1031 yet but might).",
+    input_schema: {
+      type: "object",
+      properties: {
+        clientContactId: { type: "string" },
+        property: { type: "string" },
+        estValue: { type: "number" },
+        debtAmount: { type: "number" },
+        expectedTiming: { type: "string", description: "ISO date" },
+        status: { type: "string", description: `Exact status. One of: ${UPX_STATUSES.join(", ")}` },
+        notes: { type: "string" },
+      },
+      required: ["status"],
+    },
+  },
+  {
+    name: "create_bov",
+    description: "Log a BOV/Proposal sent on a property.",
+    input_schema: {
+      type: "object",
+      properties: {
+        dealId: { type: "string" },
+        datePresented: { type: "string", description: "ISO date" },
+        notes: { type: "string" },
+      },
+      required: ["dealId"],
+    },
+  },
+  {
+    name: "create_pe_firm",
+    description: "Create a new Private Equity Firm prospecting record.",
+    input_schema: {
+      type: "object",
+      properties: {
+        firmName: { type: "string" },
+        contactId: { type: "string" },
+        investmentFocus: { type: "string" },
+        geography: { type: "string" },
+        fundSize: { type: "string" },
+        lastContactDate: { type: "string", description: "ISO date" },
+        status: { type: "string", description: `Exact status. One of: ${PE_STATUSES.join(", ")}` },
+        notes: { type: "string" },
+      },
+      required: ["status"],
+    },
+  },
 ] as const;
 
 export async function runWriteTool(ctx: any, name: string, input: any): Promise<any> {
@@ -85,6 +231,34 @@ export async function runWriteTool(ctx: any, name: string, input: any): Promise<
         notes,
       });
       return { ok: true, taskId: id };
+    }
+    case "create_account": {
+      const id = await ctx.runMutation(api.accounts.create, input);
+      return { ok: true, accountId: id };
+    }
+    case "create_contact": {
+      const id = await ctx.runMutation(api.contacts.create, input);
+      return { ok: true, contactId: id };
+    }
+    case "create_property": {
+      const id = await ctx.runMutation(api.deals.create, input);
+      return { ok: true, dealId: id };
+    }
+    case "create_exchange": {
+      const id = await ctx.runMutation(api.exchanges.create, input);
+      return { ok: true, exchangeId: id };
+    }
+    case "create_upcoming_exchange": {
+      const id = await ctx.runMutation(api.upcomingExchanges.create, input);
+      return { ok: true, upcomingExchangeId: id };
+    }
+    case "create_bov": {
+      const id = await ctx.runMutation(api.bovs.create, input);
+      return { ok: true, bovId: id };
+    }
+    case "create_pe_firm": {
+      const id = await ctx.runMutation(api.peFirms.create, input);
+      return { ok: true, peFirmId: id };
     }
     default:
       return { error: `Unknown tool: ${name}` };
