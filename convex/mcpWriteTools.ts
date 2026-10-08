@@ -61,6 +61,26 @@ export const WRITE_TOOLS = [
     },
   },
   {
+    name: "update_task",
+    description: "Edit an existing task — change its description, due date, priority, notes, linked contact/property/account, or mark it done/not done (set done:true/false). Use search_tasks first to find the taskId. Only pass the fields you want to change.",
+    input_schema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "The task's id — from a prior search_tasks call" },
+        desc: { type: "string" },
+        due: { type: "string", description: "ISO date, YYYY-MM-DD" },
+        dueTime: { type: "string", description: "e.g. 14:30" },
+        priority: { type: "string", enum: ["Low", "Medium", "High"] },
+        contactId: { type: "string" },
+        dealId: { type: "string" },
+        accountId: { type: "string" },
+        notes: { type: "string" },
+        done: { type: "boolean" },
+      },
+      required: ["taskId"],
+    },
+  },
+  {
     name: "create_account",
     description: "Create a new account (company). Do this before create_contact if the contact's company doesn't exist yet — check with search_accounts first to avoid duplicates.",
     input_schema: {
@@ -231,6 +251,11 @@ export async function runWriteTool(ctx: any, name: string, input: any): Promise<
         notes,
       });
       return { ok: true, taskId: id };
+    }
+    case "update_task": {
+      const { taskId, ...rest } = input;
+      await ctx.runMutation(api.tasks.update, { id: taskId, ...rest });
+      return { ok: true };
     }
     case "create_account": {
       const id = await ctx.runMutation(api.accounts.create, input);
