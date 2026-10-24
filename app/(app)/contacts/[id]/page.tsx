@@ -1370,6 +1370,8 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
   const [draft, setDraft] = useState("");
   const [taskDue, setTaskDue] = useState("");
   const [taskTime, setTaskTime] = useState("");
+  const [taskPriority, setTaskPriority] = useState(TASK_PRIORITIES[1]);
+  const [taskNotes, setTaskNotes] = useState("");
   const [collapsedUpcoming, setCollapsedUpcoming] = useState(false);
   const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<{ kind: "note" | "activity"; id: string; subject: string; text: string } | null>(null);
@@ -1396,17 +1398,30 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
 
   function submitPopup() {
     if (popup === "task") {
-      createTask({ desc: draft, due: taskDue || undefined, dueTime: taskTime || undefined, priority: "Medium", contactId });
+      createTask({
+        desc: draft,
+        due: taskDue || undefined,
+        dueTime: taskTime || undefined,
+        priority: taskPriority,
+        notes: taskNotes || undefined,
+        contactId,
+      });
     } else if (popup === "note") {
       addNote({ id: contactId, subject: subject || undefined, text: draft });
     } else if (popup === "call" || popup === "email") {
       addActivity({ id: contactId, type: popup === "call" ? "Call" : "Email", subject: subject || undefined, note: draft });
     }
+    closePopup();
+  }
+
+  function closePopup() {
     setPopup(null);
     setSubject("");
     setDraft("");
     setTaskDue("");
     setTaskTime("");
+    setTaskPriority(TASK_PRIORITIES[1]);
+    setTaskNotes("");
   }
 
   return (
@@ -1486,7 +1501,7 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
 
       <Modal
         open={popup !== null}
-        onClose={() => { setPopup(null); setSubject(""); setDraft(""); }}
+        onClose={closePopup}
         title={popup === "task" ? "New Task / Reminder" : popup === "note" ? "New Note" : popup === "call" ? "Log a Call" : "Log an Email"}
       >
         <div className="space-y-3">
@@ -1505,6 +1520,16 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
                   <input type="time" className="input" value={taskTime} onChange={(e) => setTaskTime(e.target.value)} />
                 </div>
               </div>
+              <div>
+                <label className="field-label">Priority</label>
+                <select className="input" value={taskPriority} onChange={(e) => setTaskPriority(e.target.value)}>
+                  {TASK_PRIORITIES.map((p) => <option key={p}>{p}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="field-label">Notes</label>
+                <textarea className="input" rows={3} value={taskNotes} onChange={(e) => setTaskNotes(e.target.value)} />
+              </div>
             </>
           ) : (
             <>
@@ -1515,7 +1540,7 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
             </>
           )}
           <div className="flex justify-end gap-2">
-            <button className="btn-secondary" onClick={() => { setPopup(null); setSubject(""); setDraft(""); }}>Cancel</button>
+            <button className="btn-secondary" onClick={closePopup}>Cancel</button>
             <button
               className="btn-primary"
               onClick={submitPopup}
