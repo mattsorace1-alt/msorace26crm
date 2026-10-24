@@ -10,7 +10,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import EntityCombobox from "@/components/EntityCombobox";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import ResizableTh from "@/components/ResizableTh";
-import { InlineText, InlineSelectList, InlineMultiSelect } from "@/components/InlineEdit";
+import { InlineText, InlineTextarea, InlineSelectList, InlineMultiSelect } from "@/components/InlineEdit";
 import { ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, US_STATES } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { useColumnWidths } from "@/lib/useColumnWidths";
@@ -312,7 +312,7 @@ export default function ContactsPage() {
                   )}
                 </td>
                 <td>
-                  <InlineText value={c.notes ?? ""} onCommit={(notes) => updateContact({ id: c._id, notes })} placeholder="—" />
+                  <InlineTextarea value={c.notes ?? ""} onCommit={(notes) => updateContact({ id: c._id, notes })} placeholder="—" />
                 </td>
                 <td className="text-slate-500">
                   <StalenessCell lastContacted={c.lastContacted} />

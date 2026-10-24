@@ -67,6 +67,97 @@ export function InlineText({
   );
 }
 
+// Long free-text in a narrow column (e.g. Contact Summary). InlineText's
+// single-line <input> would show only a sliver of a paragraph-length value
+// while editing; this opens a roomy anchored panel instead, so the whole
+// thing is readable — and editable — in one view. Commits on click-away.
+export function InlineTextarea({
+  value,
+  onCommit,
+  placeholder,
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!editing) setDraft(value);
+  }, [value, editing]);
+
+  // Grow to fit the content so there's no inner scrollbar to hunt through.
+  // Measured on the next frame: on the open render the portal hasn't been
+  // positioned yet, so the textarea's width — and therefore how many lines
+  // the text wraps to — isn't final and scrollHeight reads far too small.
+  useEffect(() => {
+    if (!editing) return;
+    let raf = 0;
+    function fit() {
+      const el = areaRef.current;
+      if (!el) {
+        raf = requestAnimationFrame(fit);
+        return;
+      }
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
+    }
+    raf = requestAnimationFrame(fit);
+    return () => cancelAnimationFrame(raf);
+  }, [editing, draft]);
+
+  useEffect(() => {
+    if (!editing) return;
+    function onClickOutside(e: MouseEvent) {
+      const target = e.target as Node;
+      if (wrapRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setEditing(false);
+      if (draft !== value) onCommit(draft);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, draft, value]);
+
+  return (
+    <div className="relative" ref={wrapRef}>
+      <div
+        className={`inline-cell ${!value ? "inline-cell-empty" : ""}`}
+        tabIndex={0}
+        onClick={() => setEditing(true)}
+        onFocus={() => setEditing(true)}
+      >
+        {value || placeholder || "—"}
+      </div>
+      <DropdownPortal anchorRef={wrapRef} panelRef={panelRef} open={editing} minWidth={380}>
+        <div className="dropdown-panel" style={{ width: "100%", position: "static", margin: 0, maxHeight: "none", padding: 8 }}>
+          <textarea
+            ref={areaRef}
+            autoFocus
+            className="input"
+            style={{ resize: "none", overflowY: "auto" }}
+            value={draft}
+            placeholder={placeholder}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") { setDraft(value); setEditing(false); }
+              // Enter adds a line; Cmd/Ctrl+Enter saves and closes.
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                setEditing(false);
+                if (draft !== value) onCommit(draft);
+              }
+            }}
+          />
+        </div>
+      </DropdownPortal>
+    </div>
+  );
+}
+
 export function InlineNumber({
   value,
   onCommit,
