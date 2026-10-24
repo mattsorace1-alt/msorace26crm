@@ -33,6 +33,7 @@ export default function TasksPage() {
   const removeTask = useMutation(api.tasks.remove);
 
   const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
+  const [tab, setTab] = useState<"open" | "buyer-matches">("open");
   const [modalOpen, setModalOpen] = useState(false);
   const [desc, setDesc] = useState("");
   const [due, setDue] = useState("");
@@ -61,9 +62,14 @@ export default function TasksPage() {
   }
 
   const openAll = (tasks ?? []).filter((t) => !t.done);
-  const open = openAll.filter((t) => t.source !== "listing-expiration").sort(byDueDateAsc);
+  // Auto-generated buyer matches get their own tab — they arrive in bulk
+  // from the nightly matching cron and would otherwise drown out the
+  // follow-ups actually worth acting on today.
+  const open = openAll.filter((t) => !t.source).sort(byDueDateAsc);
+  const buyerMatches = openAll.filter((t) => t.source === "buyer-match").sort(byDueDateAsc);
   const listingExpirations = openAll.filter((t) => t.source === "listing-expiration").sort(byDueDateAsc);
   const done = (tasks ?? []).filter((t) => t.done);
+  const activeList = tab === "open" ? open : buyerMatches;
 
   function resetForm() {
     setDesc(""); setDue(""); setDueTime(""); setPriority(TASK_PRIORITIES[1]);
@@ -100,9 +106,28 @@ export default function TasksPage() {
 
       <div className="grid grid-cols-3 gap-6 mb-8 items-start">
         <div className="col-span-2">
-          <h2 className="text-sm font-semibold text-slate-500 mb-2">Open ({open.length})</h2>
+          <div className="flex gap-1 mb-3" style={{ borderBottom: "1px solid var(--border-soft)" }}>
+            {([
+              { key: "open" as const, label: `Open (${open.length})` },
+              { key: "buyer-matches" as const, label: `Buyer Matches (${buyerMatches.length})` },
+            ]).map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                onClick={() => setTab(o.key)}
+                className="px-3 py-2 text-sm font-medium"
+                style={{
+                  borderBottom: tab === o.key ? "2px solid var(--accent)" : "2px solid transparent",
+                  color: tab === o.key ? "var(--text)" : "var(--text-dim)",
+                  marginBottom: -1,
+                }}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
 
-          {open.length > 0 && (
+          {activeList.length > 0 && (
             <div className="flex items-center gap-3 px-4 pb-1.5 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-dimmer)" }}>
               <span style={{ width: "13px" }} />
               <span className="flex-1 min-w-0">Task</span>
@@ -113,7 +138,7 @@ export default function TasksPage() {
           )}
 
           <div className="space-y-2">
-            {open.map((t) => {
+            {activeList.map((t) => {
               const linked = linkedFor(t);
               return (
                 <div
@@ -147,7 +172,11 @@ export default function TasksPage() {
                 </div>
               );
             })}
-            {open.length === 0 && <div className="text-slate-400 text-sm">Nothing open — nice.</div>}
+            {activeList.length === 0 && (
+              <div className="text-slate-400 text-sm">
+                {tab === "open" ? "Nothing open — nice." : "No buyer matches right now."}
+              </div>
+            )}
           </div>
         </div>
 
