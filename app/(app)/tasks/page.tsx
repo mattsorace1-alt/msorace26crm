@@ -10,6 +10,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickLogModal from "@/components/QuickLogModal";
+import { InlineDate } from "@/components/InlineEdit";
 import { TASK_PRIORITIES } from "@/lib/constants";
 
 // Tasks with no due date sort after everything that has one, so the
@@ -27,6 +28,7 @@ export default function TasksPage() {
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
   const createTask = useMutation(api.tasks.create);
+  const updateTask = useMutation(api.tasks.update);
   const toggleDone = useMutation(api.tasks.toggleDone);
   const removeTask = useMutation(api.tasks.remove);
 
@@ -44,6 +46,19 @@ export default function TasksPage() {
   const dealItems = (deals ?? []).map((d) => ({ id: d._id, name: `${d.tenant || "Untitled"} - ${d.address || ""}` }));
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
+
+  // Who/what a task is tied to, for the Contact column — prefers the
+  // linked contact (showing its company underneath), falling back to a
+  // directly-linked account when there's no contact.
+  function linkedFor(t: { contactId?: string; accountId?: string }) {
+    const contact = t.contactId ? (contacts ?? []).find((c) => c._id === t.contactId) : undefined;
+    if (contact) {
+      return { name: contact.name, sub: contact.companyName, href: `/contacts/${contact._id}` };
+    }
+    const account = t.accountId ? (companies ?? []).find((a) => a._id === t.accountId) : undefined;
+    if (account) return { name: account.name, sub: undefined, href: `/companies/${account._id}` };
+    return null;
+  }
 
   const openAll = (tasks ?? []).filter((t) => !t.done);
   const open = openAll.filter((t) => t.source !== "listing-expiration").sort(byDueDateAsc);
@@ -86,28 +101,52 @@ export default function TasksPage() {
       <div className="grid grid-cols-3 gap-6 mb-8 items-start">
         <div className="col-span-2">
           <h2 className="text-sm font-semibold text-slate-500 mb-2">Open ({open.length})</h2>
+
+          {open.length > 0 && (
+            <div className="flex items-center gap-3 px-4 pb-1.5 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-dimmer)" }}>
+              <span style={{ width: "13px" }} />
+              <span className="flex-1 min-w-0">Task</span>
+              <span className="shrink-0" style={{ width: "11rem" }}>Contact</span>
+              <span className="shrink-0" style={{ width: "9.5rem" }}>Due</span>
+              <span className="shrink-0" style={{ width: "3rem" }} />
+            </div>
+          )}
+
           <div className="space-y-2">
-            {open.map((t) => (
-              <div
-                key={t._id}
-                className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-start gap-3 cursor-pointer hover:border-slate-300"
-                onClick={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (target.closest("input, button")) return;
-                  setEditingTaskId(t._id);
-                }}
-              >
-                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} className="mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm">{t.desc}</div>
-                  <div className="text-xs text-slate-400">
-                    {t.due ? `${t.due}${t.dueTime ? ` at ${t.dueTime}` : ""}` : "No due date"} · {t.priority}
+            {open.map((t) => {
+              const linked = linkedFor(t);
+              return (
+                <div
+                  key={t._id}
+                  className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
+                  onClick={(e) => {
+                    const target = e.target as HTMLElement;
+                    if (target.closest("input, button, a")) return;
+                    setEditingTaskId(t._id);
+                  }}
+                >
+                  <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm">{t.desc}</div>
+                    {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
                   </div>
-                  {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
+                  <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
+                    {linked ? (
+                      <Link href={linked.href} className="block min-w-0 hover:underline" style={{ color: "var(--accent)" }}>
+                        <span className="block text-sm truncate">{linked.name}</span>
+                        {linked.sub && <span className="block text-xs truncate" style={{ color: "var(--text-dimmer)" }}>{linked.sub}</span>}
+                      </Link>
+                    ) : (
+                      <span className="text-sm" style={{ color: "var(--text-dimmer)" }}>—</span>
+                    )}
+                  </div>
+                  <div className="shrink-0" style={{ width: "9.5rem" }}>
+                    <InlineDate value={t.due} onCommit={(due) => updateTask({ id: t._id, due: due ?? "" })} />
+                  </div>
+                  <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-left" style={{ width: "3rem" }}>Delete</button>
                 </div>
-                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Delete</button>
-              </div>
-            ))}
+              );
+            })}
             {open.length === 0 && <div className="text-slate-400 text-sm">Nothing open — nice.</div>}
           </div>
         </div>
