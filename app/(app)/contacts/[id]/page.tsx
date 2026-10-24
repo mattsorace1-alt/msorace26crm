@@ -1424,14 +1424,24 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
     setTaskNotes("");
   }
 
+  // Note/Call/Email logs get their subject prefilled with the kind, since
+  // that's what it almost always says — still editable if this one needs a
+  // more specific label.
+  const SUBJECT_DEFAULTS: Record<string, string> = { note: "Note", call: "Call", email: "Email" };
+
+  function openPopup(kind: "task" | "note" | "call" | "email") {
+    setSubject(SUBJECT_DEFAULTS[kind] ?? "");
+    setPopup(kind);
+  }
+
   return (
     <div>
       <h2 className="text-base font-semibold mb-3" style={{ color: "var(--text)" }}>Activity</h2>
       <div className="flex flex-wrap gap-2 mb-4">
-        <button className="activity-btn activity-btn-task" title="Task / Reminder" onClick={() => setPopup("task")}><CalendarClock size={14} /> Task</button>
-        <button className="activity-btn activity-btn-note" title="Note" onClick={() => setPopup("note")}><StickyNote size={14} /> Note</button>
-        <button className="activity-btn activity-btn-call" title="Call" onClick={() => setPopup("call")}><Phone size={14} /> Call</button>
-        <button className="activity-btn activity-btn-email" title="Email" onClick={() => setPopup("email")}><Mail size={14} /> Email</button>
+        <button className="activity-btn activity-btn-task" title="Task / Reminder" onClick={() => openPopup("task")}><CalendarClock size={14} /> Task</button>
+        <button className="activity-btn activity-btn-note" title="Note" onClick={() => openPopup("note")}><StickyNote size={14} /> Note</button>
+        <button className="activity-btn activity-btn-call" title="Call" onClick={() => openPopup("call")}><Phone size={14} /> Call</button>
+        <button className="activity-btn activity-btn-email" title="Email" onClick={() => openPopup("email")}><Mail size={14} /> Email</button>
         <button className="activity-btn activity-btn-ai" title="Quick log (AI)" onClick={() => setQuickLogOpen(true)}><Sparkles size={14} /> Quick log</button>
         <button className="activity-btn activity-btn-ai" title="Draft email (AI)" onClick={() => setEmailDraftOpen(true)}><Sparkles size={14} /> Draft email</button>
       </div>
@@ -1534,9 +1544,11 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
           ) : (
             <>
               <label className="field-label">Subject</label>
-              <input className="input mb-3" value={subject} onChange={(e) => setSubject(e.target.value)} autoFocus />
+              <input className="input mb-3" value={subject} onChange={(e) => setSubject(e.target.value)} />
               <label className="field-label">Comments</label>
-              <textarea className="input" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What happened..." />
+              {/* Subject comes prefilled, so start the cursor where there's
+                  actually something to write. */}
+              <textarea className="input" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What happened..." autoFocus />
             </>
           )}
           <div className="flex justify-end gap-2">
