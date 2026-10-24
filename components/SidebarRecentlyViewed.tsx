@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getRecentlyViewed, onRecentlyViewedChange, RecentlyViewedItem } from "@/lib/recentlyViewed";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { getRecentlyViewed, onRecentlyViewedChange, pruneRecentlyViewed, RecentlyViewedItem } from "@/lib/recentlyViewed";
 import { Clock } from "lucide-react";
 
 export default function SidebarRecentlyViewed() {
@@ -12,6 +14,14 @@ export default function SidebarRecentlyViewed() {
     setItems(getRecentlyViewed());
     return onRecentlyViewedChange(() => setItems(getRecentlyViewed()));
   }, []);
+
+  // This list is localStorage-backed, so it outlives the records it points
+  // at — drop any whose record has since been deleted rather than showing
+  // a dead link.
+  const stillExist = useQuery(api.search.existingIds, items.length ? { ids: items.map((i) => i.id) } : "skip");
+  useEffect(() => {
+    if (stillExist) pruneRecentlyViewed(stillExist);
+  }, [stillExist]);
 
   if (items.length === 0) return null;
 

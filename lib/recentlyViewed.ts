@@ -33,6 +33,18 @@ export function recordVisit(item: Omit<RecentlyViewedItem, "at">) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+// Drops entries whose underlying record no longer exists (deleted since it
+// was last viewed) — otherwise the list keeps offering dead links.
+export function pruneRecentlyViewed(existingIds: string[]) {
+  if (typeof window === "undefined") return;
+  const keep = new Set(existingIds);
+  const current = getRecentlyViewed();
+  const next = current.filter((i) => keep.has(i.id));
+  if (next.length === current.length) return;
+  localStorage.setItem(KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
 export function onRecentlyViewedChange(cb: () => void): () => void {
   window.addEventListener(CHANGE_EVENT, cb);
   window.addEventListener("storage", cb);

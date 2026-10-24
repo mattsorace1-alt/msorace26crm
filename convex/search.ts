@@ -460,3 +460,21 @@ export const countRecords = query({
     return { count: rows.length };
   },
 });
+
+// Which of these ids still exist? Backs the sidebar's "Recently viewed"
+// list, which lives in localStorage and would otherwise keep showing
+// records that have since been deleted (dead links).
+export const existingIds = query({
+  args: { ids: v.array(v.string()) },
+  handler: async (ctx, { ids }) => {
+    const found: string[] = [];
+    for (const id of ids) {
+      try {
+        if (await ctx.db.get(id as any)) found.push(id);
+      } catch {
+        // Malformed/stale id that no longer parses — treat as gone.
+      }
+    }
+    return found;
+  },
+});
