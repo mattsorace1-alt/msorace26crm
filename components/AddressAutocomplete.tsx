@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useDropdownNav } from "@/lib/useDropdownNav";
 import DropdownPortal from "./DropdownPortal";
+import { nominatimSearch } from "@/lib/nominatim";
 
 type AddressResult = {
   display_name: string;
@@ -70,11 +71,19 @@ export default function AddressAutocomplete({
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<AddressResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [lookupFailed, setLookupFailed] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestQueryRef = useRef(0);
   const justSelectedRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Don't leave a request (or its retries) running after this field is gone.
+  useEffect(() => () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -86,33 +95,53 @@ export default function AddressAutocomplete({
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
 
+  function runSearch(v: string) {
+    const queryId = ++latestQueryRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setLoading(true);
+    setLookupFailed(false);
+    setOpen(true);
+
+    (async () => {
+      const outcome = await nominatimSearch<AddressResult>(
+        { addressdetails: "1", limit: "8", countrycodes: "us", q: v },
+        { signal: controller.signal }
+      );
+      // Ignore stale responses from an earlier keystroke that resolved late.
+      if (queryId !== latestQueryRef.current) return;
+      if (outcome.ok) {
+        setResults(outcome.results);
+        setLookupFailed(false);
+      } else {
+        // A timeout or rate-limit is not the same as "no such address" —
+        // say so, so a lookup that never ran doesn't read as "not found".
+        setResults([]);
+        setLookupFailed(true);
+      }
+      setLoading(false);
+    })();
+  }
+
   function handleInput(v: string) {
     onChange(v);
     reset();
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (v.trim().length < 3) {
+      abortRef.current?.abort();
+      latestQueryRef.current++;
       setResults([]);
       setOpen(false);
       setLoading(false);
+      setLookupFailed(false);
       return;
     }
-    const queryId = ++latestQueryRef.current;
     setLoading(true);
+    setLookupFailed(false);
     setOpen(true);
-    debounceRef.current = setTimeout(async () => {
-      try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&countrycodes=us&q=${encodeURIComponent(v)}`;
-        const res = await fetch(url, { headers: { "Accept-Language": "en" } });
-        const json: AddressResult[] = res.ok ? await res.json() : [];
-        // Ignore stale responses from an earlier keystroke that resolved late.
-        if (queryId !== latestQueryRef.current) return;
-        setResults(json);
-      } catch {
-        if (queryId === latestQueryRef.current) setResults([]);
-      } finally {
-        if (queryId === latestQueryRef.current) setLoading(false);
-      }
-    }, 350);
+    debounceRef.current = setTimeout(() => runSearch(v), 350);
   }
 
   function selectResult(r: AddressResult) {
@@ -147,10 +176,23 @@ export default function AddressAutocomplete({
       <DropdownPortal anchorRef={wrapRef} panelRef={panelRef} open={open}>
         <div className="dropdown-panel" style={{ width: "100%", position: "static", margin: 0 }}>
           {loading && <div className="dropdown-option text-slate-400">Searching...</div>}
-          {!loading && results.length === 0 && (
+          {!loading && lookupFailed && (
+            <div className="dropdown-option" style={{ color: "var(--text-dim)" }}>
+              <div>Address lookup is unavailable right now — it didn&apos;t load, so this doesn&apos;t mean the address is wrong.</div>
+              <button
+                type="button"
+                className="btn-text mt-1"
+                onMouseDown={(e) => { e.preventDefault(); runSearch(value); }}
+              >
+                Try again
+              </button>
+              <div className="mt-1 text-xs">Or just type the address and fill city/state/zip yourself.</div>
+            </div>
+          )}
+          {!loading && !lookupFailed && results.length === 0 && (
             <div className="dropdown-option text-slate-400">No matches — you can still type the address and fill city/state/zip yourself</div>
           )}
-          {!loading && results.map((r, i) => {
+          {!loading && !lookupFailed && results.map((r, i) => {
             const { street, city, stateAbbr } = parseResult(r, value);
             return (
               <div
