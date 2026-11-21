@@ -1,6 +1,6 @@
 "use client";
 
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useMemo, useState, useEffect, Suspense } from "react";
@@ -12,7 +12,6 @@ import DatePresets from "@/components/DatePresets";
 import BackLink, { withBack } from "@/components/BackLink";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import EntityCombobox from "@/components/EntityCombobox";
-import QuickLogModal from "@/components/QuickLogModal";
 import { InlineText, InlineSelect, InlineMultiSelect } from "@/components/InlineEdit";
 import {
   ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, BN_STATUSES,
@@ -23,7 +22,7 @@ import { useMasterList } from "@/lib/useMasterList";
 import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { recordVisit } from "@/lib/recentlyViewed";
-import { CalendarClock, StickyNote, Phone, Mail, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
+import { CalendarClock, StickyNote, Phone, Mail, ChevronDown, ChevronUp } from "lucide-react";
 
 export default function ContactDetailPage() {
   const params = useParams();
@@ -151,7 +150,6 @@ export default function ContactDetailPage() {
         </div>
       </div>
 
-      <RelationshipSummary contactId={id} />
 
       <div className="detail-two-col">
       <div className="detail-main">
@@ -398,134 +396,6 @@ function DetailField({ label, children, span2 }: { label: string; children: Reac
       <span className="dl">{label}</span>
       {children}
     </div>
-  );
-}
-
-// ---------- Relationship summary (opt-in AI paragraph, not auto-run) ----------
-function RelationshipSummary({ contactId }: { contactId: Id<"contacts"> }) {
-  const summarize = useAction(api.ai.summarizeContact);
-  const [summary, setSummary] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  async function handleGenerate() {
-    setLoading(true);
-    setError("");
-    setSummary(null);
-    try {
-      setSummary(await summarize({ contactId }));
-    } catch (err: any) {
-      setError(err?.message ?? "Couldn't generate a summary.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="mb-4">
-      <div className="flex items-center gap-2 mb-2">
-        <button className="btn-secondary text-xs flex items-center gap-1.5" onClick={handleGenerate} disabled={loading}>
-          <Sparkles size={13} /> {loading ? "Summarizing…" : summary ? "Regenerate summary" : "Summarize relationship"}
-        </button>
-      </div>
-      {error && <p className="text-sm mb-2" style={{ color: "#C0392B" }}>{error}</p>}
-      {summary && (
-        <p className="text-sm p-3 rounded-md" style={{ background: "var(--panel-2)", color: "var(--text)" }}>
-          {summary}
-        </p>
-      )}
-    </div>
-  );
-}
-
-// ---------- AI-drafted follow-up email (opt-in, not auto-run) ----------
-function FollowUpEmailModal({
-  open, onClose, contactId, contactEmail, onLog,
-}: {
-  open: boolean;
-  onClose: () => void;
-  contactId: Id<"contacts">;
-  contactEmail?: string;
-  onLog: (subject: string, text: string) => void;
-}) {
-  const draft = useAction(api.ai.draftFollowUpEmail);
-  const [message, setMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [logged, setLogged] = useState(false);
-
-  async function handleGenerate() {
-    setLoading(true);
-    setError("");
-    setMessage(null);
-    setCopied(false);
-    setLogged(false);
-    try {
-      setMessage(await draft({ contactId }));
-    } catch (err: any) {
-      setError(err?.message ?? "Couldn't generate a draft.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function close() {
-    setMessage(null);
-    setError("");
-    setCopied(false);
-    setLogged(false);
-    onClose();
-  }
-
-  // The draft always comes back as "Subject: ...\n\n<body>" — split it apart
-  // for the mailto link and the "Log this" activity entry, but fall back to
-  // treating the whole thing as body text if Claude ever deviates from that.
-  const match = message?.match(/^Subject:\s*(.*)\n\n([\s\S]*)$/);
-  const subject = match ? match[1].trim() : "";
-  const body = match ? match[2].trim() : (message ?? "");
-
-  return (
-    <Modal open={open} onClose={close} title="Draft email" xl>
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <button className="btn-secondary text-xs flex items-center gap-1.5" onClick={handleGenerate} disabled={loading}>
-            <Sparkles size={13} /> {loading ? "Drafting…" : message ? "Regenerate" : "Draft email"}
-          </button>
-          {message && (
-            <>
-              <button
-                className="btn-secondary text-xs"
-                onClick={async () => { await navigator.clipboard.writeText(message); setCopied(true); }}
-              >
-                {copied ? "Copied!" : "Copy"}
-              </button>
-              {contactEmail && (
-                <a
-                  className="btn-secondary text-xs"
-                  href={`mailto:${contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
-                >
-                  Open in email app
-                </a>
-              )}
-              <button
-                className="btn-secondary text-xs"
-                disabled={logged}
-                onClick={() => { onLog(subject, body); setLogged(true); }}
-              >
-                {logged ? "Logged ✓" : "Log this email"}
-              </button>
-            </>
-          )}
-        </div>
-        {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
-        {message && (
-          <p className="text-sm p-3 rounded-md whitespace-pre-wrap" style={{ background: "var(--panel-2)", color: "var(--text)" }}>
-            {message}
-          </p>
-        )}
-      </div>
-    </Modal>
   );
 }
 
@@ -1364,8 +1234,6 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
   const toggleTaskDone = useMutation(api.tasks.toggleDone);
 
   const [popup, setPopup] = useState<null | "task" | "note" | "call" | "email">(null);
-  const [quickLogOpen, setQuickLogOpen] = useState(false);
-  const [emailDraftOpen, setEmailDraftOpen] = useState(false);
   const [subject, setSubject] = useState("");
   const [draft, setDraft] = useState("");
   const [taskDue, setTaskDue] = useState("");
@@ -1442,18 +1310,7 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
         <button className="activity-btn activity-btn-note" title="Note" onClick={() => openPopup("note")}><StickyNote size={14} /> Note</button>
         <button className="activity-btn activity-btn-call" title="Call" onClick={() => openPopup("call")}><Phone size={14} /> Call</button>
         <button className="activity-btn activity-btn-email" title="Email" onClick={() => openPopup("email")}><Mail size={14} /> Email</button>
-        <button className="activity-btn activity-btn-ai" title="Quick log (AI)" onClick={() => setQuickLogOpen(true)}><Sparkles size={14} /> Quick log</button>
-        <button className="activity-btn activity-btn-ai" title="Draft email (AI)" onClick={() => setEmailDraftOpen(true)}><Sparkles size={14} /> Draft email</button>
       </div>
-
-      <QuickLogModal open={quickLogOpen} onClose={() => setQuickLogOpen(false)} contactId={contactId} />
-      <FollowUpEmailModal
-        open={emailDraftOpen}
-        onClose={() => setEmailDraftOpen(false)}
-        contactId={contactId}
-        contactEmail={contact.email}
-        onLog={(subject, text) => addActivity({ id: contactId, type: "Email", subject: subject || undefined, note: text })}
-      />
 
       <div className="collapsible-header" onClick={() => setCollapsedUpcoming((v) => !v)}>
         {collapsedUpcoming ? "▸" : "▾"} Upcoming &amp; Overdue ({openTasks.length})

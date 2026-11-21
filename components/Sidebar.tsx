@@ -22,7 +22,6 @@ export default function Sidebar() {
 
   const NAV = [
     { href: "/", label: "Dashboard" },
-    { href: "/ask", label: "Ask" },
     { href: "/properties", label: "Properties", count: activePropertyCount },
     { href: "/listings", label: "Listings" },
     { href: "/bovs", label: "BOVs/Proposals" },

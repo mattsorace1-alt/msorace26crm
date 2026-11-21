@@ -1,6 +1,6 @@
 "use client";
 
-import { useAction, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -8,7 +8,6 @@ import { useEffect, useState } from "react";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import { DEAL_STAGES, DEFAULT_TENANTS, DEFAULT_TAGS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
-import { Sparkles } from "lucide-react";
 
 const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
 const GoogleDealsMap = dynamic(() => import("@/components/GoogleDealsMap"), { ssr: false });
@@ -328,43 +327,14 @@ export default function DashboardPage() {
 
 function MorningDigest() {
   const digest = useQuery(api.dashboard.digest);
-  const summarize = useAction(api.ai.summarizeDigest);
-  const [summary, setSummary] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
   if (!digest) return null;
   const hasAnything = digest.dueThisWeek.length > 0 || digest.quietContacts.length > 0 || digest.atRiskListings.length > 0 || digest.atRiskExchanges.length > 0;
   if (!hasAnything) return null;
 
-  async function handleSummarize() {
-    setLoading(true);
-    setError("");
-    setSummary(null);
-    try {
-      setSummary(await summarize({}));
-    } catch (err: any) {
-      setError(err?.message ?? "Couldn't generate a summary.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="panel p-4 mb-6">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="font-semibold">Morning digest</h2>
-        <button className="btn-secondary text-xs flex items-center gap-1.5" onClick={handleSummarize} disabled={loading}>
-          <Sparkles size={13} /> {loading ? "Summarizing…" : "Summarize"}
-        </button>
-      </div>
-
-      {error && <p className="text-sm mb-3" style={{ color: "#C0392B" }}>{error}</p>}
-      {summary && (
-        <p className="text-sm mb-4 p-3 rounded-md" style={{ background: "var(--panel-2)", color: "var(--text)" }}>
-          {summary}
-        </p>
-      )}
+      <h2 className="font-semibold mb-3">Morning digest</h2>
 
       <div className="grid grid-cols-4 gap-4">
         <DigestColumn title={`Due this week (${digest.dueThisWeek.length})`} empty="Nothing due in the next 7 days.">
@@ -423,44 +393,15 @@ function DigestColumn({ title, empty, children }: { title: string; empty: string
 
 function WeeklyRecap() {
   const recap = useQuery(api.dashboard.weeklyRecap);
-  const summarize = useAction(api.ai.summarizeWeeklyRecap);
-  const [summary, setSummary] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
   if (!recap) return null;
   const total =
     recap.newProperties.length + recap.bovsSent.length + recap.callsLogged + recap.emailsLogged +
     recap.newBuyerNeeds.length + recap.newExchangesCount + recap.newUpcomingCount;
 
-  async function handleSummarize() {
-    setLoading(true);
-    setError("");
-    setSummary(null);
-    try {
-      setSummary(await summarize({}));
-    } catch (err: any) {
-      setError(err?.message ?? "Couldn't generate a summary.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="panel p-4 mb-6">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="font-semibold">This week</h2>
-        <button className="btn-secondary text-xs flex items-center gap-1.5" onClick={handleSummarize} disabled={loading}>
-          <Sparkles size={13} /> {loading ? "Summarizing…" : "Summarize"}
-        </button>
-      </div>
-
-      {error && <p className="text-sm mb-3" style={{ color: "#C0392B" }}>{error}</p>}
-      {summary && (
-        <p className="text-sm mb-4 p-3 rounded-md" style={{ background: "var(--panel-2)", color: "var(--text)" }}>
-          {summary}
-        </p>
-      )}
+      <h2 className="font-semibold mb-3">This week</h2>
 
       {total === 0 ? (
         <p className="text-sm text-slate-400">Nothing logged in the last 7 days.</p>

@@ -1,11 +1,10 @@
 "use client";
 
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ResizableTh from "@/components/ResizableTh";
@@ -24,8 +23,6 @@ export default function BovsPage() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [writeupDealId, setWriteupDealId] = useState<Id<"deals"> | null>(null);
-  const [writeupLabel, setWriteupLabel] = useState("");
 
   const filtered = (bovs ?? []).filter((b) => {
     if (!search.trim()) return true;
@@ -106,18 +103,6 @@ export default function BovsPage() {
                 </td>
                 <td className="row-actions">
                   <div className="row-actions-float">
-                    {b.deal && (
-                      <button
-                        className="btn-secondary text-xs flex items-center gap-1"
-                        title="Draft BOV/OM write-up"
-                        onClick={() => {
-                          setWriteupDealId(b.deal!._id);
-                          setWriteupLabel(`${b.deal!.tenant || "Untitled"} - ${b.deal!.address ?? ""}`);
-                        }}
-                      >
-                        <Sparkles size={13} /> Write-up
-                      </button>
-                    )}
                     <button className="btn-danger-text" onClick={() => remove({ id: b._id })}>Delete</button>
                   </div>
                 </td>
@@ -131,71 +116,7 @@ export default function BovsPage() {
       </div>
 
       <AddBovModal open={addOpen} onClose={() => setAddOpen(false)} deals={deals ?? []} />
-      <BovWriteupModal
-        dealId={writeupDealId}
-        label={writeupLabel}
-        onClose={() => setWriteupDealId(null)}
-      />
     </div>
-  );
-}
-
-// Opt-in AI draft of the BOV/OM write-up for a property — not auto-run, not
-// persisted, regenerate any time (same pattern as RelationshipSummary).
-function BovWriteupModal({ dealId, label, onClose }: { dealId: Id<"deals"> | null; label: string; onClose: () => void }) {
-  const draft = useAction(api.ai.draftBovWriteup);
-  const [writeup, setWriteup] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  async function handleGenerate() {
-    if (!dealId) return;
-    setLoading(true);
-    setError("");
-    setWriteup(null);
-    setCopied(false);
-    try {
-      setWriteup(await draft({ dealId }));
-    } catch (err: any) {
-      setError(err?.message ?? "Couldn't generate a write-up.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function close() {
-    setWriteup(null);
-    setError("");
-    setCopied(false);
-    onClose();
-  }
-
-  return (
-    <Modal open={!!dealId} onClose={close} title="BOV / OM write-up" xl>
-      <div className="space-y-3">
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>{label}</p>
-        <div className="flex items-center gap-2">
-          <button className="btn-secondary text-xs flex items-center gap-1.5" onClick={handleGenerate} disabled={loading}>
-            <Sparkles size={13} /> {loading ? "Drafting…" : writeup ? "Regenerate" : "Draft write-up"}
-          </button>
-          {writeup && (
-            <button
-              className="btn-secondary text-xs"
-              onClick={async () => { await navigator.clipboard.writeText(writeup); setCopied(true); }}
-            >
-              {copied ? "Copied!" : "Copy"}
-            </button>
-          )}
-        </div>
-        {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
-        {writeup && (
-          <p className="text-sm p-3 rounded-md whitespace-pre-wrap" style={{ background: "var(--panel-2)", color: "var(--text)" }}>
-            {writeup}
-          </p>
-        )}
-      </div>
-    </Modal>
   );
 }
 

@@ -9,7 +9,6 @@ import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
-import QuickLogModal from "@/components/QuickLogModal";
 import { InlineDate } from "@/components/InlineEdit";
 import { TASK_PRIORITIES } from "@/lib/constants";
 
@@ -336,7 +335,6 @@ function EditTaskModal({
   const [contactId, setContactId] = useState<string | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [delConfirm, setDelConfirm] = useState(false);
-  const [quickLogOpen, setQuickLogOpen] = useState(false);
 
   useEffect(() => {
     if (!task) return;
@@ -430,9 +428,9 @@ function EditTaskModal({
             <div className="text-xs" style={{ color: "var(--text-dim)" }}>
               Done with this task? Log what happened and line up the next one.
             </div>
-            <button className="btn-secondary whitespace-nowrap" onClick={() => setQuickLogOpen(true)}>
-              Log call & set follow-up
-            </button>
+            <Link href={`/contacts/${contactId}`} className="btn-secondary whitespace-nowrap">
+              Log it on the contact &rarr;
+            </Link>
           </div>
         )}
 
@@ -457,9 +455,6 @@ function EditTaskModal({
         onCancel={() => setDelConfirm(false)}
       />
 
-      {contactId && (
-        <QuickLogModal open={quickLogOpen} onClose={() => setQuickLogOpen(false)} contactId={contactId as Id<"contacts">} />
-      )}
     </Modal>
   );
 }

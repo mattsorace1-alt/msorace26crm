@@ -1,6 +1,6 @@
 "use client";
 
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Suspense, useEffect, useState } from "react";
@@ -24,7 +24,6 @@ import {
 import { useMasterList } from "@/lib/useMasterList";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { geocodeCityState } from "@/lib/geocode";
-import { Sparkles } from "lucide-react";
 import { downloadCSV } from "@/lib/csvExport";
 import { recordVisit } from "@/lib/recentlyViewed";
 
@@ -895,15 +894,13 @@ function MatchingBuyersSection({ dealId, here }: { dealId: Id<"deals">; here: st
   const matches = useQuery(api.buyerNeeds.matchesForDeal, { dealId });
   const logActivity = useMutation(api.listingActivity.create);
   const [logged, setLogged] = useState<Set<string>>(new Set());
-  const [outreachContactId, setOutreachContactId] = useState<Id<"contacts"> | null>(null);
-  const [outreachName, setOutreachName] = useState("");
 
   if (matches === undefined) return null;
 
   return (
     <div className="panel p-3" style={{ background: "var(--panel-2)" }}>
-      <div className="text-xs font-semibold mb-2 flex items-center gap-1.5" style={{ color: "var(--text-dim)" }}>
-        <Sparkles size={13} /> MATCHING BUYER NEEDS
+      <div className="text-xs font-semibold mb-2" style={{ color: "var(--text-dim)" }}>
+        MATCHING BUYER NEEDS
       </div>
       {matches.length === 0 && (
         <p className="text-sm text-slate-400">
@@ -922,14 +919,6 @@ function MatchingBuyersSection({ dealId, here }: { dealId: Id<"deals">; here: st
               </div>
             </div>
             <div className="flex items-center gap-3 shrink-0 ml-3">
-              {m.contactId && (
-                <button
-                  className="btn-text text-xs whitespace-nowrap flex items-center gap-1"
-                  onClick={() => { setOutreachContactId(m.contactId!); setOutreachName(m.contactName || "this buyer"); }}
-                >
-                  <Sparkles size={12} /> Draft outreach
-                </button>
-              )}
               <button
                 className="btn-text text-xs whitespace-nowrap"
                 disabled={logged.has(m._id)}
@@ -946,74 +935,7 @@ function MatchingBuyersSection({ dealId, here }: { dealId: Id<"deals">; here: st
         ))}
       </div>
 
-      <OutreachDraftModal
-        dealId={dealId}
-        contactId={outreachContactId}
-        contactName={outreachName}
-        onClose={() => setOutreachContactId(null)}
-      />
     </div>
-  );
-}
-
-// Opt-in AI-drafted outreach email pitching this listing to a specific
-// matched buyer — not auto-run, not persisted, regenerate any time.
-function OutreachDraftModal({
-  dealId, contactId, contactName, onClose,
-}: { dealId: Id<"deals">; contactId: Id<"contacts"> | null; contactName: string; onClose: () => void }) {
-  const draft = useAction(api.ai.draftOutreachMessage);
-  const [message, setMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  async function handleGenerate() {
-    if (!contactId) return;
-    setLoading(true);
-    setError("");
-    setMessage(null);
-    setCopied(false);
-    try {
-      setMessage(await draft({ dealId, contactId }));
-    } catch (err: any) {
-      setError(err?.message ?? "Couldn't generate a draft.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function close() {
-    setMessage(null);
-    setError("");
-    setCopied(false);
-    onClose();
-  }
-
-  return (
-    <Modal open={!!contactId} onClose={close} title="Outreach draft" xl>
-      <div className="space-y-3">
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>To {contactName}</p>
-        <div className="flex items-center gap-2">
-          <button className="btn-secondary text-xs flex items-center gap-1.5" onClick={handleGenerate} disabled={loading}>
-            <Sparkles size={13} /> {loading ? "Drafting…" : message ? "Regenerate" : "Draft outreach"}
-          </button>
-          {message && (
-            <button
-              className="btn-secondary text-xs"
-              onClick={async () => { await navigator.clipboard.writeText(message); setCopied(true); }}
-            >
-              {copied ? "Copied!" : "Copy"}
-            </button>
-          )}
-        </div>
-        {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
-        {message && (
-          <p className="text-sm p-3 rounded-md whitespace-pre-wrap" style={{ background: "var(--panel-2)", color: "var(--text)" }}>
-            {message}
-          </p>
-        )}
-      </div>
-    </Modal>
   );
 }
 
