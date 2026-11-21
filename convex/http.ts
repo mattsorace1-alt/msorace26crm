@@ -92,7 +92,7 @@ function authorizeFormHtml(opts: {
 <body>
   <form method="POST" action="/authorize">
     <h1>Net Lease · CRM</h1>
-    <p>Claude wants access to your CRM data — it can look things up and, once you approve each action, log calls/notes, update buyer needs, and create tasks. Enter the password to allow it.</p>
+    <p>Claude wants access to your CRM data — it can look things up, and it can create and update records: contacts, accounts, properties, exchanges, BOVs, tasks, buyer needs, and logged calls/notes. Whether it asks you first is set per tool in Claude's own connector settings. Enter the password to allow it.</p>
     ${opts.error ? `<p class="error">${esc(opts.error)}</p>` : ""}
     <input type="password" name="password" placeholder="Password" autofocus />
     <input type="hidden" name="client_id" value="${esc(opts.clientId)}" />
