@@ -10,6 +10,7 @@ import SidebarGlobalSearch from "./SidebarGlobalSearch";
 import SidebarContactGroups from "./SidebarContactGroups";
 import SidebarTenantLookup from "./SidebarTenantLookup";
 import SidebarRecentlyViewed from "./SidebarRecentlyViewed";
+import { hexToHue, hslToHex } from "@/lib/color";
 
 const NAV_ORDER_KEY = "netLeaseCrm:navOrder";
 
@@ -22,6 +23,20 @@ export default function Sidebar() {
   const setActiveWorkspace = useMutation(api.workspaces.setActive);
   const [wsOpen, setWsOpen] = useState(false);
   const wsRef = useRef<HTMLDivElement>(null);
+
+  // Re-theme the whole dark sidebar toward the active workspace's color —
+  // every sub-panel (search box, tag chips, tenant lookup) reads these same
+  // two CSS variables, so overriding them here on the root recolors all of
+  // it at once instead of touching each component.
+  const sidebarStyle: React.CSSProperties & Record<string, string> = {
+    background: "var(--sidebar-bg)",
+    color: "var(--sidebar-text)",
+  };
+  if (activeWorkspace) {
+    const hue = hexToHue(activeWorkspace.color);
+    sidebarStyle["--sidebar-bg"] = hslToHex(hue, 68, 14);
+    sidebarStyle["--sidebar-bg-2"] = hslToHex(hue, 68, 18);
+  }
 
   useEffect(() => {
     if (!wsOpen) return;
@@ -88,7 +103,7 @@ export default function Sidebar() {
   return (
     <aside
       className="w-64 shrink-0 flex flex-col p-4 overflow-y-auto overflow-x-hidden"
-      style={{ background: "var(--sidebar-bg)", color: "var(--sidebar-text)" }}
+      style={sidebarStyle}
     >
       <div
         className="text-lg font-semibold px-2 pb-4 mb-2"
