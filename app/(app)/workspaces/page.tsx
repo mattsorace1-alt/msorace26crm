@@ -3,12 +3,15 @@
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EntityCombobox from "@/components/EntityCombobox";
 import Modal from "@/components/Modal";
 import { InlineText, InlineMultiSelect } from "@/components/InlineEdit";
 import { US_STATES } from "@/lib/constants";
+import {
+  dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace, taskMatchesWorkspace, WorkspaceRule,
+} from "@/lib/workspaceMatch";
 
 // Picked for contrast against the sidebar's dark background (they become
 // the active-workspace accent color there) and against each other, so two
@@ -148,7 +151,30 @@ function WorkspaceCard({
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
   const deals = useQuery(api.deals.list);
+  const buyerNeeds = useQuery(api.buyerNeeds.list);
+  const tasks = useQuery(api.tasks.list);
   const [expanded, setExpanded] = useState(false);
+
+  // Local draft state for the two free-typed fields, so the preview count
+  // below updates on every keystroke instead of only after a field commits
+  // (blur) — the whole point is to let you tune the phrase/cap rate and see
+  // the effect immediately.
+  const [draftPhrase, setDraftPhrase] = useState(ws.tenantMatch ?? "");
+  const [draftCapRate, setDraftCapRate] = useState(ws.minCapRate != null ? String(ws.minCapRate) : "");
+  useEffect(() => { setDraftPhrase(ws.tenantMatch ?? ""); }, [ws.tenantMatch]);
+  useEffect(() => { setDraftCapRate(ws.minCapRate != null ? String(ws.minCapRate) : ""); }, [ws.minCapRate]);
+
+  const draftRule: WorkspaceRule = {
+    ...ws,
+    tenantMatch: draftPhrase,
+    minCapRate: draftCapRate.trim() === "" ? undefined : Number(draftCapRate),
+  };
+  const previewCounts = {
+    properties: (deals ?? []).filter((d) => dealMatchesWorkspace(d, draftRule).matched).length,
+    contacts: (contacts ?? []).filter((c) => contactMatchesWorkspace(c, draftRule, deals ?? [], buyerNeeds ?? []).matched).length,
+    accounts: (companies ?? []).filter((a) => accountMatchesWorkspace(a, draftRule, deals ?? []).matched).length,
+    tasks: (tasks ?? []).filter((t) => taskMatchesWorkspace(t, draftRule, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []).matched).length,
+  };
 
   const pinnedContacts = (contacts ?? []).filter((c) => (ws.pinnedContactIds as string[]).includes(c._id));
   const pinnedAccounts = (companies ?? []).filter((a) => (ws.pinnedAccountIds as string[]).includes(a._id));
@@ -174,6 +200,11 @@ function WorkspaceCard({
               matches &ldquo;{ws.tenantMatch}&rdquo;
             </span>
           )}
+          {ws.minCapRate != null && (
+            <span className="text-xs whitespace-nowrap" style={{ color: "var(--text-dimmer)" }}>
+              {ws.minCapRate}%+ cap rate
+            </span>
+          )}
         </div>
         <div className="flex gap-2 shrink-0">
           <button
@@ -193,17 +224,51 @@ function WorkspaceCard({
         <div className="mt-4 pt-4 space-y-4" style={{ borderTop: "1px solid var(--border-soft)" }}>
           <div>
             <label className="field-label">Match phrase</label>
-            <InlineText
-              value={ws.tenantMatch ?? ""}
-              onCommit={(tenantMatch) => update({ id: ws._id, tenantMatch })}
+            <input
+              className="input w-full"
+              value={draftPhrase}
+              onChange={(e) => setDraftPhrase(e.target.value)}
+              onBlur={() => { if (draftPhrase !== (ws.tenantMatch ?? "")) update({ id: ws._id, tenantMatch: draftPhrase }); }}
               placeholder='e.g. "high cap rate dollar general north dakota"'
-              className="w-full"
             />
             <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>
               Type anything — state names, a tenant, a buyer's criteria. Each distinct idea in the phrase is
               matched independently (OR, not AND): a recognized state name pulls in anything located there,
               and the rest is searched across tenant names, buyer-need descriptions, and task/account notes.
             </p>
+          </div>
+
+          <div>
+            <label className="field-label">Min cap rate %</label>
+            <input
+              className="input"
+              style={{ width: 120 }}
+              type="number"
+              step="0.1"
+              min="0"
+              value={draftCapRate}
+              onChange={(e) => setDraftCapRate(e.target.value)}
+              onBlur={() => {
+                const prev = ws.minCapRate != null ? String(ws.minCapRate) : "";
+                if (draftCapRate !== prev) {
+                  update({ id: ws._id, minCapRate: draftCapRate.trim() === "" ? undefined : Number(draftCapRate) });
+                }
+              }}
+              placeholder="e.g. 7"
+            />
+            <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>
+              A precise alternative to typing "high cap rate" above — matches any property at or above this
+              cap rate, regardless of tenant or state. Leave blank to skip this rule.
+            </p>
+          </div>
+
+          <div className="text-xs rounded-md px-3 py-2" style={{ background: "var(--panel-2)", color: "var(--text-dim)" }}>
+            Right now this rule would match{" "}
+            <strong>{previewCounts.properties}</strong> {previewCounts.properties === 1 ? "property" : "properties"},{" "}
+            <strong>{previewCounts.contacts}</strong> {previewCounts.contacts === 1 ? "contact" : "contacts"},{" "}
+            <strong>{previewCounts.accounts}</strong> {previewCounts.accounts === 1 ? "account" : "accounts"}, and{" "}
+            <strong>{previewCounts.tasks}</strong> {previewCounts.tasks === 1 ? "task" : "tasks"}
+            {" "}(plus anything pinned below).
           </div>
 
           <div>

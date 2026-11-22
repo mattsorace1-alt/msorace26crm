@@ -17,6 +17,7 @@ import { useMasterList } from "@/lib/useMasterList";
 import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { recordVisit } from "@/lib/recentlyViewed";
+import PinToWorkspace from "@/components/PinToWorkspace";
 
 export default function CompanyDetailPage() {
   const params = useParams();
@@ -56,7 +57,12 @@ export default function CompanyDetailPage() {
       </Suspense>
       <div className="detail-card detail-card-tall">
       <div className="flex items-start justify-between mb-6 flex-shrink-0">
-        <h1 className="page-title">{account.name}</h1>
+        <div>
+          <h1 className="page-title">{account.name}</h1>
+          <div className="mt-2">
+            <PinToWorkspace kind="account" recordId={id} />
+          </div>
+        </div>
         <div className="flex gap-2">
           <button className="btn-secondary" style={{ color: "#C0392B" }} onClick={() => setDelOpen(true)}>Delete account</button>
           <button className="btn-primary" onClick={() => router.back()}>Close</button>

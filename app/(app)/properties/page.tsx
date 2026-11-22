@@ -28,6 +28,8 @@ import { downloadCSV } from "@/lib/csvExport";
 import { recordVisit } from "@/lib/recentlyViewed";
 import { dealMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import MatchReasonTag from "@/components/MatchReasonTag";
+import PinToWorkspace from "@/components/PinToWorkspace";
 
 const PROPERTIES_COL_DEFAULTS = [234, 130, 130, 208, 130, 130, 130, 130, 1];
 
@@ -51,12 +53,18 @@ export default function PropertiesPage() {
   const [delId, setDelId] = useState<Id<"deals"> | null>(null);
   const [view, setView] = useState<"table" | "board">("table");
 
+  const wsReasonByDeal = new Map<string, string>();
   const filtered = (deals ?? []).filter((d) => {
     const matchesSearch = [d.property, d.tenant, d.address, d.city, d.state]
       .filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
     const matchesStage = stageFilter.length === 0 || stageFilter.includes(d.stage);
     const matchesSubtype = subtypeFilter.length === 0 || subtypeFilter.includes(d.subtype ?? "");
-    const matchesWorkspace = !activeWorkspace || dealMatchesWorkspace(d, activeWorkspace);
+    let matchesWorkspace = true;
+    if (activeWorkspace) {
+      const result = dealMatchesWorkspace(d, activeWorkspace);
+      matchesWorkspace = result.matched;
+      if (result.matched) wsReasonByDeal.set(d._id, result.reasons[0]);
+    }
     return matchesSearch && matchesStage && matchesSubtype && matchesWorkspace;
   });
 
@@ -146,6 +154,7 @@ export default function PropertiesPage() {
                   <Link href={`/properties?edit=${d._id}`} className="font-semibold hover:underline block" style={{ color: "var(--text)" }}>
                     {d.tenant || "Untitled"} - {d.address || "No address"}
                   </Link>
+                  {activeWorkspace && <MatchReasonTag reason={wsReasonByDeal.get(d._id)} />}
                 </td>
                 <td>
                   <div className="flex items-center">
@@ -499,6 +508,7 @@ function EditPropertyPanel() {
   return (
     <Modal open={true} onClose={close} title={`${deal.tenant || "Untitled"} - ${deal.address}`} xl>
       <div className="space-y-4 form-fields">
+        <PinToWorkspace kind="deal" recordId={editId} />
         <div className="grid grid-cols-2 gap-3">
           <FieldR label="Property Description">
             <InlineText value={deal.property ?? ""} onCommit={(property) => update({ id: editId, property })} placeholder="—" />

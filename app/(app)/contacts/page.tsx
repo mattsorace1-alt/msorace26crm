@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { downloadCSV } from "@/lib/csvExport";
 import { contactMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import MatchReasonTag from "@/components/MatchReasonTag";
 
 const CONTACTS_COL_DEFAULTS = [143, 156, 104, 130, 247, 104, 143, 104, 91, 1];
 
@@ -183,11 +184,16 @@ export default function ContactsPage() {
 
   const allTagsForFilter = Array.from(new Set([...tagOptions, ...(contacts ?? []).flatMap((c) => c.tags ?? [])])).sort();
 
+  const wsReasonByContact = new Map<string, string>();
   const filtered = (contacts ?? []).filter((c) => {
     // Any selected group matches (OR) — a contact only needs to belong to
     // one of the checked groups, not all of them.
     if (tagFilter.length && !(c.tags ?? []).some((t) => tagFilter.includes(t))) return false;
-    if (activeWorkspace && !contactMatchesWorkspace(c, activeWorkspace, deals ?? [], buyerNeeds ?? [])) return false;
+    if (activeWorkspace) {
+      const result = contactMatchesWorkspace(c, activeWorkspace, deals ?? [], buyerNeeds ?? []);
+      if (!result.matched) return false;
+      wsReasonByContact.set(c._id, result.reasons[0]);
+    }
     return [c.name, c.companyName, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
   });
 
@@ -300,6 +306,7 @@ export default function ContactsPage() {
                   <Link href={`/contacts/${c._id}`} className="hover:underline" style={{ color: "var(--accent)" }}>
                     {c.name}
                   </Link>
+                  {activeWorkspace && <MatchReasonTag reason={wsReasonByContact.get(c._id)} />}
                 </td>
                 <td>
                   <InlineMultiSelect

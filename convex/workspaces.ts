@@ -12,6 +12,7 @@ export const create = mutation({
     color: v.string(),
     tenantMatch: v.optional(v.string()),
     states: v.optional(v.array(v.string())),
+    minCapRate: v.optional(v.number()),
   },
   handler: async (ctx, args) =>
     await ctx.db.insert("workspaces", {
@@ -30,6 +31,7 @@ export const update = mutation({
     color: v.optional(v.string()),
     tenantMatch: v.optional(v.string()),
     states: v.optional(v.array(v.string())),
+    minCapRate: v.optional(v.number()),
   },
   handler: async (ctx, { id, ...rest }) => {
     await ctx.db.patch(id, rest);

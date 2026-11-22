@@ -274,8 +274,12 @@ export default defineSchema({
   workspaces: defineTable({
     name: v.string(),
     color: v.string(), // hex accent used in the sidebar while active
-    tenantMatch: v.optional(v.string()), // case-insensitive substring match against deals.tenant
+    tenantMatch: v.optional(v.string()), // free-text phrase, see lib/workspaceMatch.ts
     states: v.optional(v.array(v.string())), // two-letter codes
+    // A precise alternative to typing "high cap rate" into tenantMatch (which
+    // is a fuzzy text search) — matches any deal whose own capRate is at or
+    // above this percentage, regardless of tenant/state.
+    minCapRate: v.optional(v.number()),
     pinnedContactIds: v.array(v.id("contacts")),
     pinnedAccountIds: v.array(v.id("accounts")),
     pinnedDealIds: v.array(v.id("deals")),

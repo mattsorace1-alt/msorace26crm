@@ -16,21 +16,34 @@
 //      buyer-need descriptions, task notes, and account/contact notes.
 // A record matches if ANY trigger hits ANY of its searchable text — this is
 // a broad "does this relate to what I typed" net, not a precise AND filter.
+//
+// Every exported matcher returns {matched, reasons} rather than a bare
+// boolean — filtering uses .matched, and the UI surfaces .reasons[0] next to
+// the record so a match is never a mystery ("why is this showing up?").
 
 import { STATE_NAME_TO_CODE } from "./constants";
 
 export type WorkspaceRule = {
   tenantMatch?: string;
   states?: string[];
+  minCapRate?: number;
   pinnedContactIds: string[];
   pinnedAccountIds: string[];
   pinnedDealIds: string[];
 };
 
+export type MatchResult = { matched: boolean; reasons: string[] };
+
+const NO_MATCH: MatchResult = { matched: false, reasons: [] };
+
+function match(...reasons: (string | false | undefined | null)[]): MatchResult {
+  const kept = reasons.filter((r): r is string => !!r);
+  return { matched: kept.length > 0, reasons: kept };
+}
+
 type DealLike = {
   _id: string; tenant?: string; state?: string; contactId?: string; accountId?: string;
-  city?: string; propertyType?: string; subtype?: string; property?: string;
-  notesLog?: { text?: string }[];
+  city?: string; propertyType?: string; subtype?: string; property?: string; capRate?: number;
 };
 type ContactLike = { _id: string; name?: string; state?: string; notes?: string; tags?: string[]; companyName?: string };
 type AccountLike = { _id: string; name?: string; state?: string; summary?: string; notes?: string };
@@ -48,7 +61,7 @@ type ParsedPhrase = { stateCodes: string[]; triggers: string[] };
 // before a shorter accidental match could fragment it.
 const STATE_NAME_KEYS = Object.keys(STATE_NAME_TO_CODE).sort((a, b) => b.length - a.length);
 
-function parseMatchPhrase(phrase: string | undefined): ParsedPhrase {
+export function parseMatchPhrase(phrase: string | undefined): ParsedPhrase {
   let text = (phrase ?? "").toLowerCase().trim();
   if (!text) return { stateCodes: [], triggers: [] };
 
@@ -78,10 +91,11 @@ function parseMatchPhrase(phrase: string | undefined): ParsedPhrase {
   return { stateCodes, triggers: Array.from(triggers) };
 }
 
-function hasTrigger(haystack: string, triggers: string[]): boolean {
-  if (!triggers.length) return false;
+// Returns the specific trigger that hit (for display), not just whether one did.
+function findTrigger(haystack: string, triggers: string[]): string | undefined {
+  if (!triggers.length) return undefined;
   const h = haystack.toLowerCase();
-  return triggers.some((t) => h.includes(t));
+  return triggers.find((t) => h.includes(t));
 }
 
 function allStateCodes(ws: WorkspaceRule, parsed: ParsedPhrase): string[] {
@@ -99,22 +113,26 @@ function dealHaystack(deal: DealLike): string {
     .join(" ");
 }
 
-export function dealMatchesWorkspace(deal: DealLike, ws: WorkspaceRule): boolean {
-  if (ws.pinnedDealIds.includes(deal._id)) return true;
+export function dealMatchesWorkspace(deal: DealLike, ws: WorkspaceRule): MatchResult {
+  if (ws.pinnedDealIds.includes(deal._id)) return match("Pinned");
   const parsed = parseMatchPhrase(ws.tenantMatch);
   const states = allStateCodes(ws, parsed);
-  if (states.length && deal.state && states.includes(deal.state)) return true;
-  if (hasTrigger(dealHaystack(deal), parsed.triggers)) return true;
-  return false;
+  const stateHit = states.length && deal.state && states.includes(deal.state) ? `State: ${deal.state}` : undefined;
+  const capHit = ws.minCapRate != null && typeof deal.capRate === "number" && deal.capRate >= ws.minCapRate
+    ? `Cap rate ${deal.capRate}% ≥ ${ws.minCapRate}%`
+    : undefined;
+  const trigger = findTrigger(dealHaystack(deal), parsed.triggers);
+  return match(stateHit, capHit, trigger && `Matches "${trigger}"`);
 }
 
 function buyerNeedHaystack(bn: BuyerNeedLike): string {
   return [bn.buyerNeedText, bn.notes, ...(bn.geography ?? []), ...(bn.propertyTypes ?? [])].filter(Boolean).join(" ");
 }
 
-export function buyerNeedMatchesWorkspace(bn: BuyerNeedLike, ws: WorkspaceRule): boolean {
+export function buyerNeedMatchesWorkspace(bn: BuyerNeedLike, ws: WorkspaceRule): MatchResult {
   const parsed = parseMatchPhrase(ws.tenantMatch);
-  return hasTrigger(buyerNeedHaystack(bn), parsed.triggers);
+  const trigger = findTrigger(buyerNeedHaystack(bn), parsed.triggers);
+  return match(trigger && `Buyer need matches "${trigger}"`);
 }
 
 export function contactMatchesWorkspace(
@@ -122,30 +140,36 @@ export function contactMatchesWorkspace(
   ws: WorkspaceRule,
   deals: DealLike[],
   buyerNeeds: BuyerNeedLike[] = []
-): boolean {
-  if (ws.pinnedContactIds.includes(contact._id)) return true;
+): MatchResult {
+  if (ws.pinnedContactIds.includes(contact._id)) return match("Pinned");
   const parsed = parseMatchPhrase(ws.tenantMatch);
   const states = allStateCodes(ws, parsed);
-  if (states.length && contact.state && states.includes(contact.state)) return true;
+  const stateHit = states.length && contact.state && states.includes(contact.state) ? `State: ${contact.state}` : undefined;
   const contactHaystack = [contact.name, contact.companyName, contact.notes, ...(contact.tags ?? [])].filter(Boolean).join(" ");
-  if (hasTrigger(contactHaystack, parsed.triggers)) return true;
-  if (deals.some((d) => d.contactId === contact._id && dealMatchesWorkspace(d, ws))) return true;
-  if (buyerNeeds.some((bn) => bn.buyerContactId === contact._id && buyerNeedMatchesWorkspace(bn, ws))) return true;
-  return false;
+  const trigger = findTrigger(contactHaystack, parsed.triggers);
+  const linkedDeal = deals.find((d) => d.contactId === contact._id && dealMatchesWorkspace(d, ws).matched);
+  const linkedBuyerNeed = buyerNeeds.find((bn) => bn.buyerContactId === contact._id && buyerNeedMatchesWorkspace(bn, ws).matched);
+  return match(
+    stateHit,
+    trigger && `Matches "${trigger}"`,
+    linkedDeal && `Via property: ${linkedDeal.tenant || linkedDeal.property || "Untitled"}`,
+    linkedBuyerNeed && "Buyer need match"
+  );
 }
 
 export function accountMatchesWorkspace(
   account: AccountLike,
   ws: WorkspaceRule,
   deals: DealLike[]
-): boolean {
-  if (ws.pinnedAccountIds.includes(account._id)) return true;
+): MatchResult {
+  if (ws.pinnedAccountIds.includes(account._id)) return match("Pinned");
   const parsed = parseMatchPhrase(ws.tenantMatch);
   const states = allStateCodes(ws, parsed);
-  if (states.length && account.state && states.includes(account.state)) return true;
+  const stateHit = states.length && account.state && states.includes(account.state) ? `State: ${account.state}` : undefined;
   const accountHaystack = [account.name, account.summary, account.notes].filter(Boolean).join(" ");
-  if (hasTrigger(accountHaystack, parsed.triggers)) return true;
-  return deals.some((d) => d.accountId === account._id && dealMatchesWorkspace(d, ws));
+  const trigger = findTrigger(accountHaystack, parsed.triggers);
+  const linkedDeal = deals.find((d) => d.accountId === account._id && dealMatchesWorkspace(d, ws).matched);
+  return match(stateHit, trigger && `Matches "${trigger}"`, linkedDeal && `Via property: ${linkedDeal.tenant || linkedDeal.property || "Untitled"}`);
 }
 
 export function taskMatchesWorkspace(
@@ -155,26 +179,30 @@ export function taskMatchesWorkspace(
   contacts: ContactLike[],
   accounts: AccountLike[],
   buyerNeeds: BuyerNeedLike[] = []
-): boolean {
+): MatchResult {
   const parsed = parseMatchPhrase(ws.tenantMatch);
   // A task's own text can surface it even with no linked contact/deal yet
   // (e.g. a reminder note about an opportunity that hasn't been entered as
   // a proper record) — this is deliberately independent of the link checks
   // below.
   const taskHaystack = [task.desc, task.notes].filter(Boolean).join(" ");
-  if (hasTrigger(taskHaystack, parsed.triggers)) return true;
+  const trigger = findTrigger(taskHaystack, parsed.triggers);
+  if (trigger) return match(`Matches "${trigger}"`);
 
   if (task.dealId) {
     const deal = deals.find((d) => d._id === task.dealId);
-    if (deal && dealMatchesWorkspace(deal, ws)) return true;
+    const dealResult = deal && dealMatchesWorkspace(deal, ws);
+    if (dealResult?.matched) return match(`Property: ${dealResult.reasons[0]}`);
   }
   if (task.contactId) {
     const contact = contacts.find((c) => c._id === task.contactId);
-    if (contact && contactMatchesWorkspace(contact, ws, deals, buyerNeeds)) return true;
+    const contactResult = contact && contactMatchesWorkspace(contact, ws, deals, buyerNeeds);
+    if (contactResult?.matched) return match(`Contact: ${contactResult.reasons[0]}`);
   }
   if (task.accountId) {
     const account = accounts.find((a) => a._id === task.accountId);
-    if (account && accountMatchesWorkspace(account, ws, deals)) return true;
+    const accountResult = account && accountMatchesWorkspace(account, ws, deals);
+    if (accountResult?.matched) return match(`Account: ${accountResult.reasons[0]}`);
   }
-  return false;
+  return NO_MATCH;
 }

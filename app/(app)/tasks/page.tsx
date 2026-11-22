@@ -13,6 +13,7 @@ import { InlineDate } from "@/components/InlineEdit";
 import { TASK_PRIORITIES } from "@/lib/constants";
 import { taskMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import MatchReasonTag from "@/components/MatchReasonTag";
 
 // Tasks with no due date sort after everything that has one, so the
 // closest deadline is always at the top (rule).
@@ -64,8 +65,13 @@ export default function TasksPage() {
     return null;
   }
 
-  const wsFilter = (t: { contactId?: string; dealId?: string; accountId?: string }) =>
-    !activeWorkspace || taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []);
+  const wsReasonByTask = new Map<string, string>();
+  const wsFilter = (t: { _id: string; desc?: string; notes?: string; contactId?: string; dealId?: string; accountId?: string }) => {
+    if (!activeWorkspace) return true;
+    const result = taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []);
+    if (result.matched) wsReasonByTask.set(t._id, result.reasons[0]);
+    return result.matched;
+  };
 
   const openAll = (tasks ?? []).filter((t) => !t.done && wsFilter(t));
   // Auto-generated buyer matches get their own tab — they arrive in bulk
@@ -161,6 +167,7 @@ export default function TasksPage() {
                   <div className="flex-1 min-w-0">
                     <div className="text-sm">{t.desc}</div>
                     {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
+                    {activeWorkspace && <MatchReasonTag reason={wsReasonByTask.get(t._id)} />}
                   </div>
                   <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
                     {linked ? (

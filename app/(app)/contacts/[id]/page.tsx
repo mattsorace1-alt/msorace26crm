@@ -23,6 +23,7 @@ import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { recordVisit } from "@/lib/recentlyViewed";
 import { CalendarClock, StickyNote, Phone, Mail, ChevronDown, ChevronUp } from "lucide-react";
+import PinToWorkspace from "@/components/PinToWorkspace";
 
 export default function ContactDetailPage() {
   const params = useParams();
@@ -141,6 +142,9 @@ export default function ContactDetailPage() {
               onCommit={(tags) => updateContact({ id, tags })}
               renderLabel="No contact group — click to add"
             />
+          </div>
+          <div className="mt-2">
+            <PinToWorkspace kind="contact" recordId={id} />
           </div>
         </div>
         <div className="flex gap-2 flex-shrink-0">

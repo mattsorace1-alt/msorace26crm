@@ -55,15 +55,20 @@ export default function DashboardPage() {
   // When a workspace is active, every stat/list/map layer below narrows to
   // it — on top of whatever filters the user also has selected — rather
   // than getting a separate "workspace mode" with its own filter logic.
-  const wsDeals = activeWorkspace ? (deals ?? []).filter((d) => dealMatchesWorkspace(d, activeWorkspace)) : (deals ?? []);
+  const wsReasonByTask = new Map<string, string>();
+  const wsDeals = activeWorkspace ? (deals ?? []).filter((d) => dealMatchesWorkspace(d, activeWorkspace).matched) : (deals ?? []);
   const wsContacts = activeWorkspace
-    ? (contacts ?? []).filter((c) => contactMatchesWorkspace(c, activeWorkspace, deals ?? [], buyerNeeds ?? []))
+    ? (contacts ?? []).filter((c) => contactMatchesWorkspace(c, activeWorkspace, deals ?? [], buyerNeeds ?? []).matched)
     : (contacts ?? []);
   const wsCompanies = activeWorkspace
-    ? (companies ?? []).filter((a) => accountMatchesWorkspace(a, activeWorkspace, deals ?? []))
+    ? (companies ?? []).filter((a) => accountMatchesWorkspace(a, activeWorkspace, deals ?? []).matched)
     : (companies ?? []);
   const wsTasks = activeWorkspace
-    ? (tasks ?? []).filter((t) => taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []))
+    ? (tasks ?? []).filter((t) => {
+        const result = taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []);
+        if (result.matched) wsReasonByTask.set(t._id, result.reasons[0]);
+        return result.matched;
+      })
     : (tasks ?? []);
 
   const openTasks = wsTasks.filter((t) => !t.done);

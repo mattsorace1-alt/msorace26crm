@@ -15,6 +15,7 @@ import { US_STATES } from "@/lib/constants";
 import { useRouter } from "next/navigation";
 import { accountMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import MatchReasonTag from "@/components/MatchReasonTag";
 
 const COMPANIES_COL_DEFAULTS = [208, 143, 182, 286, 117, 130, 156, 104, 91, 1];
 
@@ -44,8 +45,13 @@ export default function CompaniesPage() {
   const [dupConfirm, setDupConfirm] = useState(false);
   const [delCompany, setDelCompany] = useState<{ id: Id<"accounts">; name: string } | null>(null);
 
+  const wsReasonByAccount = new Map<string, string>();
   const filtered = (companies ?? []).filter((c) => {
-    if (activeWorkspace && !accountMatchesWorkspace(c, activeWorkspace, deals ?? [])) return false;
+    if (activeWorkspace) {
+      const result = accountMatchesWorkspace(c, activeWorkspace, deals ?? []);
+      if (!result.matched) return false;
+      wsReasonByAccount.set(c._id, result.reasons[0]);
+    }
     return [c.name, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
   });
 
@@ -124,6 +130,7 @@ export default function CompaniesPage() {
                   <Link href={`/companies/${c._id}`} className="hover:underline" style={{ color: "var(--accent)" }}>
                     {c.name}
                   </Link>
+                  {activeWorkspace && <MatchReasonTag reason={wsReasonByAccount.get(c._id)} />}
                 </td>
                 <td className="text-slate-500">{c.type || "—"}</td>
                 <td className="text-slate-500">{c.contactNames.length ? c.contactNames.join(", ") : "—"}</td>
