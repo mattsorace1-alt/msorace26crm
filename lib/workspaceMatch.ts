@@ -1,9 +1,23 @@
-// Pure matching rules for the active "business plan" workspace — kept
-// framework-free so every page can call the same function against
-// whatever subset of deals/contacts/accounts it already has loaded,
-// without a new round-trip per page. A deal matches directly (tenant
-// substring or state); a contact/account matches directly (its own state,
-// or a pin) or indirectly through any deal of theirs that matches.
+// Matching rules for the active "business plan" workspace — kept
+// framework-free so every page can call the same functions against whatever
+// subset of deals/contacts/accounts/buyerNeeds/tasks it already has loaded,
+// without a new round-trip per page.
+//
+// The match phrase is OR-across-concepts, not AND-across-words: typing
+// "high cap rate dollar general north dakota" should surface (a) any
+// high-cap-rate buyer regardless of what they buy, (b) any contact in North
+// Dakota regardless of what they buy, and (c) anything mentioning "dollar
+// general" — three independent triggers, not one phrase every record must
+// contain in full. So the phrase is parsed into:
+//   1. recognized US state names ("north dakota" -> ND) -> direct state match
+//   2. whatever text is left, broken into word-pairs ("high cap", "cap rate",
+//      "dollar general", ...) plus single words long enough to be meaningful
+//      -> each is OR'd as a free-text substring search across tenant names,
+//      buyer-need descriptions, task notes, and account/contact notes.
+// A record matches if ANY trigger hits ANY of its searchable text — this is
+// a broad "does this relate to what I typed" net, not a precise AND filter.
+
+import { STATE_NAME_TO_CODE } from "./constants";
 
 export type WorkspaceRule = {
   tenantMatch?: string;
@@ -13,50 +27,150 @@ export type WorkspaceRule = {
   pinnedDealIds: string[];
 };
 
-type DealLike = { _id: string; tenant?: string; state?: string; contactId?: string; accountId?: string };
+type DealLike = {
+  _id: string; tenant?: string; state?: string; contactId?: string; accountId?: string;
+  city?: string; propertyType?: string; subtype?: string; property?: string;
+  notesLog?: { text?: string }[];
+};
+type ContactLike = { _id: string; name?: string; state?: string; notes?: string; tags?: string[]; companyName?: string };
+type AccountLike = { _id: string; name?: string; state?: string; summary?: string; notes?: string };
+type BuyerNeedLike = { _id: string; buyerContactId?: string; buyerNeedText?: string; geography?: string[]; propertyTypes?: string[]; notes?: string };
+type TaskLike = { desc?: string; notes?: string; contactId?: string; dealId?: string; accountId?: string };
+
+const STOPWORDS = new Set([
+  "the", "a", "an", "of", "in", "on", "at", "for", "and", "or", "is", "are",
+  "with", "to", "from", "by", "all", "any", "that", "this",
+]);
+
+type ParsedPhrase = { stateCodes: string[]; triggers: string[] };
+
+// Longest state-name keys first, so "north dakota" is pulled out whole
+// before a shorter accidental match could fragment it.
+const STATE_NAME_KEYS = Object.keys(STATE_NAME_TO_CODE).sort((a, b) => b.length - a.length);
+
+function parseMatchPhrase(phrase: string | undefined): ParsedPhrase {
+  let text = (phrase ?? "").toLowerCase().trim();
+  if (!text) return { stateCodes: [], triggers: [] };
+
+  const stateCodes: string[] = [];
+  for (const name of STATE_NAME_KEYS) {
+    if (text.includes(name)) {
+      stateCodes.push(STATE_NAME_TO_CODE[name]);
+      text = text.replace(name, " ");
+    }
+  }
+
+  const words = text.split(/\s+/).filter((w) => w && !STOPWORDS.has(w));
+  const triggers = new Set<string>();
+  // Bigrams catch meaningful two-word concepts ("cap rate", "dollar
+  // general") without a hardcoded list of recognized phrases.
+  for (let i = 0; i < words.length - 1; i++) {
+    triggers.add(`${words[i]} ${words[i + 1]}`);
+  }
+  // Single words are only used standalone when there's nothing else to go
+  // on (one word typed, or a word that never appears next to another kept
+  // word) — otherwise "general" alone would match any "General Electric"-
+  // style tenant that has nothing to do with the phrase typed.
+  if (words.length === 1 && words[0].length >= 4) triggers.add(words[0]);
+  const trimmedFull = words.join(" ");
+  if (trimmedFull) triggers.add(trimmedFull);
+
+  return { stateCodes, triggers: Array.from(triggers) };
+}
+
+function hasTrigger(haystack: string, triggers: string[]): boolean {
+  if (!triggers.length) return false;
+  const h = haystack.toLowerCase();
+  return triggers.some((t) => h.includes(t));
+}
+
+function allStateCodes(ws: WorkspaceRule, parsed: ParsedPhrase): string[] {
+  return [...(ws.states ?? []), ...parsed.stateCodes];
+}
+
+// Deliberately excludes notesLog — those entries are largely auto-formatted
+// sale-comp boilerplate ("Sale Date / Sale Price / Price/SF / Cap Rate /
+// Built"), so a trigger like "cap rate" would otherwise match nearly every
+// deal that has comp data logged, regardless of whether that deal has
+// anything to do with what was typed.
+function dealHaystack(deal: DealLike): string {
+  return [deal.tenant, deal.property, deal.city, deal.state, deal.propertyType, deal.subtype]
+    .filter(Boolean)
+    .join(" ");
+}
 
 export function dealMatchesWorkspace(deal: DealLike, ws: WorkspaceRule): boolean {
   if (ws.pinnedDealIds.includes(deal._id)) return true;
-  const tenantRule = ws.tenantMatch?.trim().toLowerCase();
-  if (tenantRule && (deal.tenant ?? "").toLowerCase().includes(tenantRule)) return true;
-  if (ws.states?.length && deal.state && ws.states.includes(deal.state)) return true;
+  const parsed = parseMatchPhrase(ws.tenantMatch);
+  const states = allStateCodes(ws, parsed);
+  if (states.length && deal.state && states.includes(deal.state)) return true;
+  if (hasTrigger(dealHaystack(deal), parsed.triggers)) return true;
   return false;
 }
 
+function buyerNeedHaystack(bn: BuyerNeedLike): string {
+  return [bn.buyerNeedText, bn.notes, ...(bn.geography ?? []), ...(bn.propertyTypes ?? [])].filter(Boolean).join(" ");
+}
+
+export function buyerNeedMatchesWorkspace(bn: BuyerNeedLike, ws: WorkspaceRule): boolean {
+  const parsed = parseMatchPhrase(ws.tenantMatch);
+  return hasTrigger(buyerNeedHaystack(bn), parsed.triggers);
+}
+
 export function contactMatchesWorkspace(
-  contact: { _id: string; state?: string },
+  contact: ContactLike,
   ws: WorkspaceRule,
-  deals: DealLike[]
+  deals: DealLike[],
+  buyerNeeds: BuyerNeedLike[] = []
 ): boolean {
   if (ws.pinnedContactIds.includes(contact._id)) return true;
-  if (ws.states?.length && contact.state && ws.states.includes(contact.state)) return true;
-  return deals.some((d) => d.contactId === contact._id && dealMatchesWorkspace(d, ws));
+  const parsed = parseMatchPhrase(ws.tenantMatch);
+  const states = allStateCodes(ws, parsed);
+  if (states.length && contact.state && states.includes(contact.state)) return true;
+  const contactHaystack = [contact.name, contact.companyName, contact.notes, ...(contact.tags ?? [])].filter(Boolean).join(" ");
+  if (hasTrigger(contactHaystack, parsed.triggers)) return true;
+  if (deals.some((d) => d.contactId === contact._id && dealMatchesWorkspace(d, ws))) return true;
+  if (buyerNeeds.some((bn) => bn.buyerContactId === contact._id && buyerNeedMatchesWorkspace(bn, ws))) return true;
+  return false;
 }
 
 export function accountMatchesWorkspace(
-  account: { _id: string; state?: string },
+  account: AccountLike,
   ws: WorkspaceRule,
   deals: DealLike[]
 ): boolean {
   if (ws.pinnedAccountIds.includes(account._id)) return true;
-  if (ws.states?.length && account.state && ws.states.includes(account.state)) return true;
+  const parsed = parseMatchPhrase(ws.tenantMatch);
+  const states = allStateCodes(ws, parsed);
+  if (states.length && account.state && states.includes(account.state)) return true;
+  const accountHaystack = [account.name, account.summary, account.notes].filter(Boolean).join(" ");
+  if (hasTrigger(accountHaystack, parsed.triggers)) return true;
   return deals.some((d) => d.accountId === account._id && dealMatchesWorkspace(d, ws));
 }
 
 export function taskMatchesWorkspace(
-  task: { contactId?: string; dealId?: string; accountId?: string },
+  task: TaskLike,
   ws: WorkspaceRule,
   deals: DealLike[],
-  contacts: { _id: string; state?: string }[],
-  accounts: { _id: string; state?: string }[]
+  contacts: ContactLike[],
+  accounts: AccountLike[],
+  buyerNeeds: BuyerNeedLike[] = []
 ): boolean {
+  const parsed = parseMatchPhrase(ws.tenantMatch);
+  // A task's own text can surface it even with no linked contact/deal yet
+  // (e.g. a reminder note about an opportunity that hasn't been entered as
+  // a proper record) — this is deliberately independent of the link checks
+  // below.
+  const taskHaystack = [task.desc, task.notes].filter(Boolean).join(" ");
+  if (hasTrigger(taskHaystack, parsed.triggers)) return true;
+
   if (task.dealId) {
     const deal = deals.find((d) => d._id === task.dealId);
     if (deal && dealMatchesWorkspace(deal, ws)) return true;
   }
   if (task.contactId) {
     const contact = contacts.find((c) => c._id === task.contactId);
-    if (contact && contactMatchesWorkspace(contact, ws, deals)) return true;
+    if (contact && contactMatchesWorkspace(contact, ws, deals, buyerNeeds)) return true;
   }
   if (task.accountId) {
     const account = accounts.find((a) => a._id === task.accountId);

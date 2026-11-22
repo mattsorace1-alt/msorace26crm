@@ -30,6 +30,7 @@ export default function DashboardPage() {
   const tasks = useQuery(api.tasks.list);
   const activeExchanges = useQuery(api.exchanges.list);
   const upcomingExchanges = useQuery(api.upcomingExchanges.list);
+  const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
 
   const typeOptions = useMasterList("propertyTypes", []);
@@ -56,13 +57,13 @@ export default function DashboardPage() {
   // than getting a separate "workspace mode" with its own filter logic.
   const wsDeals = activeWorkspace ? (deals ?? []).filter((d) => dealMatchesWorkspace(d, activeWorkspace)) : (deals ?? []);
   const wsContacts = activeWorkspace
-    ? (contacts ?? []).filter((c) => contactMatchesWorkspace(c, activeWorkspace, deals ?? []))
+    ? (contacts ?? []).filter((c) => contactMatchesWorkspace(c, activeWorkspace, deals ?? [], buyerNeeds ?? []))
     : (contacts ?? []);
   const wsCompanies = activeWorkspace
     ? (companies ?? []).filter((a) => accountMatchesWorkspace(a, activeWorkspace, deals ?? []))
     : (companies ?? []);
   const wsTasks = activeWorkspace
-    ? (tasks ?? []).filter((t) => taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? []))
+    ? (tasks ?? []).filter((t) => taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []))
     : (tasks ?? []);
 
   const openTasks = wsTasks.filter((t) => !t.done);

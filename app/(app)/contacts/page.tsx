@@ -33,6 +33,7 @@ export default function ContactsPage() {
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
   const deals = useQuery(api.deals.list);
+  const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const createContact = useMutation(api.contacts.create);
   const updateContact = useMutation(api.contacts.update);
@@ -186,7 +187,7 @@ export default function ContactsPage() {
     // Any selected group matches (OR) — a contact only needs to belong to
     // one of the checked groups, not all of them.
     if (tagFilter.length && !(c.tags ?? []).some((t) => tagFilter.includes(t))) return false;
-    if (activeWorkspace && !contactMatchesWorkspace(c, activeWorkspace, deals ?? [])) return false;
+    if (activeWorkspace && !contactMatchesWorkspace(c, activeWorkspace, deals ?? [], buyerNeeds ?? [])) return false;
     return [c.name, c.companyName, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
   });
 

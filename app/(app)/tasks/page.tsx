@@ -28,6 +28,7 @@ export default function TasksPage() {
   const deals = useQuery(api.deals.list);
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
+  const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const createTask = useMutation(api.tasks.create);
   const updateTask = useMutation(api.tasks.update);
@@ -64,7 +65,7 @@ export default function TasksPage() {
   }
 
   const wsFilter = (t: { contactId?: string; dealId?: string; accountId?: string }) =>
-    !activeWorkspace || taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? []);
+    !activeWorkspace || taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []);
 
   const openAll = (tasks ?? []).filter((t) => !t.done && wsFilter(t));
   // Auto-generated buyer matches get their own tab — they arrive in bulk

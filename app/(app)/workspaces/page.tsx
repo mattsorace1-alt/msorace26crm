@@ -115,7 +115,7 @@ export default function WorkspacesPage() {
             </div>
           </div>
           <p className="text-xs" style={{ color: "var(--text-dimmer)" }}>
-            You can set the tenant/state match rule and pin specific records after creating it.
+            You can set a match phrase, states, and pin specific records after creating it.
           </p>
           <div className="flex justify-end gap-2 pt-2">
             <button className="btn-secondary" onClick={() => setNewOpen(false)}>Cancel</button>
@@ -167,16 +167,13 @@ function WorkspaceCard({
   return (
     <div className="panel p-4" style={{ borderLeft: `4px solid ${ws.color}` }}>
       <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0 flex items-center gap-6">
+        <div className="flex-1 min-w-0 flex items-center gap-4">
           <InlineText value={ws.name} onCommit={(name) => update({ id: ws._id, name })} className="font-semibold" />
-          <div className="text-xs shrink-0" style={{ color: "var(--text-dim)", minWidth: 190, whiteSpace: "nowrap" }}>
-            <span className="mr-1">Tenant match:</span>
-            <InlineText
-              value={ws.tenantMatch ?? ""}
-              onCommit={(tenantMatch) => update({ id: ws._id, tenantMatch })}
-              placeholder="e.g. Fast Stop"
-            />
-          </div>
+          {ws.tenantMatch && (
+            <span className="text-xs truncate" style={{ color: "var(--text-dimmer)" }}>
+              matches &ldquo;{ws.tenantMatch}&rdquo;
+            </span>
+          )}
         </div>
         <div className="flex gap-2 shrink-0">
           <button
@@ -194,6 +191,21 @@ function WorkspaceCard({
 
       {expanded && (
         <div className="mt-4 pt-4 space-y-4" style={{ borderTop: "1px solid var(--border-soft)" }}>
+          <div>
+            <label className="field-label">Match phrase</label>
+            <InlineText
+              value={ws.tenantMatch ?? ""}
+              onCommit={(tenantMatch) => update({ id: ws._id, tenantMatch })}
+              placeholder='e.g. "high cap rate dollar general north dakota"'
+              className="w-full"
+            />
+            <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>
+              Type anything — state names, a tenant, a buyer's criteria. Each distinct idea in the phrase is
+              matched independently (OR, not AND): a recognized state name pulls in anything located there,
+              and the rest is searched across tenant names, buyer-need descriptions, and task/account notes.
+            </p>
+          </div>
+
           <div>
             <label className="field-label">Color</label>
             <div className="flex gap-2 flex-wrap" style={{ maxWidth: 340 }}>
