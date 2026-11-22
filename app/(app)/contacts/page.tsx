@@ -44,7 +44,7 @@ export default function ContactsPage() {
 
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("contacts", CONTACTS_COL_DEFAULTS);
   const [search, setSearch] = useState("");
-  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [delContact, setDelContact] = useState<{ id: Id<"contacts">; name: string } | null>(null);
 
   // ---- Add-contact modal ----
@@ -179,9 +179,15 @@ export default function ContactsPage() {
   const allTagsForFilter = Array.from(new Set([...tagOptions, ...(contacts ?? []).flatMap((c) => c.tags ?? [])])).sort();
 
   const filtered = (contacts ?? []).filter((c) => {
-    if (tagFilter && !(c.tags ?? []).includes(tagFilter)) return false;
+    // Any selected group matches (OR) — a contact only needs to belong to
+    // one of the checked groups, not all of them.
+    if (tagFilter.length && !(c.tags ?? []).some((t) => tagFilter.includes(t))) return false;
     return [c.name, c.companyName, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
   });
+
+  function toggleTagFilter(t: string) {
+    setTagFilter((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+  }
 
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.city }));
 
@@ -225,29 +231,32 @@ export default function ContactsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        {tagFilter && (
-          <button className="pill pill-emerald flex items-center gap-1" onClick={() => setTagFilter(null)}>
-            {tagFilter} ×
+        {tagFilter.length > 0 && (
+          <button className="btn-text text-xs" onClick={() => setTagFilter([])}>
+            Clear groups ({tagFilter.length})
           </button>
         )}
       </div>
 
       <div className="flex flex-wrap gap-1.5 mb-4">
-        {allTagsForFilter.map((t) => (
-          <button
-            key={t}
-            onClick={() => setTagFilter(tagFilter === t ? null : t)}
-            className="pill"
-            style={{
-              background: tagFilter === t ? "var(--accent)" : "var(--panel-2)",
-              color: tagFilter === t ? "#fff" : "var(--text-dim)",
-              border: "1px solid var(--border)",
-              cursor: "pointer",
-            }}
-          >
-            {t}
-          </button>
-        ))}
+        {allTagsForFilter.map((t) => {
+          const active = tagFilter.includes(t);
+          return (
+            <button
+              key={t}
+              onClick={() => toggleTagFilter(t)}
+              className="pill"
+              style={{
+                background: active ? "var(--accent)" : "var(--panel-2)",
+                color: active ? "#fff" : "var(--text-dim)",
+                border: "1px solid var(--border)",
+                cursor: "pointer",
+              }}
+            >
+              {t}
+            </button>
+          );
+        })}
       </div>
 
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
