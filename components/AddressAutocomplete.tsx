@@ -39,15 +39,40 @@ export type AddressFill = { address: string; city: string; state: string; zip: s
 
 // Derive { street, city, stateAbbr } from a Nominatim result, falling back
 // to a leading number the user actually typed when the match is road-level
-// with no house number (rule 13).
+// with no house number (rule 13). Only real city-like places fill the city
+// field — county is never used as a city stand-in (it's the one thing this
+// is explicitly not supposed to show).
 function parseResult(r: AddressResult, typedValue: string) {
   const a = r.address || {};
   const typedNumber = typedValue.trim().match(/^(\d+[A-Za-z]?)\b/)?.[1];
   const houseNumber = a.house_number || typedNumber;
-  const street = [houseNumber, a.road].filter(Boolean).join(" ") || r.display_name;
-  const city = a.city || a.town || a.village || a.hamlet || a.suburb || a.county || "";
+  // Nominatim occasionally returns a result with no road at all (a bare
+  // county/region match) — r.display_name in that case is the entire
+  // comma-separated address ("..., County, State, ZIP, United States"),
+  // which is exactly the noise this field should never show. Fall back to
+  // whatever the user actually typed instead of showing that raw string.
+  const street = [houseNumber, a.road].filter(Boolean).join(" ") || typedValue.trim();
+  const city = a.city || a.town || a.village || a.hamlet || a.suburb || "";
   const stateAbbr = STATE_ABBR[(a.state || "").toLowerCase()] || "";
   return { street, city, stateAbbr, zip: a.postcode || "" };
+}
+
+// Same street/city/state/zip, different source address — a POI search
+// ("Dollar General", "Aspen Dental") routinely returns the same building
+// from several data layers, which reads as the dropdown being broken
+// ("the right one isn't there... wait, it's one of these five identical
+// rows").
+function dedupeResults(results: AddressResult[], typedValue: string): AddressResult[] {
+  const seen = new Set<string>();
+  const out: AddressResult[] = [];
+  for (const r of results) {
+    const { street, city, stateAbbr, zip } = parseResult(r, typedValue);
+    const key = `${street.toLowerCase()}|${city.toLowerCase()}|${stateAbbr}|${zip}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+  }
+  return out;
 }
 
 export default function AddressAutocomplete({
@@ -113,7 +138,7 @@ export default function AddressAutocomplete({
       // Ignore stale responses from an earlier keystroke that resolved late.
       if (queryId !== latestQueryRef.current) return;
       if (outcome.ok) {
-        setResults(outcome.results);
+        setResults(dedupeResults(outcome.results, v));
         setLookupFailed(false);
       } else {
         // A timeout or rate-limit is not the same as "no such address" —
