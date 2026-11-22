@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Check } from "lucide-react";
 import SidebarGlobalSearch from "./SidebarGlobalSearch";
 import SidebarContactGroups from "./SidebarContactGroups";
 import SidebarTenantLookup from "./SidebarTenantLookup";
@@ -16,6 +17,20 @@ export default function Sidebar() {
   const pathname = usePathname();
   const deals = useQuery(api.deals.list);
   const tasks = useQuery(api.tasks.list);
+  const workspaces = useQuery(api.workspaces.list);
+  const activeWorkspace = useQuery(api.workspaces.getActive);
+  const setActiveWorkspace = useMutation(api.workspaces.setActive);
+  const [wsOpen, setWsOpen] = useState(false);
+  const wsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!wsOpen) return;
+    function onClickOutside(e: MouseEvent) {
+      if (wsRef.current && !wsRef.current.contains(e.target as Node)) setWsOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [wsOpen]);
 
   const activePropertyCount = (deals ?? []).filter((d) => d.stage !== "Closed" && d.stage !== "Dead").length;
   const openTaskCount = (tasks ?? []).filter((t) => !t.done).length;
@@ -34,6 +49,7 @@ export default function Sidebar() {
     { href: "/tasks", label: "Tasks", count: openTaskCount },
     { href: "/calendar", label: "Calendar" },
     { href: "/daily-activity", label: "Daily Activity" },
+    { href: "/workspaces", label: "Workspaces" },
     { href: "/manage-lists", label: "Manage Lists" },
   ];
 
@@ -76,10 +92,69 @@ export default function Sidebar() {
     >
       <div
         className="text-lg font-semibold px-2 pb-4 mb-2"
-        style={{ borderBottom: "1px solid var(--sidebar-border)" }}
+        style={{ borderBottom: `1px solid ${activeWorkspace ? activeWorkspace.color : "var(--sidebar-border)"}` }}
       >
-        Net Lease<span style={{ color: "var(--accent-mint)" }}> · </span>CRM
+        Net Lease<span style={{ color: activeWorkspace ? activeWorkspace.color : "var(--accent-mint)" }}> · </span>CRM
+        {activeWorkspace && (
+          <span className="block text-xs font-normal mt-0.5" style={{ color: activeWorkspace.color }}>
+            {activeWorkspace.name}
+          </span>
+        )}
       </div>
+
+      <div className="relative mb-3 px-2" ref={wsRef}>
+        <button
+          className="w-full flex items-center justify-between px-2 py-1.5 rounded-md text-xs"
+          style={{ background: "rgba(255,255,255,0.06)", color: "var(--sidebar-text-dim)" }}
+          onClick={() => setWsOpen((v) => !v)}
+        >
+          <span className="flex items-center gap-1.5 truncate">
+            {activeWorkspace && (
+              <span style={{ width: 8, height: 8, borderRadius: 999, background: activeWorkspace.color, display: "inline-block", flexShrink: 0 }} />
+            )}
+            <span className="truncate">{activeWorkspace ? activeWorkspace.name : "All (no workspace)"}</span>
+          </span>
+          <ChevronDown size={13} className="shrink-0" />
+        </button>
+        {wsOpen && (
+          <div
+            className="absolute left-2 right-2 mt-1 rounded-md shadow-lg z-20 py-1 max-h-64 overflow-y-auto"
+            style={{ background: "var(--sidebar-bg)", border: "1px solid var(--sidebar-border)" }}
+          >
+            <button
+              className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-left"
+              style={{ color: "var(--sidebar-text-dim)" }}
+              onClick={() => { setActiveWorkspace({ workspaceId: undefined }); setWsOpen(false); }}
+            >
+              All (no workspace)
+              {!activeWorkspace && <Check size={13} />}
+            </button>
+            {(workspaces ?? []).map((ws) => (
+              <button
+                key={ws._id}
+                className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-left"
+                style={{ color: "var(--sidebar-text-dim)" }}
+                onClick={() => { setActiveWorkspace({ workspaceId: ws._id }); setWsOpen(false); }}
+              >
+                <span className="flex items-center gap-1.5 truncate">
+                  <span style={{ width: 8, height: 8, borderRadius: 999, background: ws.color, display: "inline-block", flexShrink: 0 }} />
+                  <span className="truncate">{ws.name}</span>
+                </span>
+                {activeWorkspace?._id === ws._id && <Check size={13} />}
+              </button>
+            ))}
+            <Link
+              href="/workspaces"
+              className="block px-3 py-1.5 text-xs mt-1"
+              style={{ color: "var(--accent-mint)", borderTop: "1px solid var(--sidebar-border)" }}
+              onClick={() => setWsOpen(false)}
+            >
+              Manage workspaces →
+            </Link>
+          </div>
+        )}
+      </div>
+
       <SidebarGlobalSearch />
       <nav className="flex flex-col gap-0.5">
         {orderedNav.map((item) => {

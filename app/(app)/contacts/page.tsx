@@ -16,6 +16,8 @@ import { useMasterList } from "@/lib/useMasterList";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useRouter } from "next/navigation";
 import { downloadCSV } from "@/lib/csvExport";
+import { contactMatchesWorkspace } from "@/lib/workspaceMatch";
+import WorkspaceBanner from "@/components/WorkspaceBanner";
 
 const CONTACTS_COL_DEFAULTS = [143, 156, 104, 130, 247, 104, 143, 104, 91, 1];
 
@@ -30,6 +32,8 @@ export default function ContactsPage() {
   const router = useRouter();
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
+  const deals = useQuery(api.deals.list);
+  const activeWorkspace = useQuery(api.workspaces.getActive);
   const createContact = useMutation(api.contacts.create);
   const updateContact = useMutation(api.contacts.update);
   const setType = useMutation(api.contacts.setType);
@@ -182,6 +186,7 @@ export default function ContactsPage() {
     // Any selected group matches (OR) — a contact only needs to belong to
     // one of the checked groups, not all of them.
     if (tagFilter.length && !(c.tags ?? []).some((t) => tagFilter.includes(t))) return false;
+    if (activeWorkspace && !contactMatchesWorkspace(c, activeWorkspace, deals ?? [])) return false;
     return [c.name, c.companyName, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
   });
 
@@ -193,6 +198,7 @@ export default function ContactsPage() {
 
   return (
     <div>
+      <WorkspaceBanner workspace={activeWorkspace} note="the list below is narrowed to it." />
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="page-title">Contacts</h1>

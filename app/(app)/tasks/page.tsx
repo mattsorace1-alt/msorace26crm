@@ -11,6 +11,8 @@ import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
 import { InlineDate } from "@/components/InlineEdit";
 import { TASK_PRIORITIES } from "@/lib/constants";
+import { taskMatchesWorkspace } from "@/lib/workspaceMatch";
+import WorkspaceBanner from "@/components/WorkspaceBanner";
 
 // Tasks with no due date sort after everything that has one, so the
 // closest deadline is always at the top (rule).
@@ -26,6 +28,7 @@ export default function TasksPage() {
   const deals = useQuery(api.deals.list);
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
+  const activeWorkspace = useQuery(api.workspaces.getActive);
   const createTask = useMutation(api.tasks.create);
   const updateTask = useMutation(api.tasks.update);
   const toggleDone = useMutation(api.tasks.toggleDone);
@@ -60,14 +63,17 @@ export default function TasksPage() {
     return null;
   }
 
-  const openAll = (tasks ?? []).filter((t) => !t.done);
+  const wsFilter = (t: { contactId?: string; dealId?: string; accountId?: string }) =>
+    !activeWorkspace || taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? []);
+
+  const openAll = (tasks ?? []).filter((t) => !t.done && wsFilter(t));
   // Auto-generated buyer matches get their own tab — they arrive in bulk
   // from the nightly matching cron and would otherwise drown out the
   // follow-ups actually worth acting on today.
   const open = openAll.filter((t) => !t.source).sort(byDueDateAsc);
   const buyerMatches = openAll.filter((t) => t.source === "buyer-match").sort(byDueDateAsc);
   const listingExpirations = openAll.filter((t) => t.source === "listing-expiration").sort(byDueDateAsc);
-  const done = (tasks ?? []).filter((t) => t.done);
+  const done = (tasks ?? []).filter((t) => t.done && wsFilter(t));
   const activeList = tab === "open" ? open : buyerMatches;
 
   function resetForm() {
@@ -93,6 +99,7 @@ export default function TasksPage() {
 
   return (
     <div>
+      <WorkspaceBanner workspace={activeWorkspace} note="the lists below are narrowed to it." />
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="page-title">Tasks</h1>

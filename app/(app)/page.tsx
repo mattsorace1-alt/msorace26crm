@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import { DEAL_STAGES, DEFAULT_TENANTS, DEFAULT_TAGS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
+import { dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace, taskMatchesWorkspace } from "@/lib/workspaceMatch";
+import WorkspaceBanner from "@/components/WorkspaceBanner";
 
 const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
 const GoogleDealsMap = dynamic(() => import("@/components/GoogleDealsMap"), { ssr: false });
@@ -28,6 +30,7 @@ export default function DashboardPage() {
   const tasks = useQuery(api.tasks.list);
   const activeExchanges = useQuery(api.exchanges.list);
   const upcomingExchanges = useQuery(api.upcomingExchanges.list);
+  const activeWorkspace = useQuery(api.workspaces.getActive);
 
   const typeOptions = useMasterList("propertyTypes", []);
   const subtypeOptions = useMasterList("subtypes", []);
@@ -48,8 +51,22 @@ export default function DashboardPage() {
   const [contactSearch, setContactSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string[]>([]);
 
-  const openTasks = (tasks ?? []).filter((t) => !t.done);
-  const activeDeals = (deals ?? []).filter((d) => !d.stage.startsWith("Under Contract"));
+  // When a workspace is active, every stat/list/map layer below narrows to
+  // it — on top of whatever filters the user also has selected — rather
+  // than getting a separate "workspace mode" with its own filter logic.
+  const wsDeals = activeWorkspace ? (deals ?? []).filter((d) => dealMatchesWorkspace(d, activeWorkspace)) : (deals ?? []);
+  const wsContacts = activeWorkspace
+    ? (contacts ?? []).filter((c) => contactMatchesWorkspace(c, activeWorkspace, deals ?? []))
+    : (contacts ?? []);
+  const wsCompanies = activeWorkspace
+    ? (companies ?? []).filter((a) => accountMatchesWorkspace(a, activeWorkspace, deals ?? []))
+    : (companies ?? []);
+  const wsTasks = activeWorkspace
+    ? (tasks ?? []).filter((t) => taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? []))
+    : (tasks ?? []);
+
+  const openTasks = wsTasks.filter((t) => !t.done);
+  const activeDeals = wsDeals.filter((d) => !d.stage.startsWith("Under Contract"));
 
   const overdueOrDueToday = openTasks
     .filter((t) => t.due && t.due <= todayStr())
@@ -89,7 +106,7 @@ export default function DashboardPage() {
   // Properties and contacts are independent layers — either, both, or
   // neither can be on at once, and each plots (or doesn't) regardless of
   // the other's state.
-  const filteredDeals = !showProperties ? [] : (deals ?? []).filter((d) => {
+  const filteredDeals = !showProperties ? [] : wsDeals.filter((d) => {
     if (stageOnlyFilter.length && !stageOnlyFilter.includes(d.stage)) return false;
     if (typeFilter.length && !typeFilter.includes(d.propertyType ?? "")) return false;
     if (subtypeFilter.length && !subtypeFilter.includes(d.subtype ?? "")) return false;
@@ -110,7 +127,7 @@ export default function DashboardPage() {
   // Contact-group filter always applies alongside the search box whenever
   // the contacts layer is on — not a separate mode.
   const contactSearchLower = contactSearch.trim().toLowerCase();
-  const filteredContacts = !showContacts ? [] : (contacts ?? []).filter((c) => {
+  const filteredContacts = !showContacts ? [] : wsContacts.filter((c) => {
     if (contactSearchLower && ![c.name, c.companyName, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(contactSearchLower)) return false;
     if (groupFilter.length > 0 && !(c.tags ?? []).some((t) => groupFilter.includes(t))) return false;
     return true;
@@ -128,10 +145,12 @@ export default function DashboardPage() {
         Properties are geocoded automatically from city/state when you save them.
       </p>
 
+      <WorkspaceBanner workspace={activeWorkspace} note="stats, map, and tasks below are narrowed to it." />
+
       <div className="grid grid-cols-4 gap-4 mb-6">
         <StatCard label="Active properties" value={activeDeals.length} href="/properties" />
-        <StatCard label="Contacts" value={(contacts ?? []).length} href="/contacts" />
-        <StatCard label="Companies" value={(companies ?? []).length} href="/companies" />
+        <StatCard label="Contacts" value={wsContacts.length} href="/contacts" />
+        <StatCard label="Companies" value={wsCompanies.length} href="/companies" />
         <StatCard label="Open tasks" value={openTasks.length} href="/tasks" />
       </div>
 
@@ -238,7 +257,7 @@ export default function DashboardPage() {
         <div className="flex items-center gap-4 mt-2 mb-4 flex-wrap text-xs" style={{ color: "var(--text-dimmer)" }}>
           {showProperties && (
             <>
-              <span>{propertyLocatedCount} of {(deals ?? []).length} properties located.</span>
+              <span>{propertyLocatedCount} of {wsDeals.length} properties located.</span>
               <LegendDot color="#7C3AED" label="Active 1031 Exchange" />
               <LegendDot color="#EA580C" label="Upcoming 1031 Exchange" />
             </>

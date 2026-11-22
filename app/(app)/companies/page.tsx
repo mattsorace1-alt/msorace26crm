@@ -13,6 +13,8 @@ import { InlineText } from "@/components/InlineEdit";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { US_STATES } from "@/lib/constants";
 import { useRouter } from "next/navigation";
+import { accountMatchesWorkspace } from "@/lib/workspaceMatch";
+import WorkspaceBanner from "@/components/WorkspaceBanner";
 
 const COMPANIES_COL_DEFAULTS = [208, 143, 182, 286, 117, 130, 156, 104, 91, 1];
 
@@ -20,6 +22,8 @@ export default function CompaniesPage() {
   const router = useRouter();
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("companies", COMPANIES_COL_DEFAULTS);
   const companies = useQuery(api.accounts.list);
+  const deals = useQuery(api.deals.list);
+  const activeWorkspace = useQuery(api.workspaces.getActive);
   const createCompany = useMutation(api.accounts.create);
   const updateCompany = useMutation(api.accounts.update);
   const removeCompany = useMutation(api.accounts.remove);
@@ -40,9 +44,10 @@ export default function CompaniesPage() {
   const [dupConfirm, setDupConfirm] = useState(false);
   const [delCompany, setDelCompany] = useState<{ id: Id<"accounts">; name: string } | null>(null);
 
-  const filtered = (companies ?? []).filter((c) =>
-    [c.name, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = (companies ?? []).filter((c) => {
+    if (activeWorkspace && !accountMatchesWorkspace(c, activeWorkspace, deals ?? [])) return false;
+    return [c.name, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
+  });
 
   function resetForm() {
     setName(""); setPhone(""); setWebsite(""); setAddress(""); setCity(""); setState("");
@@ -75,6 +80,7 @@ export default function CompaniesPage() {
 
   return (
     <div>
+      <WorkspaceBanner workspace={activeWorkspace} note="the list below is narrowed to it." />
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="page-title">Accounts</h1>

@@ -26,6 +26,8 @@ import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { geocodeCityState } from "@/lib/geocode";
 import { downloadCSV } from "@/lib/csvExport";
 import { recordVisit } from "@/lib/recentlyViewed";
+import { dealMatchesWorkspace } from "@/lib/workspaceMatch";
+import WorkspaceBanner from "@/components/WorkspaceBanner";
 
 const PROPERTIES_COL_DEFAULTS = [234, 130, 130, 208, 130, 130, 130, 130, 1];
 
@@ -33,6 +35,7 @@ export default function PropertiesPage() {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("properties", PROPERTIES_COL_DEFAULTS);
   const deals = useQuery(api.deals.list);
   const contacts = useQuery(api.contacts.list);
+  const activeWorkspace = useQuery(api.workspaces.getActive);
   const updateDeal = useMutation(api.deals.update);
   const removeDeal = useMutation(api.deals.remove);
   const contactNameById = new Map((contacts ?? []).map((c) => [c._id, c.name]));
@@ -53,11 +56,13 @@ export default function PropertiesPage() {
       .filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
     const matchesStage = stageFilter.length === 0 || stageFilter.includes(d.stage);
     const matchesSubtype = subtypeFilter.length === 0 || subtypeFilter.includes(d.subtype ?? "");
-    return matchesSearch && matchesStage && matchesSubtype;
+    const matchesWorkspace = !activeWorkspace || dealMatchesWorkspace(d, activeWorkspace);
+    return matchesSearch && matchesStage && matchesSubtype && matchesWorkspace;
   });
 
   return (
     <div>
+      <WorkspaceBanner workspace={activeWorkspace} note="the list below is narrowed to it." />
       <div className="flex items-start justify-between mb-6 gap-4">
         <div>
           <h1 className="page-title">Properties</h1>

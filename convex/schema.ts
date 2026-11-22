@@ -263,4 +263,29 @@ export default defineSchema({
   })
     .index("by_accessToken", ["accessToken"])
     .index("by_refreshToken", ["refreshToken"]),
+
+  // "Business plan" focus modes (e.g. "Fast Stop — LA/TX/NM", "7 Brew —
+  // Oklahoma Franchisee"). A workspace is a saved filter rule — tenant name
+  // + states — plus a manual pin list for records that don't fit the rule
+  // (a referral partner, a buyer who isn't the deal's actual contact).
+  // Matching itself is computed client-side (lib/workspaceMatch.ts) against
+  // records' existing tenant/state fields — this table only stores the
+  // rule and the pins, never a computed membership list.
+  workspaces: defineTable({
+    name: v.string(),
+    color: v.string(), // hex accent used in the sidebar while active
+    tenantMatch: v.optional(v.string()), // case-insensitive substring match against deals.tenant
+    states: v.optional(v.array(v.string())), // two-letter codes
+    pinnedContactIds: v.array(v.id("contacts")),
+    pinnedAccountIds: v.array(v.id("accounts")),
+    pinnedDealIds: v.array(v.id("deals")),
+    createdAt: v.string(),
+  }),
+
+  // Single-user app, no accounts — "what am I focused on right now" is one
+  // row, read/written from any device hitting the same deployment (unlike
+  // a localStorage flag, which only one browser would ever see).
+  appState: defineTable({
+    activeWorkspaceId: v.optional(v.id("workspaces")),
+  }),
 });
