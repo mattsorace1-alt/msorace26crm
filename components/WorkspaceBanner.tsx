@@ -10,7 +10,10 @@ export default function WorkspaceBanner({
 }) {
   if (!workspace) return null;
   return (
-    <div className="panel p-3 mb-6 flex items-center gap-2 text-sm" style={{ background: "var(--panel-2)" }}>
+    <div
+      className="panel p-3 mb-6 flex items-center gap-2 text-sm"
+      style={{ background: `${workspace.color}1A`, borderColor: `${workspace.color}55` }}
+    >
       <span style={{ width: 8, height: 8, borderRadius: 999, background: workspace.color, display: "inline-block" }} />
       <span>
         Scoped to <strong>{workspace.name}</strong> — {note}

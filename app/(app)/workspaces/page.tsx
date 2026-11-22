@@ -13,7 +13,11 @@ import { US_STATES } from "@/lib/constants";
 // Picked for contrast against the sidebar's dark background (they become
 // the active-workspace accent color there) and against each other, so two
 // workspaces in the list are never easy to confuse.
-const PRESET_COLORS = ["#2DD4A7", "#F59E0B", "#60A5FA", "#F472B6", "#A78BFA", "#FB7185", "#4ADE80", "#FBBF24"];
+const PRESET_COLORS = [
+  "#2DD4A7", "#F59E0B", "#60A5FA", "#F472B6", "#A78BFA", "#FB7185", "#4ADE80", "#FBBF24",
+  "#FB923C", "#22D3EE", "#818CF8", "#E879F9", "#A3E635", "#F87171", "#38BDF8", "#C084FC",
+  "#34D399", "#FACC15", "#FDBA74", "#5EEAD4",
+];
 
 export default function WorkspacesPage() {
   const workspaces = useQuery(api.workspaces.list);
@@ -94,7 +98,7 @@ export default function WorkspacesPage() {
           </div>
           <div>
             <label className="field-label">Color</label>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap" style={{ maxWidth: 340 }}>
               {PRESET_COLORS.map((c) => (
                 <button
                   key={c}
@@ -190,6 +194,25 @@ function WorkspaceCard({
 
       {expanded && (
         <div className="mt-4 pt-4 space-y-4" style={{ borderTop: "1px solid var(--border-soft)" }}>
+          <div>
+            <label className="field-label">Color</label>
+            <div className="flex gap-2 flex-wrap" style={{ maxWidth: 340 }}>
+              {PRESET_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => update({ id: ws._id, color: c })}
+                  style={{
+                    width: 24, height: 24, borderRadius: 999, background: c,
+                    border: ws.color === c ? "2px solid var(--text)" : "2px solid transparent",
+                    outline: ws.color === c ? "2px solid #fff" : "none",
+                    cursor: "pointer",
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
           <div>
             <label className="field-label">States this workspace matches</label>
             <InlineMultiSelect
