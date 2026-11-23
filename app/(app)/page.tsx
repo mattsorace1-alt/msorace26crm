@@ -81,6 +81,14 @@ export default function DashboardPage() {
     .filter((t) => t.due && t.due <= todayStr())
     .sort((a, b) => (a.due! < b.due! ? -1 : 1));
 
+  function linkedFor(t: { contactId?: Id<"contacts">; accountId?: Id<"accounts"> }) {
+    const contact = t.contactId ? (contacts ?? []).find((c) => c._id === t.contactId) : undefined;
+    if (contact) return { name: contact.name, sub: contact.companyName, href: `/contacts/${contact._id}` };
+    const account = t.accountId ? (companies ?? []).find((a) => a._id === t.accountId) : undefined;
+    if (account) return { name: account.name, sub: undefined, href: `/companies/${account._id}` };
+    return null;
+  }
+
   useEffect(() => {
     if (!tasks || typeof window === "undefined" || !("Notification" in window)) return;
     const dueToday = openTasks.filter((t) => t.due === todayStr());
@@ -175,19 +183,29 @@ export default function DashboardPage() {
         <div className="panel p-4 mb-6" style={{ background: "#F5E8D3", borderColor: "#E6CFA0" }}>
           <h2 className="font-semibold mb-2" style={{ color: "#7A4E12" }}>Due today & overdue ({overdueOrDueToday.length})</h2>
           <div className="space-y-1">
-            {overdueOrDueToday.map((t) => (
-              <Link key={t._id} href="/tasks" className="flex justify-between text-sm hover:underline gap-2">
-                <div className="min-w-0">
-                  <span style={{ color: "#7A4E12" }}>{t.desc}</span>
-                  {activeWorkspace && wsReasonByTask.get(t._id) && (
-                    <div className="text-xs truncate" style={{ color: "#96601A" }}>{wsReasonByTask.get(t._id)}</div>
-                  )}
-                </div>
-                <span className={`shrink-0 ${t.due! < todayStr() ? "font-medium" : ""}`} style={{ color: t.due! < todayStr() ? "#A3352E" : "#96601A" }}>
-                  {t.due}{t.dueTime ? ` at ${t.dueTime}` : ""}
-                </span>
-              </Link>
-            ))}
+            {overdueOrDueToday.map((t) => {
+              const isPastDue = t.due! < todayStr();
+              const linked = linkedFor(t);
+              return (
+                <Link key={t._id} href="/tasks" className="flex items-center justify-between text-sm hover:underline gap-3">
+                  <div className="min-w-0 flex-1">
+                    <span style={{ color: "#7A4E12" }}>{t.desc}</span>
+                    {activeWorkspace && wsReasonByTask.get(t._id) && (
+                      <div className="text-xs truncate" style={{ color: "#96601A" }}>{wsReasonByTask.get(t._id)}</div>
+                    )}
+                  </div>
+                  <div className="w-36 shrink-0 truncate text-xs" style={{ color: "#96601A" }}>
+                    {linked ? linked.name : ""}
+                  </div>
+                  <span
+                    className={`shrink-0 text-xs px-2 py-0.5 rounded ${isPastDue ? "font-semibold" : ""}`}
+                    style={isPastDue ? { color: "#A3352E", background: "#F6C9C2" } : { color: "#96601A" }}
+                  >
+                    {t.due}{t.dueTime ? ` at ${t.dueTime}` : ""}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       )}
