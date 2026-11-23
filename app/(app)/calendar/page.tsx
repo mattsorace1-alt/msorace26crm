@@ -8,6 +8,7 @@ import Modal from "@/components/Modal";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
 import { TASK_PRIORITIES } from "@/lib/constants";
+import { dealTitle } from "@/lib/dealDisplay";
 
 function getWeekStart(d: Date) {
   const dt = new Date(d);
@@ -41,7 +42,7 @@ export default function CalendarPage() {
   const [accountId, setAccountId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
 
-  const dealItems = (deals ?? []).map((d) => ({ id: d._id, name: `${d.tenant || "Untitled"} - ${d.address || ""}` }));
+  const dealItems = (deals ?? []).map((d) => ({ id: d._id, name: `${dealTitle(d)} - ${d.address || ""}` }));
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
 

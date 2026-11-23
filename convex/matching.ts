@@ -1,5 +1,6 @@
 import { internalMutation } from "./_generated/server";
 import { isBuyerNeedMatch } from "./buyerNeeds";
+import { dealTitle } from "./helpers";
 
 // Runs daily (see convex/crons.ts): scans every active listing against every
 // active buyer need using the same deterministic rule as the on-demand
@@ -48,7 +49,7 @@ export const checkForNewMatches = internalMutation({
 
         const contact = await ctx.db.get(contactId);
         await ctx.db.insert("tasks", {
-          desc: `New buyer match: ${contact?.name ?? "a buyer"} for ${deal.tenant || "Untitled"} - ${deal.address || ""}`,
+          desc: `New buyer match: ${contact?.name ?? "a buyer"} for ${dealTitle(deal)} - ${deal.address || ""}`,
           priority: "Medium",
           done: false,
           dealId: deal._id,

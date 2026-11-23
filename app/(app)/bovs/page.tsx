@@ -11,6 +11,7 @@ import ResizableTh from "@/components/ResizableTh";
 import { InlineDate, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
 import { useColumnWidths } from "@/lib/useColumnWidths";
+import { dealTitle } from "@/lib/dealDisplay";
 
 const BOVS_COL_DEFAULTS = [208, 182, 104, 104, 143, 117, 143, 143, 182, 1];
 
@@ -73,7 +74,7 @@ export default function BovsPage() {
                 <td className="font-medium">
                   {b.deal ? (
                     <Link href={withBack(`/properties?edit=${b.deal._id}`, "/bovs")} className="hover:underline" style={{ color: "var(--text)" }}>
-                      {b.deal.tenant || "Untitled"} - {b.deal.address}
+                      {dealTitle(b.deal)} - {b.deal.address}
                     </Link>
                   ) : "—"}
                 </td>
@@ -155,7 +156,7 @@ function AddBovModal({ open, onClose, deals }: { open: boolean; onClose: () => v
               className={`dropdown-option ${dealId === d._id ? "dropdown-option-active" : ""}`}
               onClick={() => setDealId(d._id)}
             >
-              {d.tenant || "Untitled"} - {d.address}
+              {dealTitle(d)} - {d.address}
             </div>
           ))}
           {matches.length === 0 && <div className="dropdown-option text-slate-400">No properties found.</div>}

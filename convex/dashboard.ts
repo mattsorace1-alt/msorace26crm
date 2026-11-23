@@ -1,4 +1,5 @@
 import { query } from "./_generated/server";
+import { dealTitle } from "./helpers";
 
 function daysAgo(dateStr: string | undefined): number | null {
   if (!dateStr) return null;
@@ -85,7 +86,7 @@ export const digest = query({
         .withIndex("by_deal", (q) => q.eq("dealId", d._id))
         .collect();
       if (activity.length === 0) {
-        atRiskListings.push({ _id: d._id, label: `${d.tenant || "Untitled"} - ${d.address ?? ""}`, listingExpiration: d.listingExpiration! });
+        atRiskListings.push({ _id: d._id, label: `${dealTitle(d)} - ${d.address ?? ""}`, listingExpiration: d.listingExpiration! });
       }
     }
     atRiskListings.sort((a, b) => (a.listingExpiration < b.listingExpiration ? -1 : 1));
@@ -132,14 +133,14 @@ export const weeklyRecap = query({
     const deals = await ctx.db.query("deals").collect();
     const newProperties = deals
       .filter((d) => d.createdAt >= weekAgo)
-      .map((d) => ({ _id: d._id, label: `${d.tenant || "Untitled"} - ${d.address ?? ""}` }));
+      .map((d) => ({ _id: d._id, label: `${dealTitle(d)} - ${d.address ?? ""}` }));
 
     const bovs = await ctx.db.query("bovs").collect();
     const bovsThisWeek = bovs.filter((b) => b.createdAt >= weekAgo);
     const bovsSent = await Promise.all(
       bovsThisWeek.map(async (b) => {
         const deal = await ctx.db.get(b.dealId);
-        return { _id: b._id, dealId: b.dealId, label: deal ? `${deal.tenant || "Untitled"} - ${deal.address ?? ""}` : "Property" };
+        return { _id: b._id, dealId: b.dealId, label: deal ? `${dealTitle(deal)} - ${deal.address ?? ""}` : "Property" };
       })
     );
 

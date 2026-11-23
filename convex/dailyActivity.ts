@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
+import { dealTitle } from "./helpers";
 
 // Everything created or logged on a given date, across the whole app
 // (BUILD_SPEC §3 Daily Activity). `createdAt`/log dates are stored as UTC
@@ -24,7 +25,7 @@ export const forDate = query({
     const newAccounts = accounts.filter((a) => inRange(a.createdAt)).map((a) => ({ id: a._id, name: a.name, createdAt: a.createdAt }));
     const newDeals = deals
       .filter((d) => inRange(d.createdAt))
-      .map((d) => ({ id: d._id, label: `${d.tenant || "Untitled"} - ${d.address || ""}`, createdAt: d.createdAt }));
+      .map((d) => ({ id: d._id, label: `${dealTitle(d)} - ${d.address || ""}`, createdAt: d.createdAt }));
     const newTasks = tasks
       .filter((t) => inRange(t.createdAt))
       .map((t) => ({ id: t._id, desc: t.desc, createdAt: t.createdAt }));

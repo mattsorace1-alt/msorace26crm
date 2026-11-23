@@ -18,6 +18,7 @@ import {
   EXCHANGE_STATUSES, UPX_STATUSES, TASK_PRIORITIES, LISTING_INTEREST_LEVELS, DEAL_STAGES, US_STATES,
   LEASE_TYPES, DEFAULT_TENANTS,
 } from "@/lib/constants";
+import { dealTitle } from "@/lib/dealDisplay";
 import { useMasterList } from "@/lib/useMasterList";
 import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
@@ -413,7 +414,8 @@ function SectionHeader({ title, action }: { title: string; action?: React.ReactN
 }
 
 function dealHeadline(d: { tenant?: string; address?: string; property?: string }) {
-  return { bold: `${d.tenant || "Untitled"} - ${d.address || ""}`, sub: d.property };
+  const isMultiTenant = d.tenant === "Multi-Tenant";
+  return { bold: `${dealTitle(d)} - ${d.address || ""}`, sub: isMultiTenant ? d.tenant : d.property };
 }
 
 // ---------- Buyer Need ----------
@@ -784,7 +786,7 @@ function AddListingForContactModal({
             <div className="max-h-56 overflow-y-auto overflow-x-hidden border rounded-md" style={{ borderColor: "var(--border)" }}>
               {listableDeals.map((d) => (
                 <div key={d._id} className="dropdown-option" onClick={() => pickDeal(d)}>
-                  {d.tenant || "Untitled"} - {d.address}
+                  {dealTitle(d)} - {d.address}
                 </div>
               ))}
             </div>
@@ -873,7 +875,7 @@ function ListingActivitySection({ contactId, here, rows, allDeals }: { contactId
           <div key={r._id} className="detail-list-item flex items-center justify-between group">
             <div>
               <Link href={withBack(`/properties?edit=${r.dealId}`, here)} className="n hover:underline" style={{ color: "var(--accent)" }}>
-                {deal ? `${deal.tenant || "Untitled"} - ${deal.address || ""}` : "Property"}
+                {deal ? `${dealTitle(deal)} - ${deal.address || ""}` : "Property"}
               </Link>
               <div className="mt-1">
                 <InlineSelect
@@ -900,7 +902,7 @@ function ListingActivitySection({ contactId, here, rows, allDeals }: { contactId
                 className={`dropdown-option ${dealId === d._id ? "dropdown-option-active" : ""}`}
                 onClick={() => setDealId(d._id)}
               >
-                {d.tenant || "Untitled"} - {d.address}
+                {dealTitle(d)} - {d.address}
               </div>
             ))}
           </div>
@@ -964,7 +966,7 @@ function BovsSection({ contactId, here, rows, ownDeals }: { contactId: Id<"conta
           <select className="input" value={dealId} onChange={(e) => setDealId(e.target.value)}>
             <option value="">Select a property...</option>
             {ownDeals.map((d) => (
-              <option key={d._id} value={d._id}>{d.tenant || "Untitled"} - {d.address}</option>
+              <option key={d._id} value={d._id}>{dealTitle(d)} - {d.address}</option>
             ))}
           </select>
           <div className="flex justify-end gap-2">

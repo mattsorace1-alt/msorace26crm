@@ -13,6 +13,7 @@ import EntityCombobox from "@/components/EntityCombobox";
 import Modal from "@/components/Modal";
 import { InlineText, InlineSelect } from "@/components/InlineEdit";
 import { DEAL_STAGES, US_STATES, LEASE_TYPES, DEFAULT_TENANTS } from "@/lib/constants";
+import { dealTitle } from "@/lib/dealDisplay";
 import { useMasterList } from "@/lib/useMasterList";
 import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
@@ -207,7 +208,8 @@ function SectionHeader({ title, action }: { title: string; action?: React.ReactN
 }
 
 function dealHeadline(d: { tenant?: string; address?: string; property?: string }) {
-  return { bold: `${d.tenant || "Untitled"} - ${d.address || ""}`, sub: d.property };
+  const isMultiTenant = d.tenant === "Multi-Tenant";
+  return { bold: `${dealTitle(d)} - ${d.address || ""}`, sub: isMultiTenant ? d.tenant : d.property };
 }
 
 // ---------- Properties tied to this account ----------
@@ -497,7 +499,7 @@ function AddListingForAccountModal({
             <div className="max-h-56 overflow-y-auto overflow-x-hidden border rounded-md" style={{ borderColor: "var(--border)" }}>
               {listableDeals.map((d) => (
                 <div key={d._id} className="dropdown-option" onClick={() => pickDeal(d)}>
-                  {d.tenant || "Untitled"} - {d.address}
+                  {dealTitle(d)} - {d.address}
                 </div>
               ))}
             </div>
@@ -590,7 +592,7 @@ function BovsForAccountSection({ here, rows, ownDeals }: { here: string; rows: a
         return (
           <div key={b._id} className="detail-list-item flex items-center justify-between group">
             <div>
-              <div className="n">{deal ? `${deal.tenant || "Untitled"} - ${deal.address || ""}` : "Property"}</div>
+              <div className="n">{deal ? `${dealTitle(deal)} - ${deal.address || ""}` : "Property"}</div>
               <div className="l">Presented {b.datePresented ? new Date(b.datePresented).toLocaleDateString() : "—"}</div>
             </div>
             <button className="btn-danger-text opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => remove({ id: b._id })}>Delete</button>
@@ -603,7 +605,7 @@ function BovsForAccountSection({ here, rows, ownDeals }: { here: string; rows: a
           <select className="input" value={dealId} onChange={(e) => setDealId(e.target.value)}>
             <option value="">Select a property...</option>
             {ownDeals.map((d) => (
-              <option key={d._id} value={d._id}>{d.tenant || "Untitled"} - {d.address}</option>
+              <option key={d._id} value={d._id}>{dealTitle(d)} - {d.address}</option>
             ))}
           </select>
           <div className="flex justify-end gap-2">

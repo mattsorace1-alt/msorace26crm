@@ -10,6 +10,7 @@ import FilterMultiSelect from "@/components/FilterMultiSelect";
 import { DEAL_STAGES, DEFAULT_TENANTS, DEFAULT_TAGS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace, taskMatchesWorkspace } from "@/lib/workspaceMatch";
+import { dealTitle } from "@/lib/dealDisplay";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 
 const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
@@ -341,7 +342,7 @@ export default function DashboardPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="n truncate">{d.tenant || "Untitled"} - {d.address || "No address"}</div>
+                      <div className="n truncate">{dealTitle(d)} - {d.address || "No address"}</div>
                       <div className="l truncate">{[d.stage, d.property].filter(Boolean).join(" · ")}</div>
                     </div>
                     <Link

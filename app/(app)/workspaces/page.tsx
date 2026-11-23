@@ -12,6 +12,7 @@ import { US_STATES } from "@/lib/constants";
 import {
   dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace, taskMatchesWorkspace, WorkspaceRule,
 } from "@/lib/workspaceMatch";
+import { dealTitle } from "@/lib/dealDisplay";
 
 // Treats blank, negative, or unparseable input as "no rule" rather than
 // risking a stored NaN/negative cap rate that would silently match nothing
@@ -200,7 +201,7 @@ function WorkspaceCard({
     .map((a) => ({ id: a._id, name: a.name }));
   const dealItems = (deals ?? [])
     .filter((d) => !(ws.pinnedDealIds as string[]).includes(d._id))
-    .map((d) => ({ id: d._id, name: `${d.tenant || "Untitled"} - ${d.address || ""}` }));
+    .map((d) => ({ id: d._id, name: `${dealTitle(d)} - ${d.address || ""}` }));
 
   return (
     <div className="panel p-4" style={{ borderLeft: `4px solid ${ws.color}` }}>
@@ -334,7 +335,7 @@ function WorkspaceCard({
             />
             <PinSection
               label="Pinned properties"
-              items={pinnedDeals.map((d) => ({ id: d._id, label: `${d.tenant || "Untitled"} - ${d.address || ""}` }))}
+              items={pinnedDeals.map((d) => ({ id: d._id, label: `${dealTitle(d)} - ${d.address || ""}` }))}
               onRemove={(id) => togglePin({ id: ws._id, kind: "deal", recordId: id })}
               addItems={dealItems}
               onAdd={(id) => togglePin({ id: ws._id, kind: "deal", recordId: id })}

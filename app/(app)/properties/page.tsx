@@ -28,6 +28,7 @@ import { downloadCSV } from "@/lib/csvExport";
 import { recordVisit } from "@/lib/recentlyViewed";
 import { dealMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import { dealTitle } from "@/lib/dealDisplay";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import PinToWorkspace from "@/components/PinToWorkspace";
 
@@ -105,7 +106,7 @@ export default function PropertiesPage() {
             className="btn-secondary whitespace-nowrap"
             onClick={() =>
               downloadCSV("properties", filtered, [
-                { header: "Property", value: (d) => `${d.tenant || "Untitled"} - ${d.address || ""}` },
+                { header: "Property", value: (d) => `${dealTitle(d)} - ${d.address || ""}` },
                 { header: "City", value: (d) => d.city ?? "" },
                 { header: "State", value: (d) => d.state ?? "" },
                 { header: "Tenant", value: (d) => d.tenant ?? "" },
@@ -152,7 +153,7 @@ export default function PropertiesPage() {
               <tr key={d._id} className="group">
                 <td>
                   <Link href={`/properties?edit=${d._id}`} className="font-semibold hover:underline block" style={{ color: "var(--text)" }}>
-                    {d.tenant || "Untitled"} - {d.address || "No address"}
+                    {dealTitle(d)} - {d.address || "No address"}
                   </Link>
                   {activeWorkspace && <MatchReasonTag reason={wsReasonByDeal.get(d._id)} />}
                 </td>
@@ -490,10 +491,10 @@ function EditPropertyPanel() {
   useEffect(() => setAddressDraft(deal?.address ?? ""), [deal?.address]);
   useEffect(() => {
     if (deal && editId) {
-      recordVisit({ id: editId, kind: "property", label: `${deal.tenant || "Untitled"} - ${deal.address || ""}`, href: `/properties?edit=${editId}` });
+      recordVisit({ id: editId, kind: "property", label: `${dealTitle(deal)} - ${deal.address || ""}`, href: `/properties?edit=${editId}` });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deal?.tenant, deal?.address, editId]);
+  }, [deal?.tenant, deal?.property, deal?.address, editId]);
   const [contactPickerOpen, setContactPickerOpen] = useState(false);
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [quickContactOpen, setQuickContactOpen] = useState(false);
@@ -512,7 +513,7 @@ function EditPropertyPanel() {
   }
 
   return (
-    <Modal open={true} onClose={close} title={`${deal.tenant || "Untitled"} - ${deal.address}`} xl>
+    <Modal open={true} onClose={close} title={`${dealTitle(deal)} - ${deal.address}`} xl>
       <div className="space-y-4 form-fields">
         <PinToWorkspace kind="deal" recordId={editId} />
         <div className="grid grid-cols-2 gap-3">
@@ -897,7 +898,7 @@ function PropertiesBoard({ deals, onMoveStage }: { deals: any[]; onMoveStage: (i
                   className="block bg-white rounded-md p-3 border hover:shadow-sm transition-shadow cursor-grab"
                   style={{ borderColor: "var(--border)" }}
                 >
-                  <div className="text-sm font-semibold truncate">{d.tenant || "Untitled"}</div>
+                  <div className="text-sm font-semibold truncate">{dealTitle(d)}</div>
                   <div className="text-xs text-slate-500 truncate">{d.address || "No address"}</div>
                 </Link>
               ))}

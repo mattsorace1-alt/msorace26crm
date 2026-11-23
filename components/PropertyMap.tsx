@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Map as MapLibreMap, Marker, Popup, NavigationControl, LngLatBounds } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { dealTitle } from "@/lib/dealDisplay";
 
 const STAGE_HEX: Record<string, string> = {
   "Selling Soon": "#7A8AA3",
@@ -59,9 +60,11 @@ export type FlagPoint = {
 // (map popup, map list, Properties table): "{tenant} - {address}" bold,
 // with the Property Description underneath.
 function dealHeadlineHtml(p: DealPoint) {
-  const bold = `${p.tenant || "Untitled"} - ${p.address || [p.city, p.state].filter(Boolean).join(", ") || "No address"}`;
+  const isMultiTenant = p.tenant === "Multi-Tenant";
+  const bold = `${dealTitle(p)} - ${p.address || [p.city, p.state].filter(Boolean).join(", ") || "No address"}`;
+  const sub = isMultiTenant ? p.tenant : p.property;
   return `<div style="font-size:13px;font-weight:600;">${escapeHtml(bold)}</div>${
-    p.property ? `<div style="font-size:12px;color:#64748b;">${escapeHtml(p.property)}</div>` : ""
+    sub ? `<div style="font-size:12px;color:#64748b;">${escapeHtml(sub)}</div>` : ""
   }<a href="/properties?edit=${p._id}" style="font-size:12px;color:#2E5D91;font-weight:600;">View property &rarr;</a>`;
 }
 

@@ -1,5 +1,6 @@
 import { query } from "./_generated/server";
 import { v } from "convex/values";
+import { dealTitle } from "./helpers";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 25;
@@ -211,7 +212,7 @@ export const searchTasks = query({
         return {
           ...r,
           contactName: contact?.name ?? null,
-          dealLabel: deal ? `${deal.tenant || "Untitled"} - ${deal.address || ""}` : null,
+          dealLabel: deal ? `${dealTitle(deal)} - ${deal.address || ""}` : null,
         };
       })
     );
@@ -250,7 +251,7 @@ export const searchBovs = query({
         return {
           ...r,
           tenant: deal?.tenant ?? null,
-          propertyLabel: deal ? `${deal.tenant || "Untitled"} - ${deal.address || ""}` : null,
+          propertyLabel: deal ? `${dealTitle(deal)} - ${deal.address || ""}` : null,
           contactName: contact?.name ?? null,
           accountName: account?.name ?? null,
         };
@@ -378,7 +379,7 @@ export const searchListingActivity = query({
         const [deal, contact] = await Promise.all([ctx.db.get(r.dealId), ctx.db.get(r.contactId)]);
         return {
           ...r,
-          propertyLabel: deal ? `${deal.tenant || "Untitled"} - ${deal.address || ""}` : null,
+          propertyLabel: deal ? `${dealTitle(deal)} - ${deal.address || ""}` : null,
           contactName: contact?.name ?? null,
         };
       })

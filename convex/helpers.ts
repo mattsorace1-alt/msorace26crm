@@ -11,6 +11,14 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 
+// Properties with no single tenant ("Multi-Tenant" as Concept) have nothing
+// meaningful to headline by name — the Property Description carries the
+// actual identity instead. Mirrors lib/dealDisplay.ts (duplicated because
+// Convex functions can't use the "@/lib" Next.js path alias).
+export function dealTitle(d: { tenant?: string | null; property?: string | null }): string {
+  return (d.tenant === "Multi-Tenant" ? d.property : d.tenant) || "Untitled";
+}
+
 // "Last Contacted" = most recent Call or Email logged against a contact —
 // used on Properties, BOVs, Exchanges, etc. wherever a linked contact's
 // headline row needs this derived column.

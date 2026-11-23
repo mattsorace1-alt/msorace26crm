@@ -13,6 +13,7 @@ import { InlineDate } from "@/components/InlineEdit";
 import { TASK_PRIORITIES } from "@/lib/constants";
 import { taskMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import { dealTitle } from "@/lib/dealDisplay";
 import MatchReasonTag from "@/components/MatchReasonTag";
 
 // Tasks with no due date sort after everything that has one, so the
@@ -48,7 +49,7 @@ export default function TasksPage() {
   const [accountId, setAccountId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
 
-  const dealItems = (deals ?? []).map((d) => ({ id: d._id, name: `${d.tenant || "Untitled"} - ${d.address || ""}` }));
+  const dealItems = (deals ?? []).map((d) => ({ id: d._id, name: `${dealTitle(d)} - ${d.address || ""}` }));
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
 

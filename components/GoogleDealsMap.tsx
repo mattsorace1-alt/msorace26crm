@@ -5,6 +5,7 @@ import Link from "next/link";
 import { APIProvider, Map, InfoWindow, useMap } from "@vis.gl/react-google-maps";
 import type { DealPoint, ExchangePoint, ContactPoint, FlagPoint } from "./PropertyMap";
 import { ACTIVE_EXCHANGE_COLOR, UPCOMING_EXCHANGE_COLOR } from "./PropertyMap";
+import { dealTitle } from "@/lib/dealDisplay";
 
 const STAGE_HEX: Record<string, string> = {
   "Selling Soon": "#7A8AA3",
@@ -27,7 +28,7 @@ type Selected =
 // Property headline format used everywhere a property is the headline:
 // "{tenant} - {address}" bold, Property Description underneath.
 function dealHeadline(p: DealPoint) {
-  return `${p.tenant || "Untitled"} - ${p.address || [p.city, p.state].filter(Boolean).join(", ") || "No address"}`;
+  return `${dealTitle(p)} - ${p.address || [p.city, p.state].filter(Boolean).join(", ") || "No address"}`;
 }
 
 function FitBounds({ points, skip }: { points: Array<{ lat: number; lng: number }>; skip?: boolean }) {
@@ -272,7 +273,10 @@ export default function GoogleDealsMap({
               {selected.kind === "deal" && (
                 <div style={{ fontSize: 13 }}>
                   <div style={{ fontWeight: 600 }}>{dealHeadline(selected.point)}</div>
-                  {selected.point.property && <div style={{ color: "#64748b" }}>{selected.point.property}</div>}
+                  {(() => {
+                    const sub = selected.point.tenant === "Multi-Tenant" ? selected.point.tenant : selected.point.property;
+                    return sub ? <div style={{ color: "#64748b" }}>{sub}</div> : null;
+                  })()}
                   <Link href={`/properties?edit=${selected.point._id}`} style={{ color: "#2E5D91", fontWeight: 600, fontSize: 12 }}>
                     View property &rarr;
                   </Link>

@@ -13,6 +13,7 @@ import { withBack } from "@/components/BackLink";
 import { ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, LISTING_INTEREST_LEVELS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { useColumnWidths } from "@/lib/useColumnWidths";
+import { dealTitle } from "@/lib/dealDisplay";
 import { formatYearsRemaining, formatMonthsDaysUntil } from "@/lib/dateMath";
 
 const LISTINGS_COL_DEFAULTS = [260, 182, 156, 143, 156, 130, 104, 156, 156];
@@ -64,7 +65,7 @@ export default function ListingsPage() {
               <tr key={d._id}>
                 <td className="font-medium">
                   <Link href={withBack(`/properties?edit=${d._id}`, "/listings")} className="hover:underline" style={{ color: "var(--text)" }}>
-                    {d.tenant || "Untitled"} - {d.address}
+                    {dealTitle(d)} - {d.address}
                   </Link>
                 </td>
                 <td><InlineSelect value={d.tenant ?? ""} options={tenantOptions} onCommit={(tenant) => update({ id: d._id, tenant })} createLabel="tenant" /></td>
@@ -109,7 +110,7 @@ function ListingDetailSection({ deals }: { deals: any[] }) {
         <select className="input" value={dealId ?? ""} onChange={(e) => setDealId((e.target.value || null) as Id<"deals"> | null)}>
           <option value="">— select a listing —</option>
           {deals.map((d) => (
-            <option key={d._id} value={d._id}>{d.tenant || "Untitled"} - {d.address}</option>
+            <option key={d._id} value={d._id}>{dealTitle(d)} - {d.address}</option>
           ))}
         </select>
       </div>
@@ -199,7 +200,7 @@ function AddListingModal({ open, onClose, deals }: { open: boolean; onClose: () 
             <div className="max-h-56 overflow-y-auto overflow-x-hidden border rounded-md" style={{ borderColor: "var(--border)" }}>
               {matches.map((d) => (
                 <div key={d._id} className="dropdown-option" onClick={() => pickDeal(d)}>
-                  {d.tenant || "Untitled"} - {d.address}
+                  {dealTitle(d)} - {d.address}
                 </div>
               ))}
               {matches.length === 0 && <div className="dropdown-option text-slate-400">No properties found.</div>}

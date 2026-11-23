@@ -5,6 +5,7 @@ import { api } from "@/convex/_generated/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { dealTitle } from "@/lib/dealDisplay";
 
 export default function SidebarGlobalSearch() {
   const [query, setQuery] = useState("");
@@ -34,7 +35,7 @@ export default function SidebarGlobalSearch() {
   }, []);
 
   const groups: { label: string; rows: any[]; href: (r: any) => string; render: (r: any) => { title: string; sub?: string } }[] = [
-    { label: "Properties", rows: propertiesRes?.results ?? [], href: (r) => `/properties?edit=${r._id}`, render: (r) => ({ title: `${r.tenant || "Untitled"} - ${r.address || ""}`, sub: r.stage }) },
+    { label: "Properties", rows: propertiesRes?.results ?? [], href: (r) => `/properties?edit=${r._id}`, render: (r) => ({ title: `${dealTitle(r)} - ${r.address || ""}`, sub: r.stage }) },
     { label: "Contacts", rows: contactsRes?.results ?? [], href: (r) => `/contacts/${r._id}`, render: (r) => ({ title: r.name, sub: r.companyName }) },
     { label: "Accounts", rows: accountsRes?.results ?? [], href: (r) => `/companies/${r._id}`, render: (r) => ({ title: r.name, sub: r.city }) },
     { label: "Buyer Needs", rows: buyerNeedsRes?.results ?? [], href: () => `/buyer-needs`, render: (r) => ({ title: r.contactName || "Buyer need", sub: r.buyerNeedText }) },

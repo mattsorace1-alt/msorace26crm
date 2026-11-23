@@ -5,6 +5,7 @@ import { api } from "@/convex/_generated/api";
 import Link from "next/link";
 import { useState } from "react";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { dealTitle } from "@/lib/dealDisplay";
 
 export default function SidebarTenantLookup() {
   const [query, setQuery] = useState("");
@@ -36,7 +37,7 @@ export default function SidebarTenantLookup() {
         <div className="sidebar-tenant-results">
           {properties.map((d: any) => (
             <Link key={d._id} className="tenant-result-item" href={`/properties?edit=${d._id}`}>
-              <div className="n">{d.tenant || "Untitled"} - {d.address}</div>
+              <div className="n">{dealTitle(d)} - {d.address}</div>
               <div className="l">{d.stage || "Property"}</div>
             </Link>
           ))}
