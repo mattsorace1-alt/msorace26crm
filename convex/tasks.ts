@@ -16,6 +16,8 @@ export const create = mutation({
     contactId: v.optional(v.id("contacts")),
     accountId: v.optional(v.id("accounts")),
     notes: v.optional(v.string()),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
   },
   handler: async (ctx, args) =>
     await ctx.db.insert("tasks", { ...args, done: false, createdAt: new Date().toISOString() }),

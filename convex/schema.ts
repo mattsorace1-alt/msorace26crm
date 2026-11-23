@@ -203,6 +203,12 @@ export default defineSchema({
     // already-surfaced match apart from an unrelated task that happens to
     // reference the same deal/contact, and skip re-alerting on it.
     source: v.optional(v.string()),
+    // Set when this task was flagged directly from a spot on the Dashboard
+    // map (a building/site noticed while looking around, not yet a real
+    // property record) — presence of lat/lng is what makes it render as its
+    // own marker there, distinct from a deal/contact/exchange pin.
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
     createdAt: v.string(),
   })
     .index("by_due", ["due"])

@@ -1,7 +1,8 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { Id } from "@/convex/_generated/dataModel";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
@@ -32,6 +33,8 @@ export default function DashboardPage() {
   const upcomingExchanges = useQuery(api.upcomingExchanges.list);
   const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
+  const createTask = useMutation(api.tasks.create);
+  const toggleTaskDone = useMutation(api.tasks.toggleDone);
 
   const typeOptions = useMasterList("propertyTypes", []);
   const subtypeOptions = useMasterList("subtypes", []);
@@ -139,6 +142,14 @@ export default function DashboardPage() {
     return true;
   });
   const contactPoints = filteredContacts.map((c) => ({ _id: c._id, lat: c.lat, lng: c.lng, name: c.name }));
+
+  // Sites flagged straight from the map — not real property records yet,
+  // just a "come back to this" marker. Hidden once marked done (converted
+  // or dismissed) rather than deleted, so they still show up in Tasks' Done
+  // history.
+  const flagPoints = (wsTasks ?? [])
+    .filter((t) => !t.done && typeof t.lat === "number" && typeof t.lng === "number")
+    .map((t) => ({ _id: t._id, lat: t.lat as number, lng: t.lng as number, desc: t.desc }));
 
   const anyPropertyFilterActive = stageFilter.length + typeFilter.length + subtypeFilter.length + tenantFilter.length > 0 || propSearch.trim().length > 0;
   const propertyLocatedCount = filteredDeals.filter((d) => typeof d.lat === "number").length;
@@ -261,10 +272,28 @@ export default function DashboardPage() {
         {!deals ? (
           <div className="h-[420px] flex items-center justify-center" style={{ color: "var(--text-dimmer)" }}>Loading map...</div>
         ) : GOOGLE_MAPS_KEY ? (
-          <GoogleDealsMap deals={filteredDeals} exchanges={exchangePoints} contacts={contactPoints} selectedId={selectedMapId} />
+          <GoogleDealsMap
+            deals={filteredDeals}
+            exchanges={exchangePoints}
+            contacts={contactPoints}
+            flags={flagPoints}
+            selectedId={selectedMapId}
+            onCreateFlag={(p) => createTask({ desc: p.desc, priority: "Medium", lat: p.lat, lng: p.lng })}
+            onRemoveFlag={(id) => toggleTaskDone({ id: id as Id<"tasks"> })}
+          />
         ) : (
-          <PropertyMap deals={filteredDeals} exchanges={exchangePoints} contacts={contactPoints} selectedId={selectedMapId} />
+          <PropertyMap
+            deals={filteredDeals}
+            exchanges={exchangePoints}
+            contacts={contactPoints}
+            flags={flagPoints}
+            selectedId={selectedMapId}
+            onCreateFlag={(p) => createTask({ desc: p.desc, priority: "Medium", lat: p.lat, lng: p.lng })}
+          />
         )}
+        <p className="text-xs mt-2" style={{ color: "var(--text-dimmer)" }}>
+          Click anywhere on the map to flag a spot you want to database later — it shows up here as 🚩 and in Tasks.
+        </p>
         <div className="flex items-center gap-4 mt-2 mb-4 flex-wrap text-xs" style={{ color: "var(--text-dimmer)" }}>
           {showProperties && (
             <>
@@ -275,6 +304,7 @@ export default function DashboardPage() {
           )}
           {showContacts && <span>{contactLocatedCount} of {filteredContacts.length} contacts located.</span>}
           {!showProperties && !showContacts && <span>Turn on Properties or Contacts above to plot something.</span>}
+          {flagPoints.length > 0 && <span>🚩 {flagPoints.length} flagged for later.</span>}
         </div>
 
         {showProperties && (

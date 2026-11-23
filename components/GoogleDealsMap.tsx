@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { APIProvider, Map, InfoWindow, useMap } from "@vis.gl/react-google-maps";
-import type { DealPoint, ExchangePoint, ContactPoint } from "./PropertyMap";
+import type { DealPoint, ExchangePoint, ContactPoint, FlagPoint } from "./PropertyMap";
 import { ACTIVE_EXCHANGE_COLOR, UPCOMING_EXCHANGE_COLOR } from "./PropertyMap";
 
 const STAGE_HEX: Record<string, string> = {
@@ -21,6 +21,7 @@ type Selected =
   | { kind: "deal"; point: DealPoint }
   | { kind: "exchange"; point: ExchangePoint }
   | { kind: "contact"; point: ContactPoint }
+  | { kind: "flag"; point: FlagPoint }
   | null;
 
 // Property headline format used everywhere a property is the headline:
@@ -102,24 +103,54 @@ function ClassicMarker({
   return null;
 }
 
+// Default teardrop pin (no custom icon) — deliberately distinct from the
+// small flat ClassicMarker dots used for structured records, so a flagged
+// site reads as "unprocessed, come back to this" at a glance.
+function FlagMarker({ position, onClick }: { position: { lat: number; lng: number }; onClick?: () => void }) {
+  const map = useMap();
+  const markerRef = useRef<google.maps.Marker | null>(null);
+
+  useEffect(() => {
+    if (!map || typeof google === "undefined") return;
+    const marker = new google.maps.Marker({ position, map, zIndex: 1000 });
+    markerRef.current = marker;
+    const listener = onClick ? marker.addListener("click", onClick) : null;
+    return () => {
+      listener?.remove();
+      marker.setMap(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, position.lat, position.lng]);
+
+  return null;
+}
+
 export default function GoogleDealsMap({
   deals,
   exchanges = [],
   contacts = [],
+  flags = [],
   selectedId,
+  onCreateFlag,
+  onRemoveFlag,
 }: {
   deals: DealPoint[];
   exchanges?: ExchangePoint[];
   contacts?: ContactPoint[];
+  flags?: FlagPoint[];
   selectedId?: string | null;
+  onCreateFlag?: (point: { lat: number; lng: number; desc: string }) => void;
+  onRemoveFlag?: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<Selected>(null);
+  const [draftFlag, setDraftFlag] = useState<{ lat: number; lng: number } | null>(null);
+  const [draftNote, setDraftNote] = useState("");
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY as string;
 
   const dealPoints = deals.filter((d): d is DealPoint & { lat: number; lng: number } => typeof d.lat === "number" && typeof d.lng === "number");
   const exchangePoints = exchanges.filter((e): e is ExchangePoint & { lat: number; lng: number } => typeof e.lat === "number" && typeof e.lng === "number");
   const contactPoints = contacts.filter((c): c is ContactPoint & { lat: number; lng: number } => typeof c.lat === "number" && typeof c.lng === "number");
-  const allPoints = [...dealPoints, ...exchangePoints, ...contactPoints].map((p) => ({ lat: p.lat, lng: p.lng }));
+  const allPoints = [...dealPoints, ...exchangePoints, ...contactPoints, ...flags].map((p) => ({ lat: p.lat, lng: p.lng }));
 
   const selectedPoint =
     (selectedId && dealPoints.find((p) => p._id === selectedId)) ||
@@ -144,6 +175,12 @@ export default function GoogleDealsMap({
           gestureHandling="greedy"
           disableDefaultUI={false}
           style={{ width: "100%", height: "420px", borderRadius: "10px" }}
+          onClick={(e) => {
+            if (!onCreateFlag || !e.detail.latLng) return;
+            setSelected(null);
+            setDraftNote("");
+            setDraftFlag({ lat: e.detail.latLng.lat, lng: e.detail.latLng.lng });
+          }}
         >
           <FitBounds points={allPoints} skip={!!selectedId} />
           <PanToSelected point={selectedPoint ? { lat: selectedPoint.lat, lng: selectedPoint.lng } : null} />
@@ -177,6 +214,49 @@ export default function GoogleDealsMap({
             />
           ))}
 
+          {flags.map((f) => (
+            <FlagMarker
+              key={f._id}
+              position={{ lat: f.lat, lng: f.lng }}
+              onClick={() => { setDraftFlag(null); setSelected({ kind: "flag", point: f }); }}
+            />
+          ))}
+
+          {draftFlag && (
+            <InfoWindow position={draftFlag} onCloseClick={() => setDraftFlag(null)}>
+              <div style={{ fontSize: 13, width: 220 }}>
+                <div style={{ fontWeight: 600, marginBottom: 6 }}>Flag this spot for later</div>
+                <textarea
+                  autoFocus
+                  value={draftNote}
+                  onChange={(e) => setDraftNote(e.target.value)}
+                  placeholder="What caught your eye? (optional)"
+                  rows={2}
+                  style={{ width: "100%", fontSize: 13, padding: 4, boxSizing: "border-box", resize: "vertical" }}
+                />
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+                  <button
+                    type="button"
+                    onClick={() => setDraftFlag(null)}
+                    style={{ fontSize: 12, color: "#64748b", background: "none", border: "none", cursor: "pointer" }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCreateFlag?.({ lat: draftFlag.lat, lng: draftFlag.lng, desc: draftNote.trim() || "Flagged location" });
+                      setDraftFlag(null);
+                    }}
+                    style={{ fontSize: 12, fontWeight: 600, color: "#fff", background: "#276350", border: "none", borderRadius: 4, padding: "4px 10px", cursor: "pointer" }}
+                  >
+                    Flag it
+                  </button>
+                </div>
+              </div>
+            </InfoWindow>
+          )}
+
           {selected && (
             <InfoWindow
               position={{ lat: selected.point.lat as number, lng: selected.point.lng as number }}
@@ -203,6 +283,24 @@ export default function GoogleDealsMap({
                   <Link href={`/contacts/${selected.point._id}`} style={{ color: "#2E5D91", fontWeight: 600, fontSize: 12 }}>
                     View contact &rarr;
                   </Link>
+                </div>
+              )}
+              {selected.kind === "flag" && (
+                <div style={{ fontSize: 13, width: 200 }}>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>{selected.point.desc}</div>
+                  <div style={{ color: "#64748b", fontSize: 12, marginBottom: 6 }}>Flagged to database later</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <Link href="/tasks" style={{ color: "#2E5D91", fontWeight: 600, fontSize: 12 }}>
+                      Open in Tasks &rarr;
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => { onRemoveFlag?.(selected.point._id); setSelected(null); }}
+                      style={{ fontSize: 12, color: "#C0392B", background: "none", border: "none", cursor: "pointer" }}
+                    >
+                      Done / remove
+                    </button>
+                  </div>
                 </div>
               )}
             </InfoWindow>
