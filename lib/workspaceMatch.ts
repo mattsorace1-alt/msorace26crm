@@ -22,6 +22,58 @@
 // the record so a match is never a mystery ("why is this showing up?").
 
 import { STATE_NAME_TO_CODE } from "./constants";
+import { TENANT_CATEGORIES, CATEGORY_SYNONYMS } from "./tenantCategories";
+
+// Reverse indexes built once at module load, not per-match.
+const CATEGORY_TO_BRANDS: Record<string, string[]> = {};
+for (const [brand, cats] of Object.entries(TENANT_CATEGORIES)) {
+  for (const cat of cats) (CATEGORY_TO_BRANDS[cat] ??= []).push(brand);
+}
+const SYNONYM_TO_CATEGORY: Record<string, string> = {};
+for (const [cat, syns] of Object.entries(CATEGORY_SYNONYMS)) {
+  for (const syn of syns) SYNONYM_TO_CATEGORY[syn] = cat;
+}
+
+// Crude but effective plural tolerance ("restaurants" <-> "restaurant",
+// "groceries" <-> "grocery") without a real stemming library — this app's
+// vocabulary is narrow enough (tenant/category words) that the simple
+// suffix rules below cover the cases that actually come up.
+function destem(word: string): string {
+  if (word.endsWith("ies") && word.length > 4) return word.slice(0, -3) + "y";
+  if (word.endsWith("es") && word.length > 4) return word.slice(0, -2);
+  if (word.endsWith("s") && !word.endsWith("ss") && word.length > 3) return word.slice(0, -1);
+  return word;
+}
+function destemPhrase(phrase: string): string {
+  return phrase.split(/\s+/).map(destem).join(" ");
+}
+
+// A typed trigger ("qsr", "fast food", "chipotle"...) expands to every
+// related term this app has free, local domain knowledge of — a
+// category's synonyms, and the brand names that belong to it, or vice
+// versa — so a workspace matched on "QSR" finds a deal whose tenant is
+// literally "Chipotle" with no word in common at all, without calling
+// an LLM to figure that out on every match. Checked both as typed and
+// de-stemmed, so "gas stations" still recognizes the "gas station"
+// category key instead of only matching it verbatim.
+function expandTriggers(triggers: string[]): string[] {
+  const expanded = new Set(triggers);
+  for (const t of triggers) {
+    for (const form of [t, destemPhrase(t)]) {
+      const category = CATEGORY_SYNONYMS[form] ? form : SYNONYM_TO_CATEGORY[form];
+      if (category) {
+        expanded.add(category);
+        for (const syn of CATEGORY_SYNONYMS[category] ?? []) expanded.add(syn);
+        for (const brand of CATEGORY_TO_BRANDS[category] ?? []) expanded.add(brand);
+      }
+      for (const cat of TENANT_CATEGORIES[form] ?? []) {
+        expanded.add(cat);
+        for (const syn of CATEGORY_SYNONYMS[cat] ?? []) expanded.add(syn);
+      }
+    }
+  }
+  return Array.from(expanded);
+}
 
 export type WorkspaceRule = {
   tenantMatch?: string;
@@ -88,14 +140,18 @@ export function parseMatchPhrase(phrase: string | undefined): ParsedPhrase {
   const trimmedFull = words.join(" ");
   if (trimmedFull) triggers.add(trimmedFull);
 
-  return { stateCodes, triggers: Array.from(triggers) };
+  return { stateCodes, triggers: expandTriggers(Array.from(triggers)) };
 }
 
 // Returns the specific trigger that hit (for display), not just whether one did.
+// Checks the raw substring first (covers everything the original phrase
+// parser already did), then a de-stemmed version of both sides so plurals
+// don't need an exact character match.
 function findTrigger(haystack: string, triggers: string[]): string | undefined {
   if (!triggers.length) return undefined;
   const h = haystack.toLowerCase();
-  return triggers.find((t) => h.includes(t));
+  const hDestemmed = h.split(/\s+/).map(destem).join(" ");
+  return triggers.find((t) => h.includes(t) || hDestemmed.includes(t.split(/\s+/).map(destem).join(" ")));
 }
 
 function allStateCodes(ws: WorkspaceRule, parsed: ParsedPhrase): string[] {
