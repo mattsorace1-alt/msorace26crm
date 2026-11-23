@@ -238,6 +238,7 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
   const subtypeOptions = useMasterList("subtypes", []);
 
   const [property, setProperty] = useState("");
+  const [stage, setStage] = useState("");
   const [tenant, setTenant] = useState("");
   const [franchisee, setFranchisee] = useState("");
   const [propertyType, setPropertyType] = useState("");
@@ -276,7 +277,7 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
 
   useEffect(() => {
     if (!open) {
-      setProperty(""); setTenant(""); setFranchisee(""); setPropertyType(""); setSubtype("");
+      setProperty(""); setStage(""); setTenant(""); setFranchisee(""); setPropertyType(""); setSubtype("");
       setAddress(""); setCity(""); setState(""); setZip(""); setLat(null); setLng(null);
       setYearBuilt(""); setLotSize(""); setBuildingSize(""); setLeaseType(""); setLeaseExpiration("");
       setContactId(null); setNotes(""); setError(""); setPendingAccountId(null);
@@ -287,6 +288,7 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
 
   async function handleSave() {
+    if (!stage) { setError("Pick a stage first."); return; }
     if (!address.trim()) { setError("Street address is required."); return; }
     if (isDuplicateAddress) { setError("A property with this street address already exists."); return; }
     if (!contactId) { setError("Pick a contact for this property first."); return; }
@@ -306,7 +308,7 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
       buildingSize: buildingSize ? Number(buildingSize) : undefined,
       leaseType: leaseType || undefined,
       leaseExpiration: leaseExpiration || undefined,
-      stage: DEAL_STAGES[0],
+      stage,
       contactId: contactId as Id<"contacts">,
       accountId: accountId as Id<"accounts">,
       notes: notes || undefined,
@@ -324,7 +326,11 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <Modal open={open} onClose={onClose} title="Add property" xl>
       <div className="space-y-2 form-fields">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="field-label">Stage</label>
+            <InlineSelect value={stage} options={DEAL_STAGES} allowCreate={false} onCommit={setStage} placeholder="—" />
+          </div>
           <div>
             <label className="field-label">Property Description</label>
             <InlineText value={property} onCommit={setProperty} placeholder="—" />
