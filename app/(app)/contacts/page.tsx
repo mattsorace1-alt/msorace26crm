@@ -23,7 +23,7 @@ import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
 import MatchReasonTag from "@/components/MatchReasonTag";
 
-const CONTACTS_COL_DEFAULTS = [20, 143, 156, 104, 130, 247, 104, 143, 104, 91, 90, 1];
+const CONTACTS_COL_DEFAULTS = [20, 143, 156, 104, 130, 247, 104, 143, 104, 150, 91, 1];
 
 // Same "gone quiet" threshold used by the Dashboard's morning digest
 // (dashboard.ts) — no logged Call/Email in 60+ days, or never contacted.
@@ -312,8 +312,8 @@ export default function ContactsPage() {
               <ResizableTh index={6} onResizeStart={startResize}>Last Contacted</ResizableTh>
               <ResizableTh index={7} onResizeStart={startResize}>Email</ResizableTh>
               <ResizableTh index={8} onResizeStart={startResize}>Mobile Phone</ResizableTh>
-              <ResizableTh index={9} onResizeStart={startResize}>City / State</ResizableTh>
-              <ResizableTh index={10} onResizeStart={startResize}>Workspaces</ResizableTh>
+              <ResizableTh index={9} onResizeStart={startResize}>Workspaces</ResizableTh>
+              <ResizableTh index={10} onResizeStart={startResize}>City / State</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
@@ -375,11 +375,11 @@ export default function ContactsPage() {
                 <td>
                   <InlineText value={c.phone ?? ""} onCommit={(phone) => updateContact({ id: c._id, phone })} placeholder="—" />
                 </td>
-                <td className="text-slate-500">
-                  {[c.city, c.state].filter(Boolean).join(", ") || "—"}
-                </td>
                 <td>
                   <WorkspaceMultiSelect kind="contact" recordId={c._id} />
+                </td>
+                <td className="text-slate-500">
+                  {[c.city, c.state].filter(Boolean).join(", ") || "—"}
                 </td>
                 <td className="row-actions">
                   <div className="row-actions-float">

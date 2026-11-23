@@ -20,7 +20,7 @@ import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
 
-const COMPANIES_COL_DEFAULTS = [20, 208, 143, 182, 286, 117, 130, 156, 104, 91, 90, 1];
+const COMPANIES_COL_DEFAULTS = [20, 208, 143, 182, 286, 117, 130, 156, 104, 150, 91, 1];
 
 export default function CompaniesPage() {
   const router = useRouter();
@@ -143,8 +143,8 @@ export default function CompaniesPage() {
               <ResizableTh index={6} onResizeStart={startResize}>Phone</ResizableTh>
               <ResizableTh index={7} onResizeStart={startResize}>Website</ResizableTh>
               <ResizableTh index={8} onResizeStart={startResize}>City</ResizableTh>
-              <ResizableTh index={9} onResizeStart={startResize}>State</ResizableTh>
-              <ResizableTh index={10} onResizeStart={startResize}>Workspaces</ResizableTh>
+              <ResizableTh index={9} onResizeStart={startResize}>Workspaces</ResizableTh>
+              <ResizableTh index={10} onResizeStart={startResize}>State</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
@@ -169,10 +169,10 @@ export default function CompaniesPage() {
                 <td><InlineText value={c.phone ?? ""} onCommit={(phone) => updateCompany({ id: c._id, phone })} placeholder="—" /></td>
                 <td><InlineText value={c.website ?? ""} onCommit={(website) => updateCompany({ id: c._id, website })} placeholder="—" /></td>
                 <td><InlineText value={c.city ?? ""} onCommit={(city) => updateCompany({ id: c._id, city })} placeholder="—" /></td>
-                <td><InlineText value={c.state ?? ""} onCommit={(state) => updateCompany({ id: c._id, state })} placeholder="—" /></td>
                 <td>
                   <WorkspaceMultiSelect kind="account" recordId={c._id} />
                 </td>
+                <td><InlineText value={c.state ?? ""} onCommit={(state) => updateCompany({ id: c._id, state })} placeholder="—" /></td>
                 <td className="row-actions">
                   <div className="row-actions-float">
                     <Link href={`/companies/${c._id}`} className="btn-text">Edit</Link>

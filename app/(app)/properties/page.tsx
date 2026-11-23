@@ -35,7 +35,7 @@ import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
 
-const PROPERTIES_COL_DEFAULTS = [20, 234, 130, 130, 208, 130, 130, 130, 130, 90, 1];
+const PROPERTIES_COL_DEFAULTS = [20, 234, 130, 130, 208, 130, 130, 130, 150, 130, 1];
 
 export default function PropertiesPage() {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("properties", PROPERTIES_COL_DEFAULTS);
@@ -167,8 +167,8 @@ export default function PropertiesPage() {
               <ResizableTh index={5} onResizeStart={startResize}>Type</ResizableTh>
               <ResizableTh index={6} onResizeStart={startResize}>Subtype</ResizableTh>
               <ResizableTh index={7} onResizeStart={startResize}>Contact</ResizableTh>
-              <ResizableTh index={8} onResizeStart={startResize}>Last Contacted</ResizableTh>
-              <ResizableTh index={9} onResizeStart={startResize}>Workspaces</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>Workspaces</ResizableTh>
+              <ResizableTh index={9} onResizeStart={startResize}>Last Contacted</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
@@ -210,10 +210,10 @@ export default function PropertiesPage() {
                     <span className="text-slate-400">—</span>
                   )}
                 </td>
-                <td className="text-slate-500">{d.lastContacted ? new Date(d.lastContacted).toLocaleDateString() : "—"}</td>
                 <td>
                   <WorkspaceMultiSelect kind="deal" recordId={d._id} />
                 </td>
+                <td className="text-slate-500">{d.lastContacted ? new Date(d.lastContacted).toLocaleDateString() : "—"}</td>
                 <td className="row-actions">
                   <div className="row-actions-float">
                     <Link href={`/properties?edit=${d._id}`} className="btn-text">Edit</Link>
