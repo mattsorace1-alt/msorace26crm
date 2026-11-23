@@ -13,6 +13,18 @@ import {
   dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace, taskMatchesWorkspace, WorkspaceRule,
 } from "@/lib/workspaceMatch";
 
+// Treats blank, negative, or unparseable input as "no rule" rather than
+// risking a stored NaN/negative cap rate that would silently match nothing
+// (or everything, depending on comparison direction) without any visible
+// error.
+function parseCapRate(draft: string): number | undefined {
+  const trimmed = draft.trim();
+  if (trimmed === "") return undefined;
+  const n = Number(trimmed);
+  if (Number.isNaN(n) || n < 0) return undefined;
+  return n;
+}
+
 // Picked for contrast against the sidebar's dark background (they become
 // the active-workspace accent color there) and against each other, so two
 // workspaces in the list are never easy to confuse.
@@ -167,7 +179,7 @@ function WorkspaceCard({
   const draftRule: WorkspaceRule = {
     ...ws,
     tenantMatch: draftPhrase,
-    minCapRate: draftCapRate.trim() === "" ? undefined : Number(draftCapRate),
+    minCapRate: parseCapRate(draftCapRate),
   };
   const previewCounts = {
     properties: (deals ?? []).filter((d) => dealMatchesWorkspace(d, draftRule).matched).length,
@@ -251,7 +263,10 @@ function WorkspaceCard({
               onBlur={() => {
                 const prev = ws.minCapRate != null ? String(ws.minCapRate) : "";
                 if (draftCapRate !== prev) {
-                  update({ id: ws._id, minCapRate: draftCapRate.trim() === "" ? undefined : Number(draftCapRate) });
+                  // null is the real wire value for "clear it" — see
+                  // convex/workspaces.ts:update for why plain `undefined`
+                  // doesn't work here.
+                  update({ id: ws._id, minCapRate: parseCapRate(draftCapRate) ?? null });
                 }
               }}
               placeholder="e.g. 7"
@@ -354,7 +369,10 @@ function PinSection({
         ))}
         {items.length === 0 && <p className="text-xs" style={{ color: "var(--text-dimmer)" }}>None pinned.</p>}
       </div>
-      <EntityCombobox items={addItems} value={null} onSelect={onAdd} allowCreate={false} placeholder={addPlaceholder} />
+      {/* Keyed by the pinned count so picking one remounts the combobox —
+          otherwise its internal text input keeps showing the just-picked
+          name instead of clearing for the next pin. */}
+      <EntityCombobox key={items.length} items={addItems} value={null} onSelect={onAdd} allowCreate={false} placeholder={addPlaceholder} />
     </div>
   );
 }

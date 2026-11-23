@@ -31,10 +31,16 @@ export const update = mutation({
     color: v.optional(v.string()),
     tenantMatch: v.optional(v.string()),
     states: v.optional(v.array(v.string())),
-    minCapRate: v.optional(v.number()),
+    // null (not just omitted) is the sentinel for "clear this" — the
+    // Convex client strips explicit `undefined` before it reaches the
+    // server, so there's no other way to tell "clear the cap rate" apart
+    // from "didn't touch the cap rate" once the field's already set.
+    minCapRate: v.optional(v.union(v.number(), v.null())),
   },
   handler: async (ctx, { id, ...rest }) => {
-    await ctx.db.patch(id, rest);
+    const patch: Record<string, unknown> = { ...rest };
+    if ("minCapRate" in patch && patch.minCapRate === null) patch.minCapRate = undefined;
+    await ctx.db.patch(id, patch);
   },
 });
 

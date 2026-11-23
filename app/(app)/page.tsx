@@ -165,9 +165,14 @@ export default function DashboardPage() {
           <h2 className="font-semibold mb-2" style={{ color: "#7A4E12" }}>Due today & overdue ({overdueOrDueToday.length})</h2>
           <div className="space-y-1">
             {overdueOrDueToday.map((t) => (
-              <Link key={t._id} href="/tasks" className="flex justify-between text-sm hover:underline">
-                <span style={{ color: "#7A4E12" }}>{t.desc}</span>
-                <span className={t.due! < todayStr() ? "font-medium" : ""} style={{ color: t.due! < todayStr() ? "#A3352E" : "#96601A" }}>
+              <Link key={t._id} href="/tasks" className="flex justify-between text-sm hover:underline gap-2">
+                <div className="min-w-0">
+                  <span style={{ color: "#7A4E12" }}>{t.desc}</span>
+                  {activeWorkspace && wsReasonByTask.get(t._id) && (
+                    <div className="text-xs truncate" style={{ color: "#96601A" }}>{wsReasonByTask.get(t._id)}</div>
+                  )}
+                </div>
+                <span className={`shrink-0 ${t.due! < todayStr() ? "font-medium" : ""}`} style={{ color: t.due! < todayStr() ? "#A3352E" : "#96601A" }}>
                   {t.due}{t.dueTime ? ` at ${t.dueTime}` : ""}
                 </span>
               </Link>
