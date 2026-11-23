@@ -188,23 +188,28 @@ export default function DashboardPage() {
               const isPastDue = t.due! < todayStr();
               const linked = linkedFor(t);
               return (
-                <Link key={t._id} href="/tasks" className="flex items-center justify-between text-sm hover:underline gap-3">
+                <div key={t._id} className="flex items-center justify-between text-sm gap-3">
                   <div className="min-w-0 flex-1">
-                    <span style={{ color: "#7A4E12" }}>{t.desc}</span>
+                    <span className="inline-flex items-baseline gap-2 min-w-0">
+                      <Link href="/tasks" className="hover:underline truncate" style={{ color: "#7A4E12" }}>{t.desc}</Link>
+                      {linked && (
+                        <Link href={linked.href} className="hover:underline shrink-0 text-xs" style={{ color: "#96601A" }}>
+                          {linked.name}
+                        </Link>
+                      )}
+                    </span>
                     {activeWorkspace && wsReasonByTask.get(t._id) && (
                       <div className="text-xs truncate" style={{ color: "#96601A" }}>{wsReasonByTask.get(t._id)}</div>
                     )}
                   </div>
-                  <div className="w-36 shrink-0 truncate text-xs" style={{ color: "#96601A" }}>
-                    {linked ? linked.name : ""}
-                  </div>
-                  <span
-                    className={`shrink-0 text-xs px-2 py-0.5 rounded ${isPastDue ? "font-semibold" : ""}`}
+                  <Link
+                    href="/tasks"
+                    className={`shrink-0 text-xs px-2 py-0.5 rounded hover:underline ${isPastDue ? "font-semibold" : ""}`}
                     style={isPastDue ? { color: "#A3352E", background: "#F6C9C2" } : { color: "#96601A" }}
                   >
                     {t.due}{t.dueTime ? ` at ${t.dueTime}` : ""}
-                  </span>
-                </Link>
+                  </Link>
+                </div>
               );
             })}
           </div>
