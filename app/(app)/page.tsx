@@ -35,6 +35,7 @@ export default function DashboardPage() {
   const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const createTask = useMutation(api.tasks.create);
+  const updateTask = useMutation(api.tasks.update);
   const toggleTaskDone = useMutation(api.tasks.toggleDone);
 
   const typeOptions = useMasterList("propertyTypes", []);
@@ -187,11 +188,18 @@ export default function DashboardPage() {
             {overdueOrDueToday.map((t) => {
               const isPastDue = t.due! < todayStr();
               const linked = linkedFor(t);
+              // Only the contact page has a place to land on this specific
+              // task (its Upcoming & Overdue list, via the #task-{id}
+              // anchor) — an account-only link just goes to that company,
+              // and with no link at all there's nowhere but /tasks.
+              const taskHref = linked
+                ? linked.href.startsWith("/contacts/") ? `${linked.href}#task-${t._id}` : linked.href
+                : "/tasks";
               return (
                 <div key={t._id} className="flex items-center justify-between text-sm gap-3">
                   <div className="min-w-0 flex-1">
                     <span className="inline-flex items-baseline gap-2 min-w-0">
-                      <Link href="/tasks" className="hover:underline truncate" style={{ color: "#7A4E12" }}>{t.desc}</Link>
+                      <Link href={taskHref} className="hover:underline truncate" style={{ color: "#7A4E12" }}>{t.desc}</Link>
                       {linked && (
                         <Link href={linked.href} className="hover:underline shrink-0 text-xs" style={{ color: "#96601A" }}>
                           {linked.name}
@@ -202,13 +210,16 @@ export default function DashboardPage() {
                       <div className="text-xs truncate" style={{ color: "#96601A" }}>{wsReasonByTask.get(t._id)}</div>
                     )}
                   </div>
-                  <Link
-                    href="/tasks"
-                    className={`shrink-0 text-xs px-2 py-0.5 rounded hover:underline ${isPastDue ? "font-semibold" : ""}`}
-                    style={isPastDue ? { color: "#A3352E", background: "#F6C9C2" } : { color: "#96601A" }}
-                  >
-                    {t.due}{t.dueTime ? ` at ${t.dueTime}` : ""}
-                  </Link>
+                  <div className="shrink-0 flex items-center gap-1">
+                    <input
+                      type="date"
+                      value={t.due ?? ""}
+                      onChange={(e) => updateTask({ id: t._id, due: e.target.value || undefined })}
+                      className={`text-xs px-2 py-0.5 rounded border-0 bg-transparent ${isPastDue ? "font-semibold" : ""}`}
+                      style={isPastDue ? { color: "#A3352E", background: "#F6C9C2" } : { color: "#96601A" }}
+                    />
+                    {t.dueTime && <span className="text-xs" style={{ color: "#96601A" }}>at {t.dueTime}</span>}
+                  </div>
                 </div>
               );
             })}

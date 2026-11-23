@@ -1251,6 +1251,20 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
   const [editing, setEditing] = useState<{ kind: "note" | "activity"; id: string; subject: string; text: string } | null>(null);
   const [deleting, setDeleting] = useState<{ kind: "note" | "activity"; id: string } | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [highlightTaskId, setHighlightTaskId] = useState<string | null>(null);
+
+  // Lands on a specific task when arriving via a Dashboard link's
+  // #task-{id} anchor — native hash-scroll can't be relied on since the
+  // target only exists once this contact's tasks have loaded.
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith("#task-")) return;
+    const taskId = hash.slice("#task-".length);
+    setHighlightTaskId(taskId);
+    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const timer = setTimeout(() => setHighlightTaskId(null), 2500);
+    return () => clearTimeout(timer);
+  }, [tasks]);
 
   const entries = useMemo(() => {
     const notes = (contact.notesLog ?? []).map((n: any) => ({ kind: "note" as const, ...n, label: n.source ? `Note (${n.source})` : "Note" }));
@@ -1325,7 +1339,12 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
         <div className="space-y-1.5 mb-3">
           {openTasks.length === 0 && <p className="text-sm text-slate-400">Nothing open.</p>}
           {openTasks.map((t) => (
-            <div key={t._id} className="panel p-3 flex items-center justify-between">
+            <div
+              key={t._id}
+              id={`task-${t._id}`}
+              className="panel p-3 flex items-center justify-between"
+              style={highlightTaskId === t._id ? { outline: "2px solid var(--accent)" } : undefined}
+            >
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={t.done} onChange={() => toggleTaskDone({ id: t._id })} />
                 {t.desc} {t.due && <span className="text-xs text-slate-400">— due {t.due}</span>}
