@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { accountMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import MatchReasonTag from "@/components/MatchReasonTag";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 const COMPANIES_COL_DEFAULTS = [208, 143, 182, 286, 117, 130, 156, 104, 91, 1];
 
@@ -28,6 +29,7 @@ export default function CompaniesPage() {
   const createCompany = useMutation(api.accounts.create);
   const updateCompany = useMutation(api.accounts.update);
   const removeCompany = useMutation(api.accounts.remove);
+  const autoPin = useAutoPinOnCreate();
   const setAccountCoords = useMutation(api.accounts.setCoords);
 
   const [search, setSearch] = useState("");
@@ -72,6 +74,7 @@ export default function CompaniesPage() {
       notes: notes || undefined,
     });
     if (lat != null && lng != null) await setAccountCoords({ id, lat, lng });
+    autoPin("account", id);
     setAddOpen(false);
     resetForm();
     router.push(`/companies/${id}`);

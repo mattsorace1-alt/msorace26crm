@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { downloadCSV } from "@/lib/csvExport";
 import { contactMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import MatchReasonTag from "@/components/MatchReasonTag";
 
 const CONTACTS_COL_DEFAULTS = [143, 156, 104, 130, 247, 104, 143, 104, 91, 1];
@@ -44,6 +45,7 @@ export default function ContactsPage() {
   const setAccountCoords = useMutation(api.accounts.setCoords);
   const removeContact = useMutation(api.contacts.remove);
   const addListValue = useMutation(api.lists.addListValue);
+  const autoPin = useAutoPinOnCreate();
 
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
   const typeOptions = useMasterList("types", ACCOUNT_CONTACT_TYPES);
@@ -135,6 +137,7 @@ export default function ContactsPage() {
     if (quickCompanyLat != null && quickCompanyLng != null) {
       await setAccountCoords({ id, lat: quickCompanyLat, lng: quickCompanyLng });
     }
+    autoPin("account", id);
     selectCompany(id);
     setQuickCompanyOpen(false);
   }
@@ -164,6 +167,7 @@ export default function ContactsPage() {
     });
     if (typeDraft) await setType({ id, type: typeDraft });
     if (lat != null && lng != null) await setContactCoords({ id, lat, lng });
+    autoPin("contact", id);
     setAddOpen(false);
     router.push(`/contacts/${id}`);
   }

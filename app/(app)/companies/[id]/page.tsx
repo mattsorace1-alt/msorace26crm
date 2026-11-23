@@ -19,6 +19,7 @@ import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { recordVisit } from "@/lib/recentlyViewed";
 import PinToWorkspace from "@/components/PinToWorkspace";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 export default function CompanyDetailPage() {
   const params = useParams();
@@ -36,6 +37,7 @@ export default function CompanyDetailPage() {
   const updateContact = useMutation(api.contacts.update);
   const createContact = useMutation(api.contacts.create);
   const remove = useMutation(api.accounts.remove);
+  const autoPin = useAutoPinOnCreate();
   const [delOpen, setDelOpen] = useState(false);
   const [addressDraft, setAddressDraft] = useState(account?.address ?? "");
   useEffect(() => setAddressDraft(account?.address ?? ""), [account?.address]);
@@ -173,7 +175,8 @@ export default function CompanyDetailPage() {
               className="btn-primary"
               onClick={async () => {
                 if (!quickContactName.trim()) return;
-                await createContact({ name: quickContactName.trim(), companyId: id });
+                const newContactId = await createContact({ name: quickContactName.trim(), companyId: id });
+                autoPin("contact", newContactId);
                 setQuickContactName("");
                 setQuickContactOpen(false);
                 setContactPickerOpen(false);
@@ -257,6 +260,7 @@ function AddPropertyForAccountModal({
 }: { open: boolean; onClose: () => void; accountId: Id<"accounts">; contacts: any[] }) {
   const createDeal = useMutation(api.deals.create);
   const setDealCoords = useMutation(api.deals.setCoords);
+  const autoPin = useAutoPinOnCreate();
 
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const typeOptions = useMasterList("propertyTypes", []);
@@ -327,6 +331,7 @@ function AddPropertyForAccountModal({
     } else if (lat != null && lng != null) {
       await setDealCoords({ id: newId, lat, lng });
     }
+    autoPin("deal", newId);
     close();
   }
 

@@ -29,6 +29,7 @@ import { recordVisit } from "@/lib/recentlyViewed";
 import { dealMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import PinToWorkspace from "@/components/PinToWorkspace";
 
@@ -233,6 +234,7 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
   const setDealCoords = useMutation(api.deals.setCoords);
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
+  const autoPin = useAutoPinOnCreate();
 
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const typeOptions = useMasterList("propertyTypes", []);
@@ -320,6 +322,7 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
     } else if (lat != null && lng != null) {
       await setDealCoords({ id: newId, lat, lng });
     }
+    autoPin("deal", newId);
     onClose();
     router.push(`/properties?edit=${newId}`);
   }
@@ -480,6 +483,7 @@ function EditPropertyPanel() {
   const createCompany = useMutation(api.accounts.create);
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
+  const autoPin = useAutoPinOnCreate();
 
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const typeOptions = useMasterList("propertyTypes", []);
@@ -732,6 +736,7 @@ function EditPropertyPanel() {
           onCancel={() => setQuickContactOpen(false)}
           onCreate={async (name, cId) => {
             const newContactId = await createContact({ name, companyId: cId as Id<"accounts"> });
+            autoPin("contact", newContactId);
             await update({ id: editId, contactId: newContactId, accountId: cId as Id<"accounts"> });
             setQuickContactOpen(false);
             setContactPickerOpen(false);
@@ -750,6 +755,7 @@ function EditPropertyPanel() {
               onClick={async () => {
                 if (!quickCompanyName.trim()) return;
                 const newAccountId = await createCompany({ name: quickCompanyName.trim() });
+                autoPin("account", newAccountId);
                 if (accountPickerOpen) {
                   await update({ id: editId, accountId: newAccountId });
                   setAccountPickerOpen(false);

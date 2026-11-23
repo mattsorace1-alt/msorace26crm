@@ -13,6 +13,7 @@ import { InlineDate, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
 import { EXCHANGE_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 const EXCHANGES_COL_DEFAULTS = [143, 117, 169, 169, 117, 117, 182, 208, 1];
 
@@ -112,6 +113,7 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
   const createContact = useMutation(api.contacts.create);
   const createCompany = useMutation(api.accounts.create);
   const companies = useQuery(api.accounts.list);
+  const autoPin = useAutoPinOnCreate();
 
   const [clientContactId, setClientContactId] = useState<string | null>(null);
   const [debtAmount, setDebtAmount] = useState("");
@@ -245,6 +247,7 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
           onCancel={() => setQuickContactOpen(false)}
           onCreate={async (name, cId) => {
             const id = await createContact({ name, companyId: cId as Id<"accounts"> });
+            autoPin("contact", id);
             setClientContactId(id);
             setQuickContactOpen(false);
           }}
@@ -260,7 +263,8 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
               className="btn-primary"
               onClick={async () => {
                 if (!quickCompanyName.trim()) return;
-                await createCompany({ name: quickCompanyName.trim() });
+                const id = await createCompany({ name: quickCompanyName.trim() });
+                autoPin("account", id);
                 setQuickCompanyOpen(false);
               }}
             >

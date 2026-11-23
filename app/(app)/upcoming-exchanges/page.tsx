@@ -14,6 +14,7 @@ import { InlineDate, InlineSelect, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
 import { UPX_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 const UPX_COL_DEFAULTS = [143, 117, 182, 104, 104, 78, 130, 156, 208, 1];
 
@@ -120,6 +121,7 @@ function AddUpcomingModal({ open, onClose, contacts }: { open: boolean; onClose:
   const createContact = useMutation(api.contacts.create);
   const createCompany = useMutation(api.accounts.create);
   const companies = useQuery(api.accounts.list);
+  const autoPin = useAutoPinOnCreate();
 
   const [clientContactId, setClientContactId] = useState<string | null>(null);
   const [property, setProperty] = useState("");
@@ -227,6 +229,7 @@ function AddUpcomingModal({ open, onClose, contacts }: { open: boolean; onClose:
           onCancel={() => setQuickContactOpen(false)}
           onCreate={async (name, cId) => {
             const id = await createContact({ name, companyId: cId as Id<"accounts"> });
+            autoPin("contact", id);
             setClientContactId(id);
             setQuickContactOpen(false);
           }}
@@ -242,7 +245,8 @@ function AddUpcomingModal({ open, onClose, contacts }: { open: boolean; onClose:
               className="btn-primary"
               onClick={async () => {
                 if (!quickCompanyName.trim()) return;
-                await createCompany({ name: quickCompanyName.trim() });
+                const id = await createCompany({ name: quickCompanyName.trim() });
+                autoPin("account", id);
                 setQuickCompanyOpen(false);
               }}
             >

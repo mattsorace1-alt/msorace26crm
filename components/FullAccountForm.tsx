@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api";
 import AddressAutocomplete from "./AddressAutocomplete";
 import ConfirmDialog from "./ConfirmDialog";
 import { US_STATES } from "@/lib/constants";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 // The same full "Add account" form used on the Companies page — used for
 // nested "+ New Account" flows so they feel identical to visiting
@@ -21,6 +22,7 @@ export default function FullAccountForm({
 }) {
   const createCompany = useMutation(api.accounts.create);
   const setAccountCoords = useMutation(api.accounts.setCoords);
+  const autoPin = useAutoPinOnCreate();
 
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
@@ -48,6 +50,7 @@ export default function FullAccountForm({
       notes: notes || undefined,
     });
     if (lat != null && lng != null) await setAccountCoords({ id, lat, lng });
+    autoPin("account", id);
     onCreate(id);
   }
 

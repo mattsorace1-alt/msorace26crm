@@ -14,6 +14,7 @@ import { InlineDate, InlineSelect, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
 import { PE_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 const PE_COL_DEFAULTS = [182, 182, 182, 156, 130, 143, 143, 234, 1];
 
@@ -116,6 +117,7 @@ function AddPeFirmModal({ open, onClose, contacts }: { open: boolean; onClose: (
   const createContact = useMutation(api.contacts.create);
   const createCompany = useMutation(api.accounts.create);
   const companies = useQuery(api.accounts.list);
+  const autoPin = useAutoPinOnCreate();
 
   const [firmName, setFirmName] = useState("");
   const [contactId, setContactId] = useState<string | null>(null);
@@ -218,6 +220,7 @@ function AddPeFirmModal({ open, onClose, contacts }: { open: boolean; onClose: (
           onCancel={() => setQuickContactOpen(false)}
           onCreate={async (name, cId) => {
             const id = await createContact({ name, companyId: cId as Id<"accounts"> });
+            autoPin("contact", id);
             setContactId(id);
             setQuickContactOpen(false);
           }}
@@ -233,7 +236,8 @@ function AddPeFirmModal({ open, onClose, contacts }: { open: boolean; onClose: (
               className="btn-primary"
               onClick={async () => {
                 if (!quickCompanyName.trim()) return;
-                await createCompany({ name: quickCompanyName.trim() });
+                const id = await createCompany({ name: quickCompanyName.trim() });
+                autoPin("account", id);
                 setQuickCompanyOpen(false);
               }}
             >

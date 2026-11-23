@@ -26,6 +26,7 @@ import { recordVisit } from "@/lib/recentlyViewed";
 import { CalendarClock, StickyNote, Phone, Mail, ChevronDown, ChevronUp } from "lucide-react";
 import PinToWorkspace from "@/components/PinToWorkspace";
 import EditTaskModal from "@/components/EditTaskModal";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 export default function ContactDetailPage() {
   const params = useParams();
@@ -40,6 +41,7 @@ export default function ContactDetailPage() {
   const setContactCoords = useMutation(api.contacts.setCoords);
   const createCompany = useMutation(api.accounts.create);
   const companies = useQuery(api.accounts.list);
+  const autoPin = useAutoPinOnCreate();
   const [addressDraft, setAddressDraft] = useState(contact?.address ?? "");
   useEffect(() => setAddressDraft(contact?.address ?? ""), [contact?.address]);
   useEffect(() => {
@@ -297,6 +299,7 @@ export default function ContactDetailPage() {
               onClick={async () => {
                 if (!quickCompanyName.trim()) return;
                 const newAccountId = await createCompany({ name: quickCompanyName.trim() });
+                autoPin("account", newAccountId);
                 await updateContact({ id, companyId: newAccountId });
                 setAccountPickerOpen(false);
                 setQuickCompanyOpen(false);
@@ -602,6 +605,7 @@ function AddPropertyForContactModal({
 }: { open: boolean; onClose: () => void; contactId: Id<"contacts">; accountId: Id<"accounts"> }) {
   const createDeal = useMutation(api.deals.create);
   const setDealCoords = useMutation(api.deals.setCoords);
+  const autoPin = useAutoPinOnCreate();
 
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const typeOptions = useMasterList("propertyTypes", []);
@@ -668,6 +672,7 @@ function AddPropertyForContactModal({
     } else if (lat != null && lng != null) {
       await setDealCoords({ id: newId, lat, lng });
     }
+    autoPin("deal", newId);
     close();
   }
 

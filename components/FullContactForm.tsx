@@ -10,6 +10,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import { InlineMultiSelect } from "./InlineEdit";
 import { ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, US_STATES } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 // The same full "Add contact" form used on the Contacts page — used for
 // nested "+ New Contact" flows so they feel identical to visiting
@@ -40,6 +41,7 @@ export default function FullContactForm({
   const setType = useMutation(api.contacts.setType);
   const setContactCoords = useMutation(api.contacts.setCoords);
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
+  const autoPin = useAutoPinOnCreate();
 
   const [name, setName] = useState(initialName);
   const [companyId, setCompanyId] = useState<string | null>(null);
@@ -101,6 +103,7 @@ export default function FullContactForm({
     });
     if (typeDraft) await setType({ id, type: typeDraft });
     if (lat != null && lng != null) await setContactCoords({ id, lat, lng });
+    autoPin("contact", id);
     onCreate(id);
   }
 
