@@ -174,6 +174,13 @@ export default function GoogleDealsMap({
           defaultZoom={4}
           gestureHandling="greedy"
           disableDefaultUI={false}
+          zoomControl
+          mapTypeControl
+          mapTypeControlOptions={{ mapTypeIds: ["roadmap", "satellite", "hybrid", "terrain"] }}
+          streetViewControl
+          fullscreenControl
+          scaleControl
+          rotateControl
           style={{ width: "100%", height: "420px", borderRadius: "10px" }}
           onClick={(e) => {
             if (!onCreateFlag || !e.detail.latLng) return;
