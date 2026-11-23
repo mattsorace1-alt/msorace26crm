@@ -4,12 +4,11 @@
   --bg: #F6F0E4;
   --panel: #FFFFFF;
   --panel-2: #F1E9D8;
-  --panel-tint: #FBF7EC;
   --text: #241D14;
-  --text-dim: #6B5D47;
-  --text-dimmer: #A69878;
-  --border: #E6DCC4;
-  --border-soft: #EFE6D2;
+  --text-dim: #5A4A33;
+  --text-dimmer: #8F8066;
+  --border: #DDCFAE;
+  --border-soft: #E8DCC0;
   --sidebar-bg: #0B3B37;
   --sidebar-bg-2: #0E4A44;
   --sidebar-border: rgba(255,255,255,0.10);
@@ -33,12 +32,11 @@
     --bg: #17120D;
     --panel: #221B14;
     --panel-2: #2B2219;
-    --panel-tint: #2F2620;
     --text: #F3ECE0;
-    --text-dim: #C7B9A2;
-    --text-dimmer: #8C7F6A;
-    --border: #3C3226;
-    --border-soft: #2F271E;
+    --text-dim: #CBBEA8;
+    --text-dimmer: #9C8F78;
+    --border: #463A2B;
+    --border-soft: #352B20;
     --accent-ring: var(--accent-mint);
     --accent-rgb: 127, 230, 206;
     --shadow-tint: 0, 0, 0;
@@ -49,12 +47,11 @@
   --bg: #17120D;
   --panel: #221B14;
   --panel-2: #2B2219;
-  --panel-tint: #2F2620;
   --text: #F3ECE0;
-  --text-dim: #C7B9A2;
-  --text-dimmer: #8C7F6A;
-  --border: #3C3226;
-  --border-soft: #2F271E;
+  --text-dim: #CBBEA8;
+  --text-dimmer: #9C8F78;
+  --border: #463A2B;
+  --border-soft: #352B20;
   --accent-ring: var(--accent-mint);
   --accent-rgb: 127, 230, 206;
   --shadow-tint: 0, 0, 0;
@@ -315,14 +312,14 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 
 /* ---------- Panels / cards ---------- */
 .panel {
-  background: linear-gradient(165deg, var(--panel), var(--panel-tint));
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: 0 1px 3px rgba(var(--shadow-tint),0.05);
 }
 
 .crm-table-wrap {
-  background: linear-gradient(165deg, var(--panel), var(--panel-tint));
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: 0 1px 3px rgba(var(--shadow-tint),0.05);
@@ -433,7 +430,7 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 .detail-card {
   width: 100%;
   max-width: 1120px;
-  background: linear-gradient(165deg, var(--panel), var(--panel-tint));
+  background: var(--panel);
   border-radius: 18px;
   box-shadow: 0 24px 64px rgba(var(--shadow-tint), 0.32), 0 2px 8px rgba(var(--shadow-tint), 0.10);
   padding: 28px 32px;
@@ -572,7 +569,7 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 
 /* ---------- Stat cards ---------- */
 .stat-card {
-  background: linear-gradient(165deg, var(--panel), var(--panel-tint));
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 18px 20px;
