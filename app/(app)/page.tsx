@@ -201,7 +201,11 @@ export default function DashboardPage() {
                     <span className="inline-flex items-baseline gap-2 min-w-0">
                       <Link href={taskHref} className="hover:underline truncate" style={{ color: "#7A4E12" }}>{t.desc}</Link>
                       {linked && (
-                        <Link href={linked.href} className="hover:underline shrink-0 text-xs" style={{ color: "#96601A" }}>
+                        <Link
+                          href={linked.href}
+                          className="hover:underline shrink-0 text-xs pl-2"
+                          style={{ color: "#96601A", borderLeft: "1px solid #D9B87A" }}
+                        >
                           {linked.name}
                         </Link>
                       )}
