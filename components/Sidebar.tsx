@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Check } from "lucide-react";
+import { ChevronDown, Check, Sun, Moon } from "lucide-react";
 import SidebarGlobalSearch from "./SidebarGlobalSearch";
 import SidebarContactGroups from "./SidebarContactGroups";
 import SidebarTenantLookup from "./SidebarTenantLookup";
@@ -23,6 +23,26 @@ export default function Sidebar() {
   const setActiveWorkspace = useMutation(api.workspaces.setActive);
   const [wsOpen, setWsOpen] = useState(false);
   const wsRef = useRef<HTMLDivElement>(null);
+  const [isDark, setIsDark] = useState(false);
+
+  // Reflects whatever's actually in effect on first render — an explicit
+  // saved choice (same thing the beforeInteractive script in the root
+  // layout already applied, before this ever runs) or, absent one, the
+  // OS/browser's current prefers-color-scheme — so the toggle's icon
+  // matches reality immediately instead of defaulting to light and
+  // flipping a moment later.
+  useEffect(() => {
+    const stored = localStorage.getItem("netLeaseCrm:theme");
+    if (stored === "dark" || stored === "light") setIsDark(stored === "dark");
+    else setIsDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }, []);
+
+  function toggleTheme() {
+    const next = isDark ? "light" : "dark";
+    setIsDark(!isDark);
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("netLeaseCrm:theme", next);
+  }
 
   // Re-theme the whole dark sidebar toward the active workspace's color —
   // every sub-panel (search box, tag chips, tenant lookup) reads these same
@@ -106,15 +126,26 @@ export default function Sidebar() {
       style={sidebarStyle}
     >
       <div
-        className="text-lg font-semibold px-2 pb-4 mb-2"
+        className="flex items-start justify-between px-2 pb-4 mb-2"
         style={{ borderBottom: `1px solid ${activeWorkspace ? activeWorkspace.color : "var(--sidebar-border)"}` }}
       >
-        Net Lease<span style={{ color: activeWorkspace ? activeWorkspace.color : "var(--accent-mint)" }}> · </span>CRM
-        {activeWorkspace && (
-          <span className="block text-xs font-normal mt-0.5" style={{ color: activeWorkspace.color }}>
-            {activeWorkspace.name}
-          </span>
-        )}
+        <div className="text-lg font-semibold">
+          Net Lease<span style={{ color: activeWorkspace ? activeWorkspace.color : "var(--accent-mint)" }}> · </span>CRM
+          {activeWorkspace && (
+            <span className="block text-xs font-normal mt-0.5" style={{ color: activeWorkspace.color }}>
+              {activeWorkspace.name}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          className="shrink-0 flex items-center justify-center rounded-full"
+          style={{ width: 28, height: 28, background: "rgba(255,255,255,0.08)", color: "var(--accent-mint)" }}
+        >
+          {isDark ? <Sun size={14} /> : <Moon size={14} />}
+        </button>
       </div>
 
       <div className="relative mb-3 px-2" ref={wsRef}>

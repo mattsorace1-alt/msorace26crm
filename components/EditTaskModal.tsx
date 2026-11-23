@@ -108,7 +108,7 @@ export default function EditTaskModal({
             <div className="flex items-center justify-between">
               <label className="field-label">Related contact</label>
               {contactId && (
-                <Link href={`/contacts/${contactId}`} className="text-xs font-semibold" style={{ color: "var(--accent)" }}>
+                <Link href={`/contacts/${contactId}`} className="text-xs font-semibold" style={{ color: "var(--accent-ring)" }}>
                   View contact &rarr;
                 </Link>
               )}

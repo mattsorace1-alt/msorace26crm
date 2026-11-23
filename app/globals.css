@@ -4,6 +4,7 @@
   --bg: #F6F0E4;
   --panel: #FFFFFF;
   --panel-2: #F1E9D8;
+  --panel-tint: #FBF7EC;
   --text: #241D14;
   --text-dim: #6B5D47;
   --text-dimmer: #A69878;
@@ -17,8 +18,46 @@
   --accent: #0B3B37;
   --accent-rgb: 11, 59, 55;
   --accent-mint: #7FE6CE;
+  /* The accent used as text/borders needs to stay readable against
+     whatever the current surface is — deep green text reads fine on a
+     light surface but disappears on a dark one, so this (unlike --accent
+     itself, which only ever fills behind white button text) swaps to the
+     mint in dark mode. See the dark-theme blocks below. */
+  --accent-ring: var(--accent);
   --shadow-tint: 45, 32, 14;
   --sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17120D;
+    --panel: #221B14;
+    --panel-2: #2B2219;
+    --panel-tint: #2F2620;
+    --text: #F3ECE0;
+    --text-dim: #C7B9A2;
+    --text-dimmer: #8C7F6A;
+    --border: #3C3226;
+    --border-soft: #2F271E;
+    --accent-ring: var(--accent-mint);
+    --accent-rgb: 127, 230, 206;
+    --shadow-tint: 0, 0, 0;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #17120D;
+  --panel: #221B14;
+  --panel-2: #2B2219;
+  --panel-tint: #2F2620;
+  --text: #F3ECE0;
+  --text-dim: #C7B9A2;
+  --text-dimmer: #8C7F6A;
+  --border: #3C3226;
+  --border-soft: #2F271E;
+  --accent-ring: var(--accent-mint);
+  --accent-rgb: 127, 230, 206;
+  --shadow-tint: 0, 0, 0;
 }
 
 * { box-sizing: border-box; }
@@ -105,8 +144,8 @@ body {
 .inline-cell:hover { background: var(--panel-2); }
 .inline-cell:focus {
   outline: none;
-  background: #fff;
-  border-color: var(--accent);
+  background: var(--panel);
+  border-color: var(--accent-ring);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb),0.12);
   cursor: auto;
 }
@@ -122,8 +161,8 @@ body {
   background: var(--panel-2);
   margin: 0;
 }
-.form-fields .inline-cell:hover { background: #fff; border-color: var(--text-dimmer); }
-.form-fields .inline-cell:focus { background: #fff; border-color: var(--accent); }
+.form-fields .inline-cell:hover { background: var(--panel); border-color: var(--text-dimmer); }
+.form-fields .inline-cell:focus { background: var(--panel); border-color: var(--accent-ring); }
 .form-fields input[type="date"].inline-cell,
 .form-fields select.inline-cell {
   margin: 0;
@@ -147,7 +186,7 @@ body {
   cursor: pointer;
 }
 .dropdown-option:hover, .dropdown-option-active { background: var(--panel-2); }
-.dropdown-option-create { color: #276350; font-weight: 600; border-top: 1px solid var(--border-soft); }
+.dropdown-option-create { color: var(--accent-ring); font-weight: 600; border-top: 1px solid var(--border-soft); }
 
 /* Fixed, proportional-width table that never needs horizontal scroll —
    used for Contacts (rule: long text wraps instead of overflowing). */
@@ -276,14 +315,14 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 
 /* ---------- Panels / cards ---------- */
 .panel {
-  background: linear-gradient(165deg, #FFFFFF, #FBF7EC);
+  background: linear-gradient(165deg, var(--panel), var(--panel-tint));
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: 0 1px 3px rgba(var(--shadow-tint),0.05);
 }
 
 .crm-table-wrap {
-  background: linear-gradient(165deg, #FFFFFF, #FBF7EC);
+  background: linear-gradient(165deg, var(--panel), var(--panel-tint));
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: 0 1px 3px rgba(var(--shadow-tint),0.05);
@@ -325,8 +364,8 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 }
 .input:focus, select.input:focus, textarea.input:focus {
   outline: none;
-  border-color: var(--accent);
-  background: #fff;
+  border-color: var(--accent-ring);
+  background: var(--panel);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb),0.12);
 }
 .field-label {
@@ -377,7 +416,12 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 .detail-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(var(--shadow-tint), 0.5);
+  /* Deliberately its own darker, higher-opacity scrim rather than the
+     lighter --shadow-tint used for card drop-shadows — that one reads
+     fine as a subtle shadow but is too washed-out as a full-screen
+     backdrop, where it needs to read unmistakably as "dimmed," not just
+     a faint tint blending into the rest of the warm palette. */
+  background: rgba(20, 14, 8, 0.6);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -389,7 +433,7 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 .detail-card {
   width: 100%;
   max-width: 1120px;
-  background: linear-gradient(165deg, #FFFFFF, #FBF7EC);
+  background: linear-gradient(165deg, var(--panel), var(--panel-tint));
   border-radius: 18px;
   box-shadow: 0 24px 64px rgba(var(--shadow-tint), 0.32), 0 2px 8px rgba(var(--shadow-tint), 0.10);
   padding: 28px 32px;
@@ -524,11 +568,11 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(var(--shadow-tint), 0.22);
 }
-.detail-back-btn:hover { border-color: var(--accent); color: var(--accent); }
+.detail-back-btn:hover { border-color: var(--accent-ring); color: var(--accent-ring); }
 
 /* ---------- Stat cards ---------- */
 .stat-card {
-  background: linear-gradient(165deg, #FFFFFF, #FBF7EC);
+  background: linear-gradient(165deg, var(--panel), var(--panel-tint));
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 18px 20px;
@@ -536,7 +580,7 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
   transition: box-shadow .15s, transform .1s;
 }
 .stat-card:hover { box-shadow: 0 10px 28px rgba(var(--shadow-tint),0.12); transform: translateY(-2px); }
-.stat-card .stat-value { font-size: 30px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+.stat-card .stat-value { font-size: 30px; font-weight: 700; color: var(--accent-ring); line-height: 1.1; }
 .stat-card .stat-label { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
 
 /* ---------- Page header ---------- */

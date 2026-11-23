@@ -335,7 +335,7 @@ function BuyerActivitySection({ dealId }: { dealId: Id<"deals"> }) {
                   return (
                     <tr key={r._id} className="group">
                       <td className="font-medium">
-                        <Link href={withBack(`/contacts/${c._id}`, "/listings")} className="hover:underline" style={{ color: "var(--accent)" }}>{c.name}</Link>
+                        <Link href={withBack(`/contacts/${c._id}`, "/listings")} className="hover:underline" style={{ color: "var(--accent-ring)" }}>{c.name}</Link>
                       </td>
                       <td>
                         <InlineMultiSelect values={c.tags ?? []} options={tagOptions} onCommit={(tags) => updateContact({ id: c._id, tags })} />

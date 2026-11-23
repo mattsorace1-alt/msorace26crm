@@ -131,7 +131,7 @@ export default function TasksPage() {
                 onClick={() => setTab(o.key)}
                 className="px-3 py-2 text-sm font-medium"
                 style={{
-                  borderBottom: tab === o.key ? "2px solid var(--accent)" : "2px solid transparent",
+                  borderBottom: tab === o.key ? "2px solid var(--accent-ring)" : "2px solid transparent",
                   color: tab === o.key ? "var(--text)" : "var(--text-dim)",
                   marginBottom: -1,
                 }}
@@ -172,7 +172,7 @@ export default function TasksPage() {
                   </div>
                   <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
                     {linked ? (
-                      <Link href={linked.href} className="block min-w-0 hover:underline" style={{ color: "var(--accent)" }}>
+                      <Link href={linked.href} className="block min-w-0 hover:underline" style={{ color: "var(--accent-ring)" }}>
                         <span className="block text-sm truncate">{linked.name}</span>
                         {linked.sub && <span className="block text-xs truncate" style={{ color: "var(--text-dimmer)" }}>{linked.sub}</span>}
                       </Link>

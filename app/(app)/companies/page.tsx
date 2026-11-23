@@ -155,7 +155,7 @@ export default function CompaniesPage() {
                   <input type="checkbox" checked={selected.has(c._id)} onChange={() => toggleSelect(c._id)} />
                 </td>
                 <td className="font-medium">
-                  <Link href={`/companies/${c._id}`} className="hover:underline" style={{ color: "var(--accent)" }}>
+                  <Link href={`/companies/${c._id}`} className="hover:underline" style={{ color: "var(--accent-ring)" }}>
                     {c.name}
                   </Link>
                   {activeWorkspace && <MatchReasonTag reason={wsReasonByAccount.get(c._id)} />}

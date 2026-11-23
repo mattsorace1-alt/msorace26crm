@@ -356,7 +356,7 @@ export default function DashboardPage() {
                 <div
                   key={d._id}
                   className="map-list-item"
-                  style={selectedMapId === d._id ? { borderColor: "var(--accent)", background: "var(--panel-2)" } : undefined}
+                  style={selectedMapId === d._id ? { borderColor: "var(--accent-ring)", background: "var(--panel-2)" } : undefined}
                   onClick={() => setSelectedMapId(d._id)}
                   title="Click to zoom the map to this property"
                 >
@@ -368,7 +368,7 @@ export default function DashboardPage() {
                     <Link
                       href={`/properties?edit=${d._id}`}
                       className="text-xs font-semibold whitespace-nowrap shrink-0"
-                      style={{ color: "var(--accent)" }}
+                      style={{ color: "var(--accent-ring)" }}
                       onClick={(e) => e.stopPropagation()}
                     >
                       View &rarr;
@@ -393,7 +393,7 @@ export default function DashboardPage() {
                 <div
                   key={c._id}
                   className="map-list-item"
-                  style={selectedMapId === c._id ? { borderColor: "var(--accent)", background: "var(--panel-2)" } : undefined}
+                  style={selectedMapId === c._id ? { borderColor: "var(--accent-ring)", background: "var(--panel-2)" } : undefined}
                   onClick={() => setSelectedMapId(c._id)}
                   title="Click to zoom the map to this contact"
                 >
@@ -405,7 +405,7 @@ export default function DashboardPage() {
                     <Link
                       href={`/contacts/${c._id}`}
                       className="text-xs font-semibold whitespace-nowrap shrink-0"
-                      style={{ color: "var(--accent)" }}
+                      style={{ color: "var(--accent-ring)" }}
                       onClick={(e) => e.stopPropagation()}
                     >
                       View &rarr;

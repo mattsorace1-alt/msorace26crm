@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -17,7 +18,20 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="bg-[#F6F0E4] text-[#241D14] antialiased">{children}</body>
+      <head>
+        {/* Sets data-theme before hydration so an explicit saved choice
+            applies on first paint instead of flashing light, then dark, a
+            beat later. No stored choice at all just leaves this alone —
+            @media (prefers-color-scheme) in globals.css handles that case
+            on its own, no JS needed. */}
+        <Script id="theme-init" strategy="beforeInteractive">
+          {`try {
+            var t = localStorage.getItem("netLeaseCrm:theme");
+            if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+          } catch (e) {}`}
+        </Script>
+      </head>
+      <body className="bg-[var(--bg)] text-[var(--text)] antialiased">{children}</body>
     </html>
   );
 }

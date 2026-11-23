@@ -652,7 +652,7 @@ function EditPropertyPanel() {
               />
             ) : (
               <div className="flex items-center gap-2">
-                <Link href={withBack(`/contacts/${deal.contactId}`, `/properties?edit=${editId}`, deal.tenant)} className="inline-cell hover:underline" style={{ color: "var(--accent)" }}>
+                <Link href={withBack(`/contacts/${deal.contactId}`, `/properties?edit=${editId}`, deal.tenant)} className="inline-cell hover:underline" style={{ color: "var(--accent-ring)" }}>
                   {deal.contactName || "—"}
                 </Link>
                 <button type="button" className="btn-text text-xs whitespace-nowrap" onClick={() => setContactPickerOpen(true)}>
@@ -676,7 +676,7 @@ function EditPropertyPanel() {
               />
             ) : (
               <div className="flex items-center gap-2">
-                <Link href={withBack(`/companies/${deal.accountId}`, `/properties?edit=${editId}`, deal.tenant)} className="inline-cell hover:underline" style={{ color: "var(--accent)" }}>
+                <Link href={withBack(`/companies/${deal.accountId}`, `/properties?edit=${editId}`, deal.tenant)} className="inline-cell hover:underline" style={{ color: "var(--accent-ring)" }}>
                   {deal.accountName || "—"}
                 </Link>
                 <button type="button" className="btn-text text-xs whitespace-nowrap" onClick={() => setAccountPickerOpen(true)}>
@@ -913,7 +913,7 @@ function PropertiesBoard({ deals, onMoveStage }: { deals: any[]; onMoveStage: (i
           <div
             key={stage}
             className="flex-shrink-0 rounded-md"
-            style={{ width: 260, background: "var(--panel-2)", border: dragOverStage === stage ? "2px dashed var(--accent)" : "2px dashed transparent" }}
+            style={{ width: 260, background: "var(--panel-2)", border: dragOverStage === stage ? "2px dashed var(--accent-ring)" : "2px dashed transparent" }}
             onDragOver={(e) => { e.preventDefault(); setDragOverStage(stage); }}
             onDragLeave={() => setDragOverStage((s) => (s === stage ? null : s))}
             onDrop={(e) => {
@@ -972,7 +972,7 @@ function MatchingBuyersSection({ dealId, here }: { dealId: Id<"deals">; here: st
         {matches.map((m) => (
           <div key={m._id} className="flex items-center justify-between bg-white rounded-md px-3 py-2 border" style={{ borderColor: "var(--border)" }}>
             <div className="min-w-0">
-              <Link href={withBack(`/contacts/${m.contactId}`, here)} className="text-sm font-medium hover:underline" style={{ color: "var(--accent)" }}>
+              <Link href={withBack(`/contacts/${m.contactId}`, here)} className="text-sm font-medium hover:underline" style={{ color: "var(--accent-ring)" }}>
                 {m.contactName || "—"}
               </Link>
               <div className="text-xs text-slate-500 truncate">
@@ -1089,7 +1089,7 @@ function ContactsForListingSection({ dealId, here }: { dealId: Id<"deals">; here
           <div key={r._id} className="panel p-2 text-sm flex items-center justify-between group">
             <div>
               {r.contact ? (
-                <Link href={withBack(`/contacts/${r.contactId}`, here)} className="font-medium hover:underline" style={{ color: "var(--accent)" }}>
+                <Link href={withBack(`/contacts/${r.contactId}`, here)} className="font-medium hover:underline" style={{ color: "var(--accent-ring)" }}>
                   {r.contact.name}
                 </Link>
               ) : (

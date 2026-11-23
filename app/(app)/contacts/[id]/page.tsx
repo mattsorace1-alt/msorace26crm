@@ -186,7 +186,7 @@ export default function ContactDetailPage() {
                 <Link
                   href={withBack(`/companies/${contact.companyId}`, here, contact.name)}
                   className="hover:underline"
-                  style={{ color: "var(--accent)" }}
+                  style={{ color: "var(--accent-ring)" }}
                 >
                   {contact.companyName}
                 </Link>
@@ -892,7 +892,7 @@ function ListingActivitySection({ contactId, here, rows, allDeals }: { contactId
         return (
           <div key={r._id} className="detail-list-item flex items-center justify-between group">
             <div>
-              <Link href={withBack(`/properties?edit=${r.dealId}`, here)} className="n hover:underline" style={{ color: "var(--accent)" }}>
+              <Link href={withBack(`/properties?edit=${r.dealId}`, here)} className="n hover:underline" style={{ color: "var(--accent-ring)" }}>
                 {deal ? `${dealTitle(deal)} - ${deal.address || ""}` : "Property"}
               </Link>
               <div className="mt-1">
@@ -1371,7 +1371,7 @@ function ActivityFeedSection({
               key={t._id}
               id={`task-${t._id}`}
               className="panel p-3 flex items-center justify-between"
-              style={highlightTaskId === t._id ? { outline: "2px solid var(--accent)" } : undefined}
+              style={highlightTaskId === t._id ? { outline: "2px solid var(--accent-ring)" } : undefined}
             >
               {/* Checkbox and description are deliberately not nested in one
                   <label> — that would make clicking the description toggle
