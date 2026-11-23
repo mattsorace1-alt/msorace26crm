@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Net Lease CRM",
@@ -13,8 +16,8 @@ export const metadata: Metadata = {
 // they've entered the password (see proxy.ts).
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="bg-[#EEF1F4] text-[#0F2135] antialiased">{children}</body>
+    <html lang="en" className={inter.variable}>
+      <body className="bg-[#F6F0E4] text-[#241D14] antialiased">{children}</body>
     </html>
   );
 }
