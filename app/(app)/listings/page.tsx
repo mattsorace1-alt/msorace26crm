@@ -15,6 +15,8 @@ import { useMasterList } from "@/lib/useMasterList";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { dealTitle } from "@/lib/dealDisplay";
 import { formatYearsRemaining, formatMonthsDaysUntil } from "@/lib/dateMath";
+import EmptyState from "@/components/EmptyState";
+import { ClipboardList, Users } from "lucide-react";
 
 const LISTINGS_COL_DEFAULTS = [260, 182, 156, 143, 156, 130, 104, 156, 156];
 // Interest Level (an InlineSelect stretched to fill its column, like Buyer
@@ -83,7 +85,7 @@ export default function ListingsPage() {
               </tr>
             ))}
             {listings.length === 0 && (
-              <tr><td colSpan={9} className="text-center text-slate-400 py-6">No active listings yet.</td></tr>
+              <tr><td colSpan={9}><EmptyState icon={ClipboardList} message="No active listings yet." /></td></tr>
             )}
           </tbody>
         </table>
@@ -363,7 +365,7 @@ function BuyerActivitySection({ dealId }: { dealId: Id<"deals"> }) {
                   );
                 })}
                 {(rows ?? []).length === 0 && (
-                  <tr><td colSpan={11} className="text-center text-slate-400 py-6">No contacts tied to this listing yet.</td></tr>
+                  <tr><td colSpan={11}><EmptyState icon={Users} message="No contacts tied to this listing yet." /></td></tr>
                 )}
               </tbody>
             </table>

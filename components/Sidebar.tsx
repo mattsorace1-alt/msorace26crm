@@ -5,7 +5,10 @@ import { usePathname } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Check, Sun, Moon } from "lucide-react";
+import {
+  ChevronDown, Check, Sun, Moon, LayoutDashboard, Building2, ClipboardList, FileText, Landmark,
+  Users, Building, Repeat, Clock, Target, CheckSquare, Calendar, Activity, LayoutGrid, ListChecks,
+} from "lucide-react";
 import SidebarGlobalSearch from "./SidebarGlobalSearch";
 import SidebarContactGroups from "./SidebarContactGroups";
 import SidebarTenantLookup from "./SidebarTenantLookup";
@@ -71,21 +74,21 @@ export default function Sidebar() {
   const openTaskCount = (tasks ?? []).filter((t) => !t.done).length;
 
   const NAV = [
-    { href: "/", label: "Dashboard" },
-    { href: "/properties", label: "Properties", count: activePropertyCount },
-    { href: "/listings", label: "Listings" },
-    { href: "/bovs", label: "BOVs/Proposals" },
-    { href: "/pe-firms", label: "Private Equity Firm Prospecting" },
-    { href: "/contacts", label: "Contacts" },
-    { href: "/companies", label: "Companies" },
-    { href: "/exchanges", label: "Active 1031 Exchanges" },
-    { href: "/upcoming-exchanges", label: "Upcoming 1031 Exchanges" },
-    { href: "/buyer-needs", label: "Buyer Needs" },
-    { href: "/tasks", label: "Tasks", count: openTaskCount },
-    { href: "/calendar", label: "Calendar" },
-    { href: "/daily-activity", label: "Daily Activity" },
-    { href: "/workspaces", label: "Workspaces" },
-    { href: "/manage-lists", label: "Manage Lists" },
+    { href: "/", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/properties", label: "Properties", count: activePropertyCount, icon: Building2 },
+    { href: "/listings", label: "Listings", icon: ClipboardList },
+    { href: "/bovs", label: "BOVs/Proposals", icon: FileText },
+    { href: "/pe-firms", label: "Private Equity Firm Prospecting", icon: Landmark },
+    { href: "/contacts", label: "Contacts", icon: Users },
+    { href: "/companies", label: "Companies", icon: Building },
+    { href: "/exchanges", label: "Active 1031 Exchanges", icon: Repeat },
+    { href: "/upcoming-exchanges", label: "Upcoming 1031 Exchanges", icon: Clock },
+    { href: "/buyer-needs", label: "Buyer Needs", icon: Target },
+    { href: "/tasks", label: "Tasks", count: openTaskCount, icon: CheckSquare },
+    { href: "/calendar", label: "Calendar", icon: Calendar },
+    { href: "/daily-activity", label: "Daily Activity", icon: Activity },
+    { href: "/workspaces", label: "Workspaces", icon: LayoutGrid },
+    { href: "/manage-lists", label: "Manage Lists", icon: ListChecks },
   ];
 
   const [order, setOrder] = useState<string[]>(NAV.map((n) => n.href));
@@ -225,16 +228,22 @@ export default function Sidebar() {
             >
               <Link
                 href={item.href}
-                className="flex items-center justify-between px-3 py-2 rounded-md text-sm transition"
+                className="flex items-center justify-between gap-2 py-2 rounded-md text-sm transition"
                 style={{
                   background: active ? "rgba(255,255,255,0.10)" : "transparent",
                   color: active ? "#fff" : "var(--sidebar-text-dim)",
                   fontWeight: active ? 600 : 400,
                   cursor: dragHref ? "grabbing" : "grab",
                   opacity: dragHref === item.href ? 0.4 : 1,
+                  borderLeft: `3px solid ${active ? (activeWorkspace ? activeWorkspace.color : "var(--accent-mint)") : "transparent"}`,
+                  paddingLeft: 9,
+                  paddingRight: 12,
                 }}
               >
-                <span>{item.label}</span>
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <item.icon size={15} style={{ flexShrink: 0, opacity: active ? 1 : 0.75 }} />
+                  <span className="truncate">{item.label}</span>
+                </span>
                 {typeof item.count === "number" && item.count > 0 && (
                   <span
                     className="text-[10px] font-bold rounded-full px-1.5 py-0.5 ml-2"

@@ -34,6 +34,8 @@ import MatchReasonTag from "@/components/MatchReasonTag";
 import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
+import EmptyState from "@/components/EmptyState";
+import { Building2 } from "lucide-react";
 
 const PROPERTIES_COL_DEFAULTS = [20, 234, 130, 130, 208, 130, 130, 130, 150, 130, 1];
 
@@ -223,7 +225,7 @@ export default function PropertiesPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={11} className="text-center text-slate-400 py-6">No properties yet.</td></tr>
+              <tr><td colSpan={11}><EmptyState icon={Building2} message="No properties yet." /></td></tr>
             )}
           </tbody>
         </table>

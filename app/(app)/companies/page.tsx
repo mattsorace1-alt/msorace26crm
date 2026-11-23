@@ -19,6 +19,8 @@ import MatchReasonTag from "@/components/MatchReasonTag";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
+import EmptyState from "@/components/EmptyState";
+import { Building } from "lucide-react";
 
 const COMPANIES_COL_DEFAULTS = [20, 208, 143, 182, 286, 117, 130, 156, 104, 150, 91, 1];
 
@@ -182,7 +184,7 @@ export default function CompaniesPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={12} className="text-center text-slate-400 py-6">No accounts yet.</td></tr>
+              <tr><td colSpan={12}><EmptyState icon={Building} message="No accounts yet." /></td></tr>
             )}
           </tbody>
         </table>

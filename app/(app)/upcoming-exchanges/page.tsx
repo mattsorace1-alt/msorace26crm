@@ -15,6 +15,8 @@ import { withBack } from "@/components/BackLink";
 import { UPX_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import EmptyState from "@/components/EmptyState";
+import { Clock } from "lucide-react";
 
 const UPX_COL_DEFAULTS = [143, 117, 182, 104, 104, 78, 130, 156, 208, 1];
 
@@ -105,7 +107,7 @@ export default function UpcomingExchangesPage() {
               </tr>
             ))}
             {(rows ?? []).length === 0 && (
-              <tr><td colSpan={10} className="text-center text-slate-400 py-6">None yet.</td></tr>
+              <tr><td colSpan={10}><EmptyState icon={Clock} message="None yet." /></td></tr>
             )}
           </tbody>
         </table>

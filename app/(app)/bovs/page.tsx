@@ -12,6 +12,8 @@ import { InlineDate, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { dealTitle } from "@/lib/dealDisplay";
+import EmptyState from "@/components/EmptyState";
+import { FileText } from "lucide-react";
 
 const BOVS_COL_DEFAULTS = [208, 182, 104, 104, 143, 117, 143, 143, 182, 1];
 
@@ -110,7 +112,7 @@ export default function BovsPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={10} className="text-center text-slate-400 py-6">No BOVs logged yet.</td></tr>
+              <tr><td colSpan={10}><EmptyState icon={FileText} message="No BOVs logged yet." /></td></tr>
             )}
           </tbody>
         </table>

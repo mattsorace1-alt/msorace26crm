@@ -13,6 +13,8 @@ import ResizableTh from "@/components/ResizableTh";
 import { InlineMultiSelect, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
 import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES } from "@/lib/constants";
+import EmptyState from "@/components/EmptyState";
+import { Target } from "lucide-react";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useMasterList } from "@/lib/useMasterList";
 import { downloadCSV } from "@/lib/csvExport";
@@ -143,7 +145,7 @@ export default function BuyerNeedsPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={8} className="text-center text-slate-400 py-6">No buyer needs logged yet.</td></tr>
+              <tr><td colSpan={8}><EmptyState icon={Target} message="No buyer needs logged yet." /></td></tr>
             )}
           </tbody>
         </table>

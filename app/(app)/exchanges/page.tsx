@@ -14,6 +14,8 @@ import { withBack } from "@/components/BackLink";
 import { EXCHANGE_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import EmptyState from "@/components/EmptyState";
+import { Repeat } from "lucide-react";
 
 const EXCHANGES_COL_DEFAULTS = [143, 117, 169, 169, 117, 117, 182, 208, 1];
 
@@ -87,7 +89,7 @@ export default function ExchangesPage() {
               </tr>
             ))}
             {(exchanges ?? []).length === 0 && (
-              <tr><td colSpan={9} className="text-center text-slate-400 py-6">No active exchanges yet.</td></tr>
+              <tr><td colSpan={9}><EmptyState icon={Repeat} message="No active exchanges yet." /></td></tr>
             )}
           </tbody>
         </table>

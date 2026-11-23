@@ -5,6 +5,8 @@ import { api } from "@/convex/_generated/api";
 import { useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import type { ListName } from "@/lib/useMasterList";
+import EmptyState from "@/components/EmptyState";
+import { ListChecks } from "lucide-react";
 
 const TABS: Array<{ key: ListName; label: string }> = [
   { key: "tags", label: "Contact Groups" },
@@ -80,7 +82,7 @@ export default function ManageListsPage() {
               </tr>
             ))}
             {values.length === 0 && (
-              <tr><td colSpan={2} className="text-center text-slate-400 py-6">No values yet.</td></tr>
+              <tr><td colSpan={2}><EmptyState icon={ListChecks} message="No values yet." /></td></tr>
             )}
           </tbody>
         </table>

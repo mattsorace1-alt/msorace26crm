@@ -15,6 +15,8 @@ import { taskMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import MatchReasonTag from "@/components/MatchReasonTag";
+import EmptyState from "@/components/EmptyState";
+import { CheckSquare, Users2 } from "lucide-react";
 
 // Tasks with no due date sort after everything that has one, so the
 // closest deadline is always at the top (rule).
@@ -188,9 +190,7 @@ export default function TasksPage() {
               );
             })}
             {activeList.length === 0 && (
-              <div className="text-slate-400 text-sm">
-                {tab === "open" ? "Nothing open — nice." : "No buyer matches right now."}
-              </div>
+              <EmptyState icon={tab === "open" ? CheckSquare : Users2} message={tab === "open" ? "Nothing open — nice." : "No buyer matches right now."} />
             )}
           </div>
         </div>

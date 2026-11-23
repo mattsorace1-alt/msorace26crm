@@ -21,6 +21,8 @@ import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
+import EmptyState from "@/components/EmptyState";
+import { Users } from "lucide-react";
 import MatchReasonTag from "@/components/MatchReasonTag";
 
 const CONTACTS_COL_DEFAULTS = [20, 143, 156, 104, 130, 247, 104, 143, 104, 150, 91, 1];
@@ -391,8 +393,8 @@ export default function ContactsPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={12} className="text-center text-slate-400 py-6">
-                  No contacts yet.
+                <td colSpan={12}>
+                  <EmptyState icon={Users} message="No contacts yet." />
                 </td>
               </tr>
             )}

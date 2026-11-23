@@ -15,6 +15,8 @@ import { withBack } from "@/components/BackLink";
 import { PE_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import EmptyState from "@/components/EmptyState";
+import { Landmark } from "lucide-react";
 
 const PE_COL_DEFAULTS = [182, 182, 182, 156, 130, 143, 143, 234, 1];
 
@@ -101,7 +103,7 @@ export default function PeFirmsPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={9} className="text-center text-slate-400 py-6">No PE firms tracked yet.</td></tr>
+              <tr><td colSpan={9}><EmptyState icon={Landmark} message="No PE firms tracked yet." /></td></tr>
             )}
           </tbody>
         </table>
