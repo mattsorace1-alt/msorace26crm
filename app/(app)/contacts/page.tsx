@@ -19,9 +19,11 @@ import { downloadCSV } from "@/lib/csvExport";
 import { contactMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
+import BulkPinBar from "@/components/BulkPinBar";
 import MatchReasonTag from "@/components/MatchReasonTag";
 
-const CONTACTS_COL_DEFAULTS = [143, 156, 104, 130, 247, 104, 143, 104, 91, 1];
+const CONTACTS_COL_DEFAULTS = [20, 143, 156, 104, 130, 247, 104, 143, 104, 91, 90, 1];
 
 // Same "gone quiet" threshold used by the Dashboard's morning digest
 // (dashboard.ts) — no logged Call/Email in 60+ days, or never contacted.
@@ -54,6 +56,14 @@ export default function ContactsPage() {
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [delContact, setDelContact] = useState<{ id: Id<"contacts">; name: string } | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  function toggleSelect(id: string) {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
 
   // ---- Add-contact modal ----
   const [addOpen, setAddOpen] = useState(false);
@@ -276,6 +286,7 @@ export default function ContactsPage() {
         })}
       </div>
 
+      <BulkPinBar kind="contact" selectedIds={Array.from(selected)} onDone={() => setSelected(new Set())} />
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
           <colgroup>
@@ -283,15 +294,26 @@ export default function ContactsPage() {
           </colgroup>
           <thead>
             <tr>
-              <ResizableTh index={0} onResizeStart={startResize}>Name</ResizableTh>
-              <ResizableTh index={1} onResizeStart={startResize}>Contact Group</ResizableTh>
-              <ResizableTh index={2} onResizeStart={startResize}>Type</ResizableTh>
-              <ResizableTh index={3} onResizeStart={startResize}>Account</ResizableTh>
-              <ResizableTh index={4} onResizeStart={startResize}>Contact Summary</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>Last Contacted</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>Email</ResizableTh>
-              <ResizableTh index={7} onResizeStart={startResize}>Mobile Phone</ResizableTh>
-              <ResizableTh index={8} onResizeStart={startResize}>City / State</ResizableTh>
+              <ResizableTh index={-1}>
+                <input
+                  type="checkbox"
+                  checked={filtered.length > 0 && filtered.every((c) => selected.has(c._id))}
+                  onChange={() => {
+                    if (filtered.every((c) => selected.has(c._id))) setSelected(new Set());
+                    else setSelected(new Set(filtered.map((c) => c._id)));
+                  }}
+                />
+              </ResizableTh>
+              <ResizableTh index={1} onResizeStart={startResize}>Name</ResizableTh>
+              <ResizableTh index={2} onResizeStart={startResize}>Contact Group</ResizableTh>
+              <ResizableTh index={3} onResizeStart={startResize}>Type</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Account</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Contact Summary</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>Email</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>Mobile Phone</ResizableTh>
+              <ResizableTh index={9} onResizeStart={startResize}>City / State</ResizableTh>
+              <ResizableTh index={10} onResizeStart={startResize}>Workspaces</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
@@ -306,6 +328,9 @@ export default function ContactsPage() {
                   router.push(`/contacts/${c._id}`);
                 }}
               >
+                <td>
+                  <input type="checkbox" checked={selected.has(c._id)} onChange={() => toggleSelect(c._id)} />
+                </td>
                 <td className="font-medium">
                   <Link href={`/contacts/${c._id}`} className="hover:underline" style={{ color: "var(--accent)" }}>
                     {c.name}
@@ -353,6 +378,9 @@ export default function ContactsPage() {
                 <td className="text-slate-500">
                   {[c.city, c.state].filter(Boolean).join(", ") || "—"}
                 </td>
+                <td>
+                  <WorkspaceMultiSelect kind="contact" recordId={c._id} />
+                </td>
                 <td className="row-actions">
                   <div className="row-actions-float">
                     <Link href={`/contacts/${c._id}`} className="btn-text">Edit</Link>
@@ -363,7 +391,7 @@ export default function ContactsPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={10} className="text-center text-slate-400 py-6">
+                <td colSpan={12} className="text-center text-slate-400 py-6">
                   No contacts yet.
                 </td>
               </tr>

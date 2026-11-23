@@ -72,6 +72,26 @@ export const togglePin = mutation({
   },
 });
 
+// Bulk pin for a multi-select action — adds every record not already
+// pinned, and leaves already-pinned ones alone (a set union, not a
+// toggle), so running it again over a selection that includes some
+// already-pinned records can't accidentally unpin them.
+export const pinMany = mutation({
+  args: {
+    id: v.id("workspaces"),
+    kind: v.union(v.literal("contact"), v.literal("account"), v.literal("deal")),
+    recordIds: v.array(v.string()),
+  },
+  handler: async (ctx, { id, kind, recordIds }) => {
+    const ws = await ctx.db.get(id);
+    if (!ws) return;
+    const field = kind === "contact" ? "pinnedContactIds" : kind === "account" ? "pinnedAccountIds" : "pinnedDealIds";
+    const current = ws[field] as string[];
+    const next = Array.from(new Set([...current, ...recordIds]));
+    await ctx.db.patch(id, { [field]: next });
+  },
+});
+
 export const getActive = query({
   args: {},
   handler: async (ctx) => {

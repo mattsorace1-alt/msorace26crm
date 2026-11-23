@@ -33,8 +33,9 @@ import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
+import BulkPinBar from "@/components/BulkPinBar";
 
-const PROPERTIES_COL_DEFAULTS = [234, 130, 130, 208, 130, 130, 130, 130, 1];
+const PROPERTIES_COL_DEFAULTS = [20, 234, 130, 130, 208, 130, 130, 130, 130, 90, 1];
 
 export default function PropertiesPage() {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("properties", PROPERTIES_COL_DEFAULTS);
@@ -55,6 +56,14 @@ export default function PropertiesPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [delId, setDelId] = useState<Id<"deals"> | null>(null);
   const [view, setView] = useState<"table" | "board">("table");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  function toggleSelect(id: string) {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
 
   const wsReasonByDeal = new Map<string, string>();
   const filtered = (deals ?? []).filter((d) => {
@@ -132,6 +141,8 @@ export default function PropertiesPage() {
       {view === "board" ? (
         <PropertiesBoard deals={filtered} onMoveStage={(id, stage) => updateDeal({ id, stage })} />
       ) : (
+      <>
+      <BulkPinBar kind="deal" selectedIds={Array.from(selected)} onDone={() => setSelected(new Set())} />
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
           <colgroup>
@@ -139,20 +150,34 @@ export default function PropertiesPage() {
           </colgroup>
           <thead>
             <tr>
-              <ResizableTh index={0} onResizeStart={startResize}>Property</ResizableTh>
-              <ResizableTh index={1} onResizeStart={startResize}>City / State</ResizableTh>
-              <ResizableTh index={2} onResizeStart={startResize}>Tenant</ResizableTh>
-              <ResizableTh index={3} onResizeStart={startResize}>Property Description</ResizableTh>
-              <ResizableTh index={4} onResizeStart={startResize}>Type</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>Subtype</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>Contact</ResizableTh>
-              <ResizableTh index={7} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>
+                <input
+                  type="checkbox"
+                  checked={filtered.length > 0 && filtered.every((d) => selected.has(d._id))}
+                  onChange={() => {
+                    if (filtered.every((d) => selected.has(d._id))) setSelected(new Set());
+                    else setSelected(new Set(filtered.map((d) => d._id)));
+                  }}
+                />
+              </ResizableTh>
+              <ResizableTh index={1} onResizeStart={startResize}>Property</ResizableTh>
+              <ResizableTh index={2} onResizeStart={startResize}>City / State</ResizableTh>
+              <ResizableTh index={3} onResizeStart={startResize}>Tenant</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Property Description</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Type</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>Subtype</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>Contact</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={9} onResizeStart={startResize}>Workspaces</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
           <tbody>
             {filtered.map((d) => (
               <tr key={d._id} className="group">
+                <td>
+                  <input type="checkbox" checked={selected.has(d._id)} onChange={() => toggleSelect(d._id)} />
+                </td>
                 <td>
                   <Link href={`/properties?edit=${d._id}`} className="font-semibold hover:underline block" style={{ color: "var(--text)" }}>
                     {dealTitle(d)} - {d.address || "No address"}
@@ -186,6 +211,9 @@ export default function PropertiesPage() {
                   )}
                 </td>
                 <td className="text-slate-500">{d.lastContacted ? new Date(d.lastContacted).toLocaleDateString() : "—"}</td>
+                <td>
+                  <WorkspaceMultiSelect kind="deal" recordId={d._id} />
+                </td>
                 <td className="row-actions">
                   <div className="row-actions-float">
                     <Link href={`/properties?edit=${d._id}`} className="btn-text">Edit</Link>
@@ -195,11 +223,12 @@ export default function PropertiesPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={9} className="text-center text-slate-400 py-6">No properties yet.</td></tr>
+              <tr><td colSpan={11} className="text-center text-slate-400 py-6">No properties yet.</td></tr>
             )}
           </tbody>
         </table>
       </div>
+      </>
       )}
 
       <AddPropertyModal open={addOpen} onClose={() => setAddOpen(false)} />

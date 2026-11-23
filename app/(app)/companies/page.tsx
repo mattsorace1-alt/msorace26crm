@@ -17,8 +17,10 @@ import { accountMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
+import BulkPinBar from "@/components/BulkPinBar";
 
-const COMPANIES_COL_DEFAULTS = [208, 143, 182, 286, 117, 130, 156, 104, 91, 1];
+const COMPANIES_COL_DEFAULTS = [20, 208, 143, 182, 286, 117, 130, 156, 104, 91, 90, 1];
 
 export default function CompaniesPage() {
   const router = useRouter();
@@ -46,6 +48,14 @@ export default function CompaniesPage() {
   const [notes, setNotes] = useState("");
   const [dupConfirm, setDupConfirm] = useState(false);
   const [delCompany, setDelCompany] = useState<{ id: Id<"accounts">; name: string } | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  function toggleSelect(id: string) {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
 
   const wsReasonByAccount = new Map<string, string>();
   const filtered = (companies ?? []).filter((c) => {
@@ -107,6 +117,7 @@ export default function CompaniesPage() {
         onChange={(e) => setSearch(e.target.value)}
       />
 
+      <BulkPinBar kind="account" selectedIds={Array.from(selected)} onDone={() => setSelected(new Set())} />
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
           <colgroup>
@@ -114,21 +125,35 @@ export default function CompaniesPage() {
           </colgroup>
           <thead>
             <tr>
-              <ResizableTh index={0} onResizeStart={startResize}>Name</ResizableTh>
-              <ResizableTh index={1} onResizeStart={startResize}>Type</ResizableTh>
-              <ResizableTh index={2} onResizeStart={startResize}>Contacts</ResizableTh>
-              <ResizableTh index={3} onResizeStart={startResize}>Account Summary</ResizableTh>
-              <ResizableTh index={4} onResizeStart={startResize}>Last Contacted</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>Phone</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>Website</ResizableTh>
-              <ResizableTh index={7} onResizeStart={startResize}>City</ResizableTh>
-              <ResizableTh index={8} onResizeStart={startResize}>State</ResizableTh>
+              <ResizableTh index={-1}>
+                <input
+                  type="checkbox"
+                  checked={filtered.length > 0 && filtered.every((c) => selected.has(c._id))}
+                  onChange={() => {
+                    if (filtered.every((c) => selected.has(c._id))) setSelected(new Set());
+                    else setSelected(new Set(filtered.map((c) => c._id)));
+                  }}
+                />
+              </ResizableTh>
+              <ResizableTh index={1} onResizeStart={startResize}>Name</ResizableTh>
+              <ResizableTh index={2} onResizeStart={startResize}>Type</ResizableTh>
+              <ResizableTh index={3} onResizeStart={startResize}>Contacts</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Account Summary</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>Phone</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>Website</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>City</ResizableTh>
+              <ResizableTh index={9} onResizeStart={startResize}>State</ResizableTh>
+              <ResizableTh index={10} onResizeStart={startResize}>Workspaces</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
           <tbody>
             {filtered.map((c) => (
               <tr key={c._id} className="group">
+                <td>
+                  <input type="checkbox" checked={selected.has(c._id)} onChange={() => toggleSelect(c._id)} />
+                </td>
                 <td className="font-medium">
                   <Link href={`/companies/${c._id}`} className="hover:underline" style={{ color: "var(--accent)" }}>
                     {c.name}
@@ -145,6 +170,9 @@ export default function CompaniesPage() {
                 <td><InlineText value={c.website ?? ""} onCommit={(website) => updateCompany({ id: c._id, website })} placeholder="—" /></td>
                 <td><InlineText value={c.city ?? ""} onCommit={(city) => updateCompany({ id: c._id, city })} placeholder="—" /></td>
                 <td><InlineText value={c.state ?? ""} onCommit={(state) => updateCompany({ id: c._id, state })} placeholder="—" /></td>
+                <td>
+                  <WorkspaceMultiSelect kind="account" recordId={c._id} />
+                </td>
                 <td className="row-actions">
                   <div className="row-actions-float">
                     <Link href={`/companies/${c._id}`} className="btn-text">Edit</Link>
@@ -154,7 +182,7 @@ export default function CompaniesPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={10} className="text-center text-slate-400 py-6">No accounts yet.</td></tr>
+              <tr><td colSpan={12} className="text-center text-slate-400 py-6">No accounts yet.</td></tr>
             )}
           </tbody>
         </table>
