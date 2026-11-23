@@ -19,6 +19,7 @@ import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { recordVisit } from "@/lib/recentlyViewed";
 import PinToWorkspace from "@/components/PinToWorkspace";
+import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 export default function CompanyDetailPage() {
@@ -62,8 +63,9 @@ export default function CompanyDetailPage() {
       <div className="flex items-start justify-between mb-6 flex-shrink-0">
         <div>
           <h1 className="page-title">{account.name}</h1>
-          <div className="mt-2">
+          <div className="mt-2 flex items-center gap-2">
             <PinToWorkspace kind="account" recordId={id} />
+            <WorkspaceMultiSelect kind="account" recordId={id} />
           </div>
         </div>
         <div className="flex gap-2">

@@ -32,6 +32,7 @@ import { dealTitle } from "@/lib/dealDisplay";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import PinToWorkspace from "@/components/PinToWorkspace";
+import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 
 const PROPERTIES_COL_DEFAULTS = [234, 130, 130, 208, 130, 130, 130, 130, 1];
 
@@ -519,7 +520,10 @@ function EditPropertyPanel() {
   return (
     <Modal open={true} onClose={close} title={`${dealTitle(deal)} - ${deal.address}`} xl>
       <div className="space-y-4 form-fields">
-        <PinToWorkspace kind="deal" recordId={editId} />
+        <div className="flex items-center gap-2">
+          <PinToWorkspace kind="deal" recordId={editId} />
+          <WorkspaceMultiSelect kind="deal" recordId={editId} />
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <FieldR label="Property Description">
             <InlineText value={deal.property ?? ""} onCommit={(property) => update({ id: editId, property })} placeholder="—" />
