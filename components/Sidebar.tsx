@@ -29,7 +29,7 @@ export default function Sidebar() {
   // two CSS variables, so overriding them here on the root recolors all of
   // it at once instead of touching each component.
   const sidebarStyle: React.CSSProperties & Record<string, string> = {
-    background: "var(--sidebar-bg)",
+    background: "linear-gradient(165deg, var(--sidebar-bg), var(--sidebar-bg-2))",
     color: "var(--sidebar-text)",
   };
   if (activeWorkspace) {
