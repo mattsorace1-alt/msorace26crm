@@ -1405,9 +1405,11 @@ function ActivityFeedSection({
                       <span className="text-xs text-slate-400">{new Date(e.date).toLocaleString()}</span>
                     </div>
                     {e.subject && <div className="text-sm font-semibold mb-0.5 break-words">{e.subject}</div>}
-                    <p className="text-sm whitespace-pre-wrap break-words">
-                      {long && !isExpanded ? e.text.slice(0, 220) + "…" : e.text}
-                    </p>
+                    <div style={isExpanded ? { maxHeight: 320, overflowY: "auto" } : undefined}>
+                      <p className="text-sm whitespace-pre-wrap break-words">
+                        {long && !isExpanded ? e.text.slice(0, 220) + "…" : e.text}
+                      </p>
+                    </div>
                     {long && (
                       <button className="expand-btn" onClick={() => setExpanded((s) => ({ ...s, [e.id]: !s[e.id] }))}>
                         {isExpanded ? <><ChevronUp size={12} /> Show less</> : <><ChevronDown size={12} /> Show more</>}
