@@ -25,6 +25,7 @@ import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { recordVisit } from "@/lib/recentlyViewed";
 import { CalendarClock, StickyNote, Phone, Mail, ChevronDown, ChevronUp } from "lucide-react";
 import PinToWorkspace from "@/components/PinToWorkspace";
+import EditTaskModal from "@/components/EditTaskModal";
 
 export default function ContactDetailPage() {
   const params = useParams();
@@ -58,6 +59,9 @@ export default function ContactDetailPage() {
   const buyerNeed = useQuery(api.buyerNeeds.byContact, { contactId: id });
   const allTasks = useQuery(api.tasks.list);
   const allDeals = useQuery(api.deals.list);
+  const allContacts = useQuery(api.contacts.list);
+  const dealItems = (allDeals ?? []).map((d) => ({ id: d._id, name: `${dealTitle(d)} - ${d.address || ""}` }));
+  const contactItems = (allContacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
 
   const [delOpen, setDelOpen] = useState(false);
   const removeContact = useMutation(api.contacts.remove);
@@ -263,7 +267,14 @@ export default function ContactDetailPage() {
       </div>
 
       <div className="detail-side">
-        <ActivityFeedSection contactId={id} contact={contact} tasks={contactTasks} />
+        <ActivityFeedSection
+          contactId={id}
+          contact={contact}
+          tasks={contactTasks}
+          dealItems={dealItems}
+          contactItems={contactItems}
+          companyItems={companyItems}
+        />
       </div>
       </div>
 
@@ -1229,7 +1240,16 @@ function UpcomingExchangesSection({ contactId, here, rows }: { contactId: Id<"co
 }
 
 // ---------- Activity feed ----------
-function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"contacts">; contact: any; tasks: any[] }) {
+function ActivityFeedSection({
+  contactId, contact, tasks, dealItems, contactItems, companyItems,
+}: {
+  contactId: Id<"contacts">;
+  contact: any;
+  tasks: any[];
+  dealItems: { id: string; name: string }[];
+  contactItems: { id: string; name: string; sub?: string }[];
+  companyItems: { id: string; name: string }[];
+}) {
   const addNote = useMutation(api.contacts.addNote);
   const updateNote = useMutation(api.contacts.updateNote);
   const removeNote = useMutation(api.contacts.removeNote);
@@ -1252,6 +1272,7 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
   const [deleting, setDeleting] = useState<{ kind: "note" | "activity"; id: string } | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [highlightTaskId, setHighlightTaskId] = useState<string | null>(null);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
   // Lands on a specific task when arriving via a Dashboard link's
   // #task-{id} anchor — native hash-scroll can't be relied on since the
@@ -1345,10 +1366,16 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
               className="panel p-3 flex items-center justify-between"
               style={highlightTaskId === t._id ? { outline: "2px solid var(--accent)" } : undefined}
             >
-              <label className="flex items-center gap-2 text-sm">
+              {/* Checkbox and description are deliberately not nested in one
+                  <label> — that would make clicking the description toggle
+                  the checkbox too (marking it done and making it vanish)
+                  instead of opening the edit view. */}
+              <div className="flex items-center gap-2 text-sm min-w-0 flex-1">
                 <input type="checkbox" checked={t.done} onChange={() => toggleTaskDone({ id: t._id })} />
-                {t.desc} {t.due && <span className="text-xs text-slate-400">— due {t.due}</span>}
-              </label>
+                <button type="button" className="text-left truncate hover:underline" onClick={() => setEditingTaskId(t._id)}>
+                  {t.desc} {t.due && <span className="text-xs text-slate-400">— due {t.due}</span>}
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -1484,6 +1511,14 @@ function ActivityFeedSection({ contactId, contact, tasks }: { contactId: Id<"con
           setDeleting(null);
         }}
         onCancel={() => setDeleting(null)}
+      />
+
+      <EditTaskModal
+        task={tasks.find((t) => t._id === editingTaskId) ?? null}
+        onClose={() => setEditingTaskId(null)}
+        dealItems={dealItems}
+        contactItems={contactItems}
+        companyItems={companyItems}
       />
     </div>
   );
