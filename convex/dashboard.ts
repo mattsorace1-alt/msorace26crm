@@ -64,10 +64,14 @@ export const digest = query({
       .map((t) => ({ _id: t._id, desc: t.desc, due: t.due, dueTime: t.dueTime }));
 
     const contacts = await ctx.db.query("contacts").collect();
+    // Only contacts with an actual logged Call/Email that's gone stale —
+    // someone never contacted at all isn't "gone quiet", they just haven't
+    // started, so they're deliberately excluded here (unlike the old
+    // behavior, which lumped both cases together).
     const quietContacts = contacts
       .map((c) => ({ _id: c._id, name: c.name, daysSinceContact: daysAgo(lastContactedOf(c.activityLog)) }))
-      .filter((c) => c.daysSinceContact === null || c.daysSinceContact >= 60)
-      .sort((a, b) => (b.daysSinceContact ?? 999999) - (a.daysSinceContact ?? 999999))
+      .filter((c): c is { _id: typeof c._id; name: string; daysSinceContact: number } => c.daysSinceContact !== null && c.daysSinceContact >= 60)
+      .sort((a, b) => b.daysSinceContact - a.daysSinceContact)
       .slice(0, 10);
 
     const deals = await ctx.db.query("deals").collect();

@@ -376,12 +376,12 @@ function MorningDigest() {
           ))}
         </DigestColumn>
 
-        <DigestColumn title={`Gone quiet 60+ days (${digest.quietContacts.length})`} empty="Everyone's been contacted recently.">
+        <DigestColumn title={`Gone quiet 60+ days (${digest.quietContacts.length})`} empty="No one you've logged a call/email with has gone quiet.">
           {digest.quietContacts.slice(0, 6).map((c) => (
             <Link key={c._id} href={`/contacts/${c._id}`} className="flex justify-between text-sm hover:underline">
               <span className="truncate">{c.name}</span>
               <span className="text-xs shrink-0 ml-2" style={{ color: "var(--text-dim)" }}>
-                {c.daysSinceContact === null ? "never" : `${c.daysSinceContact}d`}
+                {c.daysSinceContact}d
               </span>
             </Link>
           ))}
