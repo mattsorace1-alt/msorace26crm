@@ -12,6 +12,7 @@ import { useMasterList } from "@/lib/useMasterList";
 import { dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace, taskMatchesWorkspace } from "@/lib/workspaceMatch";
 import { dealTitle } from "@/lib/dealDisplay";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
 const GoogleDealsMap = dynamic(() => import("@/components/GoogleDealsMap"), { ssr: false });
@@ -37,6 +38,7 @@ export default function DashboardPage() {
   const createTask = useMutation(api.tasks.create);
   const updateTask = useMutation(api.tasks.update);
   const toggleTaskDone = useMutation(api.tasks.toggleDone);
+  const autoPin = useAutoPinOnCreate();
 
   const typeOptions = useMasterList("propertyTypes", []);
   const subtypeOptions = useMasterList("subtypes", []);
@@ -317,7 +319,10 @@ export default function DashboardPage() {
             contacts={contactPoints}
             flags={flagPoints}
             selectedId={selectedMapId}
-            onCreateFlag={(p) => createTask({ desc: p.desc, priority: "Medium", lat: p.lat, lng: p.lng })}
+            onCreateFlag={async (p) => {
+              const id = await createTask({ desc: p.desc, priority: "Medium", lat: p.lat, lng: p.lng });
+              autoPin("task", id);
+            }}
             onRemoveFlag={(id) => toggleTaskDone({ id: id as Id<"tasks"> })}
           />
         ) : (
@@ -327,7 +332,10 @@ export default function DashboardPage() {
             contacts={contactPoints}
             flags={flagPoints}
             selectedId={selectedMapId}
-            onCreateFlag={(p) => createTask({ desc: p.desc, priority: "Medium", lat: p.lat, lng: p.lng })}
+            onCreateFlag={async (p) => {
+              const id = await createTask({ desc: p.desc, priority: "Medium", lat: p.lat, lng: p.lng });
+              autoPin("task", id);
+            }}
           />
         )}
         <p className="text-xs mt-2" style={{ color: "var(--text-dimmer)" }}>

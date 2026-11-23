@@ -20,6 +20,7 @@ export const create = mutation({
       pinnedContactIds: [],
       pinnedAccountIds: [],
       pinnedDealIds: [],
+      pinnedTaskIds: [],
       createdAt: new Date().toISOString(),
     }),
 });
@@ -59,14 +60,14 @@ export const remove = mutation({
 export const togglePin = mutation({
   args: {
     id: v.id("workspaces"),
-    kind: v.union(v.literal("contact"), v.literal("account"), v.literal("deal")),
+    kind: v.union(v.literal("contact"), v.literal("account"), v.literal("deal"), v.literal("task")),
     recordId: v.string(),
   },
   handler: async (ctx, { id, kind, recordId }) => {
     const ws = await ctx.db.get(id);
     if (!ws) return;
-    const field = kind === "contact" ? "pinnedContactIds" : kind === "account" ? "pinnedAccountIds" : "pinnedDealIds";
-    const current = ws[field] as string[];
+    const field = kind === "contact" ? "pinnedContactIds" : kind === "account" ? "pinnedAccountIds" : kind === "deal" ? "pinnedDealIds" : "pinnedTaskIds";
+    const current = (ws[field] as string[] | undefined) ?? [];
     const next = current.includes(recordId) ? current.filter((x) => x !== recordId) : [...current, recordId];
     await ctx.db.patch(id, { [field]: next });
   },
@@ -79,14 +80,14 @@ export const togglePin = mutation({
 export const pinMany = mutation({
   args: {
     id: v.id("workspaces"),
-    kind: v.union(v.literal("contact"), v.literal("account"), v.literal("deal")),
+    kind: v.union(v.literal("contact"), v.literal("account"), v.literal("deal"), v.literal("task")),
     recordIds: v.array(v.string()),
   },
   handler: async (ctx, { id, kind, recordIds }) => {
     const ws = await ctx.db.get(id);
     if (!ws) return;
-    const field = kind === "contact" ? "pinnedContactIds" : kind === "account" ? "pinnedAccountIds" : "pinnedDealIds";
-    const current = ws[field] as string[];
+    const field = kind === "contact" ? "pinnedContactIds" : kind === "account" ? "pinnedAccountIds" : kind === "deal" ? "pinnedDealIds" : "pinnedTaskIds";
+    const current = (ws[field] as string[] | undefined) ?? [];
     const next = Array.from(new Set([...current, ...recordIds]));
     await ctx.db.patch(id, { [field]: next });
   },

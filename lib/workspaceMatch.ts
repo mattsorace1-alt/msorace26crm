@@ -82,6 +82,7 @@ export type WorkspaceRule = {
   pinnedContactIds: string[];
   pinnedAccountIds: string[];
   pinnedDealIds: string[];
+  pinnedTaskIds?: string[];
 };
 
 export type MatchResult = { matched: boolean; reasons: string[] };
@@ -100,7 +101,7 @@ type DealLike = {
 type ContactLike = { _id: string; name?: string; state?: string; notes?: string; tags?: string[]; companyName?: string };
 type AccountLike = { _id: string; name?: string; state?: string; summary?: string; notes?: string };
 type BuyerNeedLike = { _id: string; buyerContactId?: string; buyerNeedText?: string; geography?: string[]; propertyTypes?: string[]; notes?: string };
-type TaskLike = { desc?: string; notes?: string; contactId?: string; dealId?: string; accountId?: string };
+type TaskLike = { _id: string; desc?: string; notes?: string; contactId?: string; dealId?: string; accountId?: string };
 
 const STOPWORDS = new Set([
   "the", "a", "an", "of", "in", "on", "at", "for", "and", "or", "is", "are",
@@ -236,6 +237,7 @@ export function taskMatchesWorkspace(
   accounts: AccountLike[],
   buyerNeeds: BuyerNeedLike[] = []
 ): MatchResult {
+  if ((ws.pinnedTaskIds ?? []).includes(task._id)) return match("Pinned");
   const parsed = parseMatchPhrase(ws.tenantMatch);
   // A task's own text can surface it even with no linked contact/deal yet
   // (e.g. a reminder note about an opportunity that hasn't been entered as

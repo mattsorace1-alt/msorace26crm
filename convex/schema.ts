@@ -289,6 +289,10 @@ export default defineSchema({
     pinnedContactIds: v.array(v.id("contacts")),
     pinnedAccountIds: v.array(v.id("accounts")),
     pinnedDealIds: v.array(v.id("deals")),
+    // Optional (unlike the three above) since it was added after existing
+    // workspace rows already existed in production — every read site falls
+    // back to an empty array for rows written before this field existed.
+    pinnedTaskIds: v.optional(v.array(v.id("tasks"))),
     createdAt: v.string(),
   }),
 
