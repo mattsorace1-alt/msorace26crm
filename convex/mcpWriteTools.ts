@@ -160,6 +160,8 @@ export const WRITE_TOOLS = [
       properties: {
         clientContactId: { type: "string" },
         debtAmount: { type: "number" },
+        estValueMin: { type: "number", description: "Low end of the estimated replacement value range, while still sourcing" },
+        estValueMax: { type: "number", description: "High end of the estimated replacement value range" },
         relinquishedProperty: { type: "string" },
         relinquishedPrice: { type: "number" },
         relinquishedCloseDate: { type: "string", description: "ISO date" },
@@ -181,7 +183,8 @@ export const WRITE_TOOLS = [
       properties: {
         clientContactId: { type: "string" },
         property: { type: "string" },
-        estValue: { type: "number" },
+        estValueMin: { type: "number", description: "Low end of the estimated exchange value range" },
+        estValueMax: { type: "number", description: "High end of the estimated exchange value range" },
         debtAmount: { type: "number" },
         expectedTiming: { type: "string", description: "ISO date" },
         status: { type: "string", description: `Exact status. One of: ${UPX_STATUSES.join(", ")}` },

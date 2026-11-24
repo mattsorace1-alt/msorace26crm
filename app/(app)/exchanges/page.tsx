@@ -10,6 +10,7 @@ import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineDate, InlineText } from "@/components/InlineEdit";
+import EstValueRangeCell from "@/components/EstValueRangeCell";
 import { withBack } from "@/components/BackLink";
 import { EXCHANGE_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
@@ -17,7 +18,7 @@ import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import EmptyState from "@/components/EmptyState";
 import { Repeat } from "lucide-react";
 
-const EXCHANGES_COL_DEFAULTS = [143, 117, 169, 169, 117, 117, 182, 208, 1];
+const EXCHANGES_COL_DEFAULTS = [143, 117, 169, 169, 220, 117, 117, 182, 208, 1];
 
 export default function ExchangesPage() {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("exchanges", EXCHANGES_COL_DEFAULTS);
@@ -48,10 +49,11 @@ export default function ExchangesPage() {
               <ResizableTh index={1} onResizeStart={startResize}>Last Contacted</ResizableTh>
               <ResizableTh index={2} onResizeStart={startResize}>Relinquished Property</ResizableTh>
               <ResizableTh index={3} onResizeStart={startResize}>Replacement Property</ResizableTh>
-              <ResizableTh index={4} onResizeStart={startResize}>45-Day ID Period</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>180-Day Deadline</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>Status</ResizableTh>
-              <ResizableTh index={7} onResizeStart={startResize}>Notes</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Est. Value</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>45-Day ID Period</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>180-Day Deadline</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>Status</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>Notes</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
@@ -73,6 +75,14 @@ export default function ExchangesPage() {
                 <td className="text-slate-500">{e.lastContacted ? new Date(e.lastContacted).toLocaleDateString() : "—"}</td>
                 <td><InlineText value={e.relinquishedProperty ?? ""} onCommit={(relinquishedProperty) => update({ id: e._id, relinquishedProperty })} placeholder="—" /></td>
                 <td><InlineText value={e.replacementProperty ?? ""} onCommit={(replacementProperty) => update({ id: e._id, replacementProperty })} placeholder="—" /></td>
+                <td>
+                  <EstValueRangeCell
+                    min={e.estValueMin}
+                    max={e.estValueMax}
+                    onCommitMin={(estValueMin) => update({ id: e._id, estValueMin })}
+                    onCommitMax={(estValueMax) => update({ id: e._id, estValueMax })}
+                  />
+                </td>
                 <td><InlineDate value={e.deadline45} onCommit={(deadline45) => update({ id: e._id, deadline45 })} /></td>
                 <td className="text-slate-500">{e.deadline180 ? new Date(e.deadline180 + "T00:00:00").toLocaleDateString() : "—"}</td>
                 <td>
@@ -89,7 +99,7 @@ export default function ExchangesPage() {
               </tr>
             ))}
             {(exchanges ?? []).length === 0 && (
-              <tr><td colSpan={9}><EmptyState icon={Repeat} message="No active exchanges yet." /></td></tr>
+              <tr><td colSpan={10}><EmptyState icon={Repeat} message="No active exchanges yet." /></td></tr>
             )}
           </tbody>
         </table>
@@ -119,6 +129,8 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
 
   const [clientContactId, setClientContactId] = useState<string | null>(null);
   const [debtAmount, setDebtAmount] = useState("");
+  const [estValueMin, setEstValueMin] = useState("");
+  const [estValueMax, setEstValueMax] = useState("");
   const [relinquishedProperty, setRelinquishedProperty] = useState("");
   const [relinquishedPrice, setRelinquishedPrice] = useState("");
   const [relinquishedCloseDate, setRelinquishedCloseDate] = useState("");
@@ -141,7 +153,8 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
 
   function close() {
     setClientContactId(null);
-    setDebtAmount(""); setRelinquishedProperty(""); setRelinquishedPrice(""); setRelinquishedCloseDate("");
+    setDebtAmount(""); setEstValueMin(""); setEstValueMax("");
+    setRelinquishedProperty(""); setRelinquishedPrice(""); setRelinquishedCloseDate("");
     setReplacementProperty(""); setReplacementPrice(""); setReplacementCloseDate("");
     setDeadline45(""); setStatus(EXCHANGE_STATUSES[0]); setNotes("");
     onClose();
@@ -187,6 +200,16 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
+            <label className="field-label">Estimated Value ($) <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>while still sourcing</span></label>
+            <input type="number" className="input" value={estValueMin} onChange={(e) => setEstValueMin(e.target.value)} placeholder="4000000" />
+          </div>
+          <div>
+            <label className="field-label">High Range ($)</label>
+            <input type="number" className="input" value={estValueMax} onChange={(e) => setEstValueMax(e.target.value)} placeholder="4500000" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
             <label className="field-label">Upleg Purchase Price ($)</label>
             <input type="number" className="input" value={replacementPrice} onChange={(e) => setReplacementPrice(e.target.value)} />
           </div>
@@ -223,6 +246,8 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
               await create({
                 clientContactId: (clientContactId as Id<"contacts">) || undefined,
                 debtAmount: debtAmount ? Number(debtAmount) : undefined,
+                estValueMin: estValueMin ? Number(estValueMin) : undefined,
+                estValueMax: estValueMax ? Number(estValueMax) : undefined,
                 relinquishedProperty: relinquishedProperty || undefined,
                 relinquishedPrice: relinquishedPrice ? Number(relinquishedPrice) : undefined,
                 relinquishedCloseDate: relinquishedCloseDate || undefined,

@@ -116,6 +116,8 @@ export const create = mutation({
   args: {
     clientContactId: v.optional(v.id("contacts")),
     debtAmount: v.optional(v.number()),
+    estValueMin: v.optional(v.number()),
+    estValueMax: v.optional(v.number()),
     relinquishedProperty: v.optional(v.string()),
     relinquishedPrice: v.optional(v.number()),
     relinquishedCloseDate: v.optional(v.string()),
@@ -153,6 +155,8 @@ export const update = mutation({
     id: v.id("exchanges"),
     clientContactId: v.optional(v.id("contacts")),
     debtAmount: v.optional(v.number()),
+    estValueMin: v.optional(v.number()),
+    estValueMax: v.optional(v.number()),
     relinquishedProperty: v.optional(v.string()),
     relinquishedPrice: v.optional(v.number()),
     relinquishedCloseDate: v.optional(v.string()),

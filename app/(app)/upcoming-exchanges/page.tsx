@@ -10,7 +10,8 @@ import Modal from "@/components/Modal";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
 import ResizableTh from "@/components/ResizableTh";
-import { InlineDate, InlineSelect, InlineText } from "@/components/InlineEdit";
+import { InlineDate, InlineSelect, InlineText, InlineCurrency } from "@/components/InlineEdit";
+import EstValueRangeCell from "@/components/EstValueRangeCell";
 import { withBack } from "@/components/BackLink";
 import { UPX_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
@@ -18,11 +19,24 @@ import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import EmptyState from "@/components/EmptyState";
 import { Clock } from "lucide-react";
 
-const UPX_COL_DEFAULTS = [143, 117, 182, 104, 104, 78, 130, 156, 208, 1];
+const UPX_COL_DEFAULTS = [143, 117, 182, 220, 120, 120, 130, 156, 208, 1];
 
-function ltv(debtAmount: number | undefined, estValue: number | undefined) {
-  if (!debtAmount || !estValue) return undefined;
-  return Math.round((debtAmount / estValue) * 100 * 10) / 10;
+function ltv(debtAmount: number | undefined, value: number | undefined) {
+  if (!debtAmount || !value) return undefined;
+  return Math.round((debtAmount / value) * 100 * 10) / 10;
+}
+
+// "35.2%–45.0%" from debt against the low/high range (a smaller estimated
+// value means more leverage, so min value -> the high end of the LTV range
+// and vice versa) — falls back to a single "%" when only one side of the
+// range is known, or the record predates the range and only has a point
+// estimate.
+function ltvRangeText(debtAmount: number | undefined, min: number | undefined, max: number | undefined) {
+  const hi = ltv(debtAmount, min);
+  const lo = ltv(debtAmount, max);
+  if (lo === undefined && hi === undefined) return "—";
+  if (lo === undefined || hi === undefined || lo === hi) return `${lo ?? hi}%`;
+  return `${lo}%–${hi}%`;
 }
 
 export default function UpcomingExchangesPage() {
@@ -78,18 +92,17 @@ export default function UpcomingExchangesPage() {
                 <td className="text-slate-500">{r.lastContacted ? new Date(r.lastContacted).toLocaleDateString() : "—"}</td>
                 <td><InlineText value={r.property ?? ""} onCommit={(property) => update({ id: r._id, property })} placeholder="—" /></td>
                 <td>
-                  <input
-                    type="number" className="inline-cell" defaultValue={r.estValue ?? ""}
-                    onBlur={(e) => update({ id: r._id, estValue: e.target.value ? Number(e.target.value) : undefined })}
+                  <EstValueRangeCell
+                    min={r.estValueMin ?? r.estValue}
+                    max={r.estValueMax ?? r.estValue}
+                    onCommitMin={(estValueMin) => update({ id: r._id, estValueMin })}
+                    onCommitMax={(estValueMax) => update({ id: r._id, estValueMax })}
                   />
                 </td>
                 <td>
-                  <input
-                    type="number" className="inline-cell" defaultValue={r.debtAmount ?? ""}
-                    onBlur={(e) => update({ id: r._id, debtAmount: e.target.value ? Number(e.target.value) : undefined })}
-                  />
+                  <InlineCurrency value={r.debtAmount} onCommit={(debtAmount) => update({ id: r._id, debtAmount })} placeholder="—" />
                 </td>
-                <td className="text-slate-500">{ltv(r.debtAmount, r.estValue) !== undefined ? `${ltv(r.debtAmount, r.estValue)}%` : "—"}</td>
+                <td className="text-slate-500">{ltvRangeText(r.debtAmount, r.estValueMin ?? r.estValue, r.estValueMax ?? r.estValue)}</td>
                 <td><InlineDate value={r.expectedTiming} onCommit={(expectedTiming) => update({ id: r._id, expectedTiming })} /></td>
                 <td><InlineSelect value={r.status} options={statusOptions} onCommit={(status) => update({ id: r._id, status })} createLabel="status" /></td>
                 <td><InlineText value={r.notes ?? ""} onCommit={(notes) => update({ id: r._id, notes })} placeholder="—" /></td>
@@ -127,7 +140,8 @@ function AddUpcomingModal({ open, onClose, contacts }: { open: boolean; onClose:
 
   const [clientContactId, setClientContactId] = useState<string | null>(null);
   const [property, setProperty] = useState("");
-  const [estValue, setEstValue] = useState("");
+  const [estValueMin, setEstValueMin] = useState("");
+  const [estValueMax, setEstValueMax] = useState("");
   const [debtAmount, setDebtAmount] = useState("");
   const [expectedTiming, setExpectedTiming] = useState("");
   const [status, setStatus] = useState(UPX_STATUSES[0]);
@@ -140,13 +154,13 @@ function AddUpcomingModal({ open, onClose, contacts }: { open: boolean; onClose:
   const contactItems = contacts.map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
 
-  const ltvPreview = debtAmount && estValue && Number(estValue) > 0
-    ? `${((Number(debtAmount) / Number(estValue)) * 100).toFixed(1)}%`
+  const ltvPreview = debtAmount
+    ? ltvRangeText(Number(debtAmount), estValueMin ? Number(estValueMin) : undefined, estValueMax ? Number(estValueMax) : undefined)
     : "";
 
   function close() {
     setClientContactId(null);
-    setProperty(""); setEstValue(""); setDebtAmount(""); setExpectedTiming("");
+    setProperty(""); setEstValueMin(""); setEstValueMax(""); setDebtAmount(""); setExpectedTiming("");
     setStatus(UPX_STATUSES[0]); setNotes("");
     onClose();
   }
@@ -171,10 +185,14 @@ function AddUpcomingModal({ open, onClose, contacts }: { open: boolean; onClose:
             <input className="input" value={property} onChange={(e) => setProperty(e.target.value)} placeholder='Address, or description' />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="field-label">Estimated Exchange Value ($)</label>
-            <input type="number" className="input" value={estValue} onChange={(e) => setEstValue(e.target.value)} />
+            <label className="field-label">Estimated Value ($)</label>
+            <input type="number" className="input" value={estValueMin} onChange={(e) => setEstValueMin(e.target.value)} placeholder="4000000" />
+          </div>
+          <div>
+            <label className="field-label">High Range ($)</label>
+            <input type="number" className="input" value={estValueMax} onChange={(e) => setEstValueMax(e.target.value)} placeholder="4500000" />
           </div>
           <div>
             <label className="field-label">Debt to replace ($) <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(0 is fine)</span></label>
@@ -209,7 +227,8 @@ function AddUpcomingModal({ open, onClose, contacts }: { open: boolean; onClose:
               await create({
                 clientContactId: (clientContactId as Id<"contacts">) || undefined,
                 property: property || undefined,
-                estValue: estValue ? Number(estValue) : undefined,
+                estValueMin: estValueMin ? Number(estValueMin) : undefined,
+                estValueMax: estValueMax ? Number(estValueMax) : undefined,
                 debtAmount: debtAmount ? Number(debtAmount) : undefined,
                 expectedTiming: expectedTiming || undefined,
                 status,

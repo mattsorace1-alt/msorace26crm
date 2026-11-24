@@ -1152,19 +1152,30 @@ function UpcomingExchangesSection({ contactId, here, rows }: { contactId: Id<"co
   const convert = useMutation(api.upcomingExchanges.convertToActive);
   const [open, setOpen] = useState(false);
   const [property, setProperty] = useState("");
-  const [estValue, setEstValue] = useState("");
+  const [estValueMin, setEstValueMin] = useState("");
+  const [estValueMax, setEstValueMax] = useState("");
   const [debtAmount, setDebtAmount] = useState("");
   const [expectedTiming, setExpectedTiming] = useState("");
   const [status, setStatus] = useState(UPX_STATUSES[0]);
   const [notes, setNotes] = useState("");
 
-  const ltvPreview = debtAmount && estValue && Number(estValue) > 0
-    ? `${((Number(debtAmount) / Number(estValue)) * 100).toFixed(1)}%`
-    : "";
+  // Smaller estimated value -> more leverage, so the low end of the value
+  // range gives the high end of the LTV range and vice versa.
+  const debtNum = debtAmount ? Number(debtAmount) : undefined;
+  const minNum = estValueMin ? Number(estValueMin) : undefined;
+  const maxNum = estValueMax ? Number(estValueMax) : undefined;
+  const ltvHi = debtNum && minNum ? (debtNum / minNum) * 100 : undefined;
+  const ltvLo = debtNum && maxNum ? (debtNum / maxNum) * 100 : undefined;
+  const ltvPreview =
+    ltvLo !== undefined && ltvHi !== undefined && ltvLo !== ltvHi
+      ? `${ltvLo.toFixed(1)}%–${ltvHi.toFixed(1)}%`
+      : ltvLo !== undefined || ltvHi !== undefined
+      ? `${(ltvLo ?? ltvHi)!.toFixed(1)}%`
+      : "";
 
   function close() {
     setOpen(false);
-    setProperty(""); setEstValue(""); setDebtAmount(""); setExpectedTiming("");
+    setProperty(""); setEstValueMin(""); setEstValueMax(""); setDebtAmount(""); setExpectedTiming("");
     setStatus(UPX_STATUSES[0]); setNotes("");
   }
 
@@ -1190,10 +1201,14 @@ function UpcomingExchangesSection({ contactId, here, rows }: { contactId: Id<"co
             <label className="field-label">Property They Currently Own (Planned Downleg)</label>
             <input className="input" value={property} onChange={(e) => setProperty(e.target.value)} placeholder="Address, or description" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="field-label">Estimated Exchange Value ($)</label>
-              <input type="number" className="input" value={estValue} onChange={(e) => setEstValue(e.target.value)} />
+              <label className="field-label">Estimated Value ($)</label>
+              <input type="number" className="input" value={estValueMin} onChange={(e) => setEstValueMin(e.target.value)} placeholder="4000000" />
+            </div>
+            <div>
+              <label className="field-label">High Range ($)</label>
+              <input type="number" className="input" value={estValueMax} onChange={(e) => setEstValueMax(e.target.value)} placeholder="4500000" />
             </div>
             <div>
               <label className="field-label">Debt to replace ($) <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(0 is fine)</span></label>
@@ -1228,8 +1243,9 @@ function UpcomingExchangesSection({ contactId, here, rows }: { contactId: Id<"co
                 await create({
                   clientContactId: contactId,
                   property: property || undefined,
-                  estValue: estValue ? Number(estValue) : undefined,
-                  debtAmount: debtAmount ? Number(debtAmount) : undefined,
+                  estValueMin: minNum,
+                  estValueMax: maxNum,
+                  debtAmount: debtNum,
                   expectedTiming: expectedTiming || undefined,
                   status,
                   notes: notes || undefined,

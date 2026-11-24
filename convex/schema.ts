@@ -115,6 +115,11 @@ export default defineSchema({
   exchanges: defineTable({
     clientContactId: v.optional(v.id("contacts")),
     debtAmount: v.optional(v.number()),
+    // A rough range for the replacement purchase while it's still being
+    // sourced — distinct from relinquishedPrice/replacementPrice, which are
+    // the actual sale/purchase prices once known.
+    estValueMin: v.optional(v.number()),
+    estValueMax: v.optional(v.number()),
     relinquishedProperty: v.optional(v.string()),
     relinquishedPrice: v.optional(v.number()),
     relinquishedCloseDate: v.optional(v.string()),
@@ -133,7 +138,11 @@ export default defineSchema({
   upcomingExchanges: defineTable({
     clientContactId: v.optional(v.id("contacts")),
     property: v.optional(v.string()),
+    // Superseded by the low/high range below — kept so records written
+    // before the range existed still read back fine.
     estValue: v.optional(v.number()),
+    estValueMin: v.optional(v.number()),
+    estValueMax: v.optional(v.number()),
     debtAmount: v.optional(v.number()),
     expectedTiming: v.optional(v.string()),
     status: v.string(),

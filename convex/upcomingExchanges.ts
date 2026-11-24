@@ -83,7 +83,8 @@ export const create = mutation({
   args: {
     clientContactId: v.optional(v.id("contacts")),
     property: v.optional(v.string()),
-    estValue: v.optional(v.number()),
+    estValueMin: v.optional(v.number()),
+    estValueMax: v.optional(v.number()),
     debtAmount: v.optional(v.number()),
     expectedTiming: v.optional(v.string()),
     status: v.string(),
@@ -106,7 +107,8 @@ export const update = mutation({
     id: v.id("upcomingExchanges"),
     clientContactId: v.optional(v.id("contacts")),
     property: v.optional(v.string()),
-    estValue: v.optional(v.number()),
+    estValueMin: v.optional(v.number()),
+    estValueMax: v.optional(v.number()),
     debtAmount: v.optional(v.number()),
     expectedTiming: v.optional(v.string()),
     status: v.optional(v.string()),
@@ -146,8 +148,8 @@ export const remove = mutation({
 
 // Convert to Active (§1 upcomingExchanges) — creates a new exchanges record
 // carrying over every data point collected while this was still a prospect
-// (contact, property, estimated value → relinquished price, debt, expected
-// timing → relinquished close date), not just contact/property/notes. The
+// (contact, property, estimated value range, debt, expected timing →
+// relinquished close date), not just contact/property/notes. The
 // relinquished close date then drives the same 45/180-day auto-calc and
 // reminder tasks a normal Active exchange gets, so nothing has to be
 // re-entered by hand once it's time to start writing LOIs.
@@ -164,7 +166,12 @@ export const convertToActive = mutation({
     const newExchangeId = await ctx.db.insert("exchanges", {
       clientContactId: existing.clientContactId,
       relinquishedProperty: existing.property,
-      relinquishedPrice: existing.estValue,
+      // The old estimate carries forward as a range (not relinquishedPrice,
+      // which is the actual sale price once known) — falls back to the
+      // legacy single estValue for exchanges created before the range
+      // existed.
+      estValueMin: existing.estValueMin ?? existing.estValue,
+      estValueMax: existing.estValueMax ?? existing.estValue,
       relinquishedCloseDate,
       debtAmount: existing.debtAmount,
       deadline45,
