@@ -9,6 +9,8 @@ import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
+import FullContactForm from "@/components/FullContactForm";
+import FullAccountForm from "@/components/FullAccountForm";
 import { TASK_PRIORITIES } from "@/lib/constants";
 
 export default function EditTaskModal({
@@ -33,6 +35,19 @@ export default function EditTaskModal({
   const [contactId, setContactId] = useState<string | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [delConfirm, setDelConfirm] = useState(false);
+  const [quickContactOpen, setQuickContactOpen] = useState(false);
+  const [quickContactName, setQuickContactName] = useState("");
+  const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
+  const [quickCompanyName, setQuickCompanyName] = useState("");
+  // Set after a nested "+ New Account" started from inside the quick
+  // contact form finishes, so FullContactForm can pick it up and select it
+  // automatically instead of leaving its own Account field empty.
+  const [pendingAccountId, setPendingAccountId] = useState<string | null>(null);
+
+  // FullContactForm only ever reads `_id`/`name` off each entry — adapting
+  // the already-fetched companyItems list here means every EditTaskModal
+  // caller doesn't also have to thread the raw accounts query through.
+  const companiesForForm = companyItems.map((c) => ({ _id: c.id, name: c.name }));
 
   useEffect(() => {
     if (!task) return;
@@ -44,6 +59,9 @@ export default function EditTaskModal({
     setDealId(task.dealId ?? null);
     setContactId(task.contactId ?? null);
     setAccountId(task.accountId ?? null);
+    setQuickContactOpen(false);
+    setQuickCompanyOpen(false);
+    setPendingAccountId(null);
   }, [task]);
 
   if (!task) return null;
@@ -113,11 +131,25 @@ export default function EditTaskModal({
                 </Link>
               )}
             </div>
-            <EntityCombobox items={contactItems} value={contactId} onSelect={setContactId} allowCreate={false} placeholder="Search contacts..." createLabel="Contact" />
+            <EntityCombobox
+              items={contactItems}
+              value={contactId}
+              onSelect={setContactId}
+              onCreateNew={(q) => { setQuickContactName(q); setQuickContactOpen(true); }}
+              placeholder="Search contacts..."
+              createLabel="Contact"
+            />
           </div>
           <div>
             <label className="field-label">Related account</label>
-            <EntityCombobox items={companyItems} value={accountId} onSelect={setAccountId} allowCreate={false} placeholder="Search accounts..." createLabel="Account" />
+            <EntityCombobox
+              items={companyItems}
+              value={accountId}
+              onSelect={setAccountId}
+              onCreateNew={(q) => { setQuickCompanyName(q); setQuickCompanyOpen(true); }}
+              placeholder="Search accounts..."
+              createLabel="Account"
+            />
           </div>
         </div>
 
@@ -152,6 +184,39 @@ export default function EditTaskModal({
         onConfirm={async () => { await removeTask({ id: task._id }); setDelConfirm(false); onClose(); }}
         onCancel={() => setDelConfirm(false)}
       />
+
+      <Modal open={quickContactOpen} onClose={() => setQuickContactOpen(false)} title="Add contact" xl>
+        <FullContactForm
+          initialName={quickContactName}
+          companies={companiesForForm}
+          pendingAccountId={pendingAccountId}
+          onCreateAccount={(q) => { setQuickCompanyName(q); setQuickCompanyOpen(true); }}
+          onBack={() => setQuickContactOpen(false)}
+          onCreate={(id) => {
+            setContactId(id);
+            setPendingAccountId(null);
+            setQuickContactOpen(false);
+          }}
+        />
+      </Modal>
+      <Modal open={quickCompanyOpen} onClose={() => setQuickCompanyOpen(false)} title="Add account" wide>
+        <FullAccountForm
+          initialName={quickCompanyName}
+          onBack={() => setQuickCompanyOpen(false)}
+          onCreate={(id) => {
+            // A "+ New Account" started from the Related account field
+            // lands here directly; one started from inside the nested
+            // contact form instead hands off via pendingAccountId so that
+            // form can select it on its own Account field.
+            if (quickContactOpen) {
+              setPendingAccountId(id);
+            } else {
+              setAccountId(id);
+            }
+            setQuickCompanyOpen(false);
+          }}
+        />
+      </Modal>
     </Modal>
   );
 }
