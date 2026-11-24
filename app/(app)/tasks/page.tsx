@@ -231,7 +231,7 @@ export default function TasksPage() {
                         the column blank with no explanation. */}
                     <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
                       {t.owningWorkspace ? (
-                        <span className="inline-flex items-center gap-1.5 text-sm min-w-0">
+                        <span className="flex items-center gap-1.5 text-sm w-full min-w-0">
                           <span style={{ width: 7, height: 7, borderRadius: 999, background: t.owningWorkspace.color, display: "inline-block", flexShrink: 0 }} />
                           <span className="truncate">{t.owningWorkspace.name}</span>
                         </span>
