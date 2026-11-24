@@ -146,9 +146,34 @@ export const accountDuplicates = query({
   args: {},
   handler: async (ctx) => {
     const accounts = await ctx.db.query("accounts").collect();
-    const rows = accounts.map((a) => ({ _id: a._id, name: a.name, phone: a.phone, website: a.website }));
+    const contacts = await ctx.db.query("contacts").collect();
+
+    // A mom & pop owner's account is routinely named after themselves —
+    // there's no real company, just the individual's personal holding
+    // entity — so two unrelated owners who happen to share a (sometimes
+    // common) name is expected, not a sign of duplication. A name match is
+    // suppressed for an account whose name is just its own linked
+    // contact's name; phone/website matches still apply normally since
+    // those are never coincidental.
+    const contactNamesByAccount = new Map<string, Set<string>>();
+    for (const c of contacts) {
+      if (!c.companyId) continue;
+      const n = normName(c.name);
+      if (!n) continue;
+      const set = contactNamesByAccount.get(c.companyId) ?? new Set<string>();
+      set.add(n);
+      contactNamesByAccount.set(c.companyId, set);
+    }
+
+    const rows = accounts.map((a) => ({
+      _id: a._id,
+      name: a.name,
+      phone: a.phone,
+      website: a.website,
+      selfNamed: contactNamesByAccount.get(a._id)?.has(normName(a.name) ?? "") ?? false,
+    }));
     const groups = findDuplicateGroups(rows, [
-      { label: "Same name", fn: (a) => normCompanyName(a.name) },
+      { label: "Same name", fn: (a) => (a.selfNamed ? null : normCompanyName(a.name)) },
       { label: "Same phone", fn: (a) => normPhone(a.phone) },
       { label: "Same website", fn: (a) => normWebsite(a.website) },
     ]);
