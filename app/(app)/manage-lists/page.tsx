@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import Modal from "@/components/Modal";
 import type { ListName } from "@/lib/useMasterList";
 import EmptyState from "@/components/EmptyState";
 import { ListChecks } from "lucide-react";
@@ -20,10 +21,14 @@ export default function ManageListsPage() {
   const lists = useQuery(api.lists.getMasterLists);
   const addValue = useMutation(api.lists.addListValue);
   const deleteValue = useMutation(api.lists.deleteListValue);
+  const renameValue = useMutation(api.lists.renameListValue);
 
   const [newValue, setNewValue] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const impact = useQuery(api.lists.listValueImpact, pendingDelete ? { name: tab, value: pendingDelete } : "skip");
+  const [editingValue, setEditingValue] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const editImpact = useQuery(api.lists.listValueImpact, editingValue ? { name: tab, value: editingValue } : "skip");
 
   const values = lists?.[tab] ?? [];
 
@@ -76,7 +81,13 @@ export default function ManageListsPage() {
             {values.map((v) => (
               <tr key={v} className="group">
                 <td>{v}</td>
-                <td className="text-right">
+                <td className="text-right whitespace-nowrap">
+                  <button
+                    className="btn-text opacity-0 group-hover:opacity-100 transition-opacity mr-3"
+                    onClick={() => { setEditingValue(v); setEditDraft(v); }}
+                  >
+                    Edit
+                  </button>
                   <button className="btn-danger-text opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setPendingDelete(v)}>Delete</button>
                 </td>
               </tr>
@@ -105,6 +116,39 @@ export default function ManageListsPage() {
         }}
         onCancel={() => setPendingDelete(null)}
       />
+
+      <Modal open={editingValue !== null} onClose={() => setEditingValue(null)} title="Edit list value">
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!editingValue || !editDraft.trim() || editDraft.trim() === editingValue) return;
+            await renameValue({ name: tab, oldValue: editingValue, newValue: editDraft.trim() });
+            setEditingValue(null);
+          }}
+        >
+          <div>
+            <label className="field-label">Value</label>
+            <input className="input" autoFocus value={editDraft} onChange={(e) => setEditDraft(e.target.value)} />
+          </div>
+          <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+            {editImpact === undefined
+              ? "Checking usage..."
+              : editImpact > 0
+              ? `Used on ${editImpact} record${editImpact === 1 ? "" : "s"} — renaming updates all of them.`
+              : "Not used on any records yet."}
+            {editDraft.trim() && editDraft.trim() !== editingValue && values.includes(editDraft.trim()) && (
+              <span style={{ color: "#A3352E" }}> &quot;{editDraft.trim()}&quot; already exists — saving will merge the two.</span>
+            )}
+          </p>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setEditingValue(null)}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={!editDraft.trim() || editDraft.trim() === editingValue}>
+              Save
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

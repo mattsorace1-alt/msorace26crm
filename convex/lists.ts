@@ -113,6 +113,57 @@ export const listValueImpact = query({
   },
 });
 
+// Renames a list value everywhere it's used — the master list entry and
+// every record currently set to the old value, so an in-use value never
+// has to be deleted-and-recreated (which would silently clear it off
+// every record) just to fix a typo or reword it.
+export const renameListValue = mutation({
+  args: { name: v.string(), oldValue: v.string(), newValue: v.string() },
+  handler: async (ctx, { name, oldValue, newValue }) => {
+    const listName = name as ListName;
+    const next = newValue.trim();
+    if (!next || next === oldValue) return;
+
+    const row = await getRow(ctx, listName);
+    // Same bookkeeping as delete (suppress the old value from the seed ∪
+    // in-use ∪ extra union) plus the add-value bookkeeping for the new one
+    // (so it shows up even if nothing ends up using it), run together.
+    const extra = Array.from(new Set([...(row?.extra ?? []).filter((v2: string) => v2 !== oldValue), next]));
+    const deleted = Array.from(new Set([...(row?.deleted ?? []).filter((d: string) => d !== next), oldValue]));
+    if (row) await ctx.db.patch(row._id, { extra, deleted });
+    else await ctx.db.insert("lists", { name: listName, extra: [next], deleted: [oldValue] });
+
+    // Cascade: point every record currently using the old value at the new
+    // one instead — mirrors deleteListValue's per-list-type field mapping.
+    if (listName === "tags") {
+      const contacts = await ctx.db.query("contacts").collect();
+      for (const c of contacts) {
+        if ((c.tags ?? []).includes(oldValue)) {
+          const tags = Array.from(new Set(c.tags!.map((t: string) => (t === oldValue ? next : t))));
+          await ctx.db.patch(c._id, { tags });
+        }
+      }
+    } else if (listName === "types") {
+      const contacts = await ctx.db.query("contacts").collect();
+      for (const c of contacts) {
+        if (c.type === oldValue) await ctx.db.patch(c._id, { type: next });
+      }
+      const accounts = await ctx.db.query("accounts").collect();
+      for (const a of accounts) {
+        if (a.type === oldValue) await ctx.db.patch(a._id, { type: next });
+      }
+    } else {
+      const field = listName === "tenants" ? "tenant" : listName === "propertyTypes" ? "propertyType" : "subtype";
+      const deals = await ctx.db.query("deals").collect();
+      for (const d of deals) {
+        if ((d as any)[field] === oldValue) {
+          await ctx.db.patch(d._id, { [field]: next });
+        }
+      }
+    }
+  },
+});
+
 export const deleteListValue = mutation({
   args: { name: v.string(), value: v.string() },
   handler: async (ctx, { name, value }) => {
