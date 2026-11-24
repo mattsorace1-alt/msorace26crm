@@ -1203,11 +1203,11 @@ function UpcomingExchangesSection({ contactId, here, rows }: { contactId: Id<"co
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="field-label">Estimated Value ($)</label>
+              <label className="field-label">Est Low Value ($)</label>
               <input type="number" className="input" value={estValueMin} onChange={(e) => setEstValueMin(e.target.value)} placeholder="4000000" />
             </div>
             <div>
-              <label className="field-label">High Range ($)</label>
+              <label className="field-label">Est High Value ($)</label>
               <input type="number" className="input" value={estValueMax} onChange={(e) => setEstValueMax(e.target.value)} placeholder="4500000" />
             </div>
             <div>
