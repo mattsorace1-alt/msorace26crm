@@ -6,6 +6,8 @@ import { APIProvider, Map, InfoWindow, useMap } from "@vis.gl/react-google-maps"
 import type { DealPoint, ExchangePoint, ContactPoint, FlagPoint } from "./PropertyMap";
 import { ACTIVE_EXCHANGE_COLOR, UPCOMING_EXCHANGE_COLOR } from "./PropertyMap";
 import { dealTitle } from "@/lib/dealDisplay";
+import { fetchTrafficSegments, trafficColor, TRAFFIC_MIN_ZOOM } from "@/lib/trafficData";
+import TrafficToggle from "./TrafficToggle";
 
 const STAGE_HEX: Record<string, string> = {
   "Selling Soon": "#7A8AA3",
@@ -126,6 +128,63 @@ function FlagMarker({ position, onClick }: { position: { lat: number; lng: numbe
   return null;
 }
 
+// Free FHWA traffic-count overlay (see lib/trafficData.ts) — drawn as plain
+// Polylines re-fetched for whatever's currently in view on each "idle"
+// (pan/zoom settled) event, not loaded all at once up front.
+function TrafficLayer({ on }: { on: boolean }) {
+  const map = useMap();
+  const polylinesRef = useRef<google.maps.Polyline[]>([]);
+  const fetchSeq = useRef(0);
+
+  useEffect(() => {
+    if (!map || typeof google === "undefined") return;
+
+    function clear() {
+      polylinesRef.current.forEach((p) => p.setMap(null));
+      polylinesRef.current = [];
+    }
+
+    async function refresh() {
+      if (!on) return;
+      if ((map!.getZoom() ?? 0) < TRAFFIC_MIN_ZOOM) {
+        clear();
+        return;
+      }
+      const bounds = map!.getBounds();
+      if (!bounds) return;
+      const ne = bounds.getNorthEast();
+      const sw = bounds.getSouthWest();
+      const seq = ++fetchSeq.current;
+      const segments = await fetchTrafficSegments({ north: ne.lat(), south: sw.lat(), east: ne.lng(), west: sw.lng() });
+      if (seq !== fetchSeq.current) return; // superseded by a newer pan/zoom before this resolved
+      clear();
+      polylinesRef.current = segments.map(
+        (s) =>
+          new google.maps.Polyline({
+            path: s.path,
+            map: map!,
+            strokeColor: trafficColor(s.aadt),
+            strokeOpacity: 0.85,
+            strokeWeight: 3,
+          })
+      );
+    }
+
+    if (!on) {
+      clear();
+      return;
+    }
+    refresh();
+    const listener = map.addListener("idle", refresh);
+    return () => {
+      listener.remove();
+      clear();
+    };
+  }, [map, on]);
+
+  return null;
+}
+
 export default function GoogleDealsMap({
   deals,
   exchanges = [],
@@ -146,6 +205,7 @@ export default function GoogleDealsMap({
   const [selected, setSelected] = useState<Selected>(null);
   const [draftFlag, setDraftFlag] = useState<{ lat: number; lng: number } | null>(null);
   const [draftNote, setDraftNote] = useState("");
+  const [trafficOn, setTrafficOn] = useState(false);
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY as string;
 
   const dealPoints = deals.filter((d): d is DealPoint & { lat: number; lng: number } => typeof d.lat === "number" && typeof d.lng === "number");
@@ -192,6 +252,7 @@ export default function GoogleDealsMap({
         >
           <FitBounds points={allPoints} skip={!!selectedId} />
           <PanToSelected point={selectedPoint ? { lat: selectedPoint.lat, lng: selectedPoint.lng } : null} />
+          <TrafficLayer on={trafficOn} />
 
           {dealPoints.map((p) => (
             <ClassicMarker
@@ -317,6 +378,7 @@ export default function GoogleDealsMap({
             </InfoWindow>
           )}
         </Map>
+        <TrafficToggle on={trafficOn} onToggle={() => setTrafficOn((v) => !v)} />
       </div>
     </APIProvider>
   );

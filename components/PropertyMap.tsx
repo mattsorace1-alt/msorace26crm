@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Map as MapLibreMap, Marker, Popup, NavigationControl, LngLatBounds } from "maplibre-gl";
+import { useEffect, useRef, useState } from "react";
+import { Map as MapLibreMap, Marker, Popup, NavigationControl, LngLatBounds, GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { dealTitle } from "@/lib/dealDisplay";
+import { fetchTrafficSegments, TRAFFIC_MIN_ZOOM } from "@/lib/trafficData";
+import TrafficToggle from "./TrafficToggle";
+
+const TRAFFIC_SOURCE_ID = "traffic-counts";
+const TRAFFIC_LAYER_ID = "traffic-counts-lines";
 
 const STAGE_HEX: Record<string, string> = {
   "Selling Soon": "#7A8AA3",
@@ -185,6 +190,8 @@ export default function PropertyMap({
   const markerByIdRef = useRef<Map<string, Marker>>(new Map());
   const onCreateFlagRef = useRef(onCreateFlag);
   onCreateFlagRef.current = onCreateFlag;
+  const [trafficOn, setTrafficOn] = useState(false);
+  const trafficFetchSeq = useRef(0);
 
   const dealPoints = deals.filter((d) => typeof d.lat === "number" && typeof d.lng === "number");
   const exchangePoints = exchanges.filter((e) => typeof e.lat === "number" && typeof e.lng === "number");
@@ -237,6 +244,70 @@ export default function PropertyMap({
       mapRef.current = null;
     };
   }, []);
+
+  // Free FHWA traffic-count overlay — a GeoJSON line layer re-fetched for
+  // whatever's currently in view (see lib/trafficData.ts), not loaded all
+  // at once up front since it's keyed off the live map bounds.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    function removeTrafficLayer() {
+      if (map!.getLayer(TRAFFIC_LAYER_ID)) map!.removeLayer(TRAFFIC_LAYER_ID);
+      if (map!.getSource(TRAFFIC_SOURCE_ID)) map!.removeSource(TRAFFIC_SOURCE_ID);
+    }
+
+    async function refreshTraffic() {
+      if (!trafficOn) return;
+      const source = map!.getSource(TRAFFIC_SOURCE_ID) as GeoJSONSource | undefined;
+      if (!source) return;
+      if (map!.getZoom() < TRAFFIC_MIN_ZOOM) {
+        source.setData({ type: "FeatureCollection", features: [] });
+        return;
+      }
+      const seq = ++trafficFetchSeq.current;
+      const b = map!.getBounds();
+      const segments = await fetchTrafficSegments({ north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() });
+      if (seq !== trafficFetchSeq.current) return; // superseded by a newer pan/zoom before this resolved
+      source.setData({
+        type: "FeatureCollection",
+        features: segments.map((s) => ({
+          type: "Feature",
+          properties: { aadt: s.aadt },
+          geometry: { type: "LineString", coordinates: s.path.map((p) => [p.lng, p.lat]) },
+        })),
+      });
+    }
+
+    function setup() {
+      if (!trafficOn) {
+        removeTrafficLayer();
+        return;
+      }
+      if (!map!.getSource(TRAFFIC_SOURCE_ID)) {
+        map!.addSource(TRAFFIC_SOURCE_ID, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        map!.addLayer({
+          id: TRAFFIC_LAYER_ID,
+          type: "line",
+          source: TRAFFIC_SOURCE_ID,
+          paint: {
+            "line-color": ["step", ["get", "aadt"], "#2E7D32", 7000, "#9E9D24", 15000, "#F9A825", 25000, "#EF6C00", 40000, "#C62828"],
+            "line-width": 3,
+            "line-opacity": 0.85,
+          },
+        });
+      }
+      refreshTraffic();
+    }
+
+    if (map.isStyleLoaded()) setup();
+    else map.once("load", setup);
+
+    map.on("moveend", refreshTraffic);
+    return () => {
+      map.off("moveend", refreshTraffic);
+    };
+  }, [trafficOn]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -319,7 +390,12 @@ export default function PropertyMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
 
-  return <div ref={containerRef} style={{ height: "420px", width: "100%", borderRadius: "10px" }} />;
+  return (
+    <div style={{ position: "relative" }}>
+      <div ref={containerRef} style={{ height: "420px", width: "100%", borderRadius: "10px" }} />
+      <TrafficToggle on={trafficOn} onToggle={() => setTrafficOn((v) => !v)} />
+    </div>
+  );
 }
 
 function escapeHtml(s: string) {
