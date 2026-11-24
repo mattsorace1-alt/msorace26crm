@@ -391,7 +391,7 @@ export default function TasksPage() {
       <Modal open={modalOpen} onClose={() => { setModalOpen(false); resetForm(); }} title="Add task" wide>
         <div className="space-y-3">
           <div>
-            <label className="field-label">Description</label>
+            <label className="field-label">Subject</label>
             <input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Send LOI to buyer's broker" />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -449,7 +449,7 @@ export default function TasksPage() {
             </div>
           </div>
           <div>
-            <label className="field-label">Notes</label>
+            <label className="field-label">Description</label>
             <textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <div className="flex justify-end gap-2 pt-2">

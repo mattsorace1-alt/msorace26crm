@@ -1435,7 +1435,7 @@ function ActivityFeedSection({
         <div className="space-y-3">
           {popup === "task" ? (
             <>
-              <label className="field-label">Description</label>
+              <label className="field-label">Subject</label>
               <input className="input" value={draft} onChange={(e) => setDraft(e.target.value)} />
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -1455,7 +1455,7 @@ function ActivityFeedSection({
                 </select>
               </div>
               <div>
-                <label className="field-label">Notes</label>
+                <label className="field-label">Description</label>
                 <textarea className="input" rows={3} value={taskNotes} onChange={(e) => setTaskNotes(e.target.value)} />
               </div>
             </>

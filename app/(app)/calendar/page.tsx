@@ -4,11 +4,24 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Fragment, useState } from "react";
+import Link from "next/link";
 import Modal from "@/components/Modal";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
+import FullContactForm from "@/components/FullContactForm";
+import FullAccountForm from "@/components/FullAccountForm";
 import { TASK_PRIORITIES } from "@/lib/constants";
 import { dealTitle } from "@/lib/dealDisplay";
+
+// "9:00 AM" from a "09:00" (or "9:00") 24-hour input value.
+function fmtTime(t: string) {
+  const [hStr, m] = t.split(":");
+  const h = parseInt(hStr, 10);
+  if (Number.isNaN(h)) return t;
+  const period = h >= 12 ? "PM" : "AM";
+  const h12 = ((h + 11) % 12) + 1;
+  return `${h12}:${m} ${period}`;
+}
 
 function getWeekStart(d: Date) {
   const dt = new Date(d);
@@ -36,15 +49,26 @@ export default function CalendarPage() {
   const [desc, setDesc] = useState("");
   const [due, setDue] = useState("");
   const [dueTime, setDueTime] = useState("");
+  const [dueTimeEnd, setDueTimeEnd] = useState("");
   const [priority, setPriority] = useState(TASK_PRIORITIES[1]);
   const [dealId, setDealId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
+  const [quickContactOpen, setQuickContactOpen] = useState(false);
+  const [quickContactName, setQuickContactName] = useState("");
+  const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
+  const [quickCompanyName, setQuickCompanyName] = useState("");
+  // Set after a nested "+ New Account" started from inside the quick
+  // contact form finishes, so FullContactForm can pick it up and select it
+  // automatically instead of leaving its own Account field empty.
+  const [pendingAccountId, setPendingAccountId] = useState<string | null>(null);
 
   const dealItems = (deals ?? []).map((d) => ({ id: d._id, name: `${dealTitle(d)} - ${d.address || ""}` }));
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
+  // FullContactForm only ever reads `_id`/`name` off each entry.
+  const companiesForForm = companyItems.map((c) => ({ _id: c.id, name: c.name }));
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart);
@@ -57,8 +81,12 @@ export default function CalendarPage() {
     setDesc(""); setNotes("");
     setDue(date);
     setDueTime(`${String(hour).padStart(2, "0")}:00`);
+    // Defaults to a 1-hour block — the common case — but it's just a
+    // starting point, adjustable before saving.
+    setDueTimeEnd(`${String((hour + 1) % 24).padStart(2, "0")}:00`);
     setPriority(TASK_PRIORITIES[1]);
     setDealId(null); setContactId(null); setAccountId(null);
+    setQuickContactOpen(false); setQuickCompanyOpen(false); setPendingAccountId(null);
     setModalOpen(true);
   }
 
@@ -72,6 +100,7 @@ export default function CalendarPage() {
       desc: desc.trim(),
       due: due || undefined,
       dueTime: dueTime || undefined,
+      dueTimeEnd: dueTimeEnd || undefined,
       priority,
       dealId: (dealId as Id<"deals">) || undefined,
       contactId: (contactId as Id<"contacts">) || undefined,
@@ -143,7 +172,8 @@ export default function CalendarPage() {
                     onClick={() => openSlot(dateStr, h)}
                   >
                     {cellTasks.map((t) => (
-                      <div key={t._id} className="bg-emerald-100 text-emerald-800 text-[10px] rounded px-1 mb-0.5 truncate">
+                      <div key={t._id} className="bg-emerald-100 text-emerald-800 text-[10px] rounded px-1 mb-0.5 truncate" title={t.desc}>
+                        {t.dueTimeEnd && <span className="font-medium">{fmtTime(t.dueTime!)}–{fmtTime(t.dueTimeEnd)} </span>}
                         {t.desc}
                       </div>
                     ))}
@@ -158,18 +188,22 @@ export default function CalendarPage() {
       <Modal open={modalOpen} onClose={closeModal} title="Add task" wide>
         <div className="space-y-3">
           <div>
-            <label className="field-label">Description</label>
+            <label className="field-label">Subject</label>
             <input className="input" autoFocus value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Send LOI to buyer's broker" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="field-label">Due date</label>
               <input type="date" className="input" value={due} onChange={(e) => setDue(e.target.value)} />
               <DatePresets onPick={setDue} />
             </div>
             <div>
-              <label className="field-label">Time <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(optional)</span></label>
+              <label className="field-label">Start time</label>
               <input type="time" className="input" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+            </div>
+            <div>
+              <label className="field-label">End time</label>
+              <input type="time" className="input" value={dueTimeEnd} onChange={(e) => setDueTimeEnd(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -193,12 +227,19 @@ export default function CalendarPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="field-label">Related contact</label>
+              <div className="flex items-center justify-between">
+                <label className="field-label">Related contact</label>
+                {contactId && (
+                  <Link href={`/contacts/${contactId}`} className="text-xs font-semibold" style={{ color: "var(--accent-ring)" }}>
+                    View contact &rarr;
+                  </Link>
+                )}
+              </div>
               <EntityCombobox
                 items={contactItems}
                 value={contactId}
                 onSelect={setContactId}
-                allowCreate={false}
+                onCreateNew={(q) => { setQuickContactName(q); setQuickContactOpen(true); }}
                 placeholder="Search contacts..."
                 createLabel="Contact"
               />
@@ -209,14 +250,14 @@ export default function CalendarPage() {
                 items={companyItems}
                 value={accountId}
                 onSelect={setAccountId}
-                allowCreate={false}
+                onCreateNew={(q) => { setQuickCompanyName(q); setQuickCompanyOpen(true); }}
                 placeholder="Search accounts..."
                 createLabel="Account"
               />
             </div>
           </div>
           <div>
-            <label className="field-label">Notes</label>
+            <label className="field-label">Description</label>
             <textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
@@ -224,6 +265,39 @@ export default function CalendarPage() {
             <button className="btn-primary" onClick={handleSave}>Add task</button>
           </div>
         </div>
+      </Modal>
+
+      <Modal open={quickContactOpen} onClose={() => setQuickContactOpen(false)} title="Add contact" xl>
+        <FullContactForm
+          initialName={quickContactName}
+          companies={companiesForForm}
+          pendingAccountId={pendingAccountId}
+          onCreateAccount={(q) => { setQuickCompanyName(q); setQuickCompanyOpen(true); }}
+          onBack={() => setQuickContactOpen(false)}
+          onCreate={(id) => {
+            setContactId(id);
+            setPendingAccountId(null);
+            setQuickContactOpen(false);
+          }}
+        />
+      </Modal>
+      <Modal open={quickCompanyOpen} onClose={() => setQuickCompanyOpen(false)} title="Add account" wide>
+        <FullAccountForm
+          initialName={quickCompanyName}
+          onBack={() => setQuickCompanyOpen(false)}
+          onCreate={(id) => {
+            // A "+ New Account" started from the Related account field
+            // lands here directly; one started from inside the nested
+            // contact form instead hands off via pendingAccountId so that
+            // form can select it on its own Account field.
+            if (quickContactOpen) {
+              setPendingAccountId(id);
+            } else {
+              setAccountId(id);
+            }
+            setQuickCompanyOpen(false);
+          }}
+        />
       </Modal>
     </div>
   );

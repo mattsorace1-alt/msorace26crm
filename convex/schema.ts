@@ -192,6 +192,10 @@ export default defineSchema({
     desc: v.string(),
     due: v.optional(v.string()),
     dueTime: v.optional(v.string()),
+    // End of a time-blocked task scheduled from the Calendar's click-to-add
+    // flow — optional since a plain reminder task only ever has a start
+    // (dueTime) with no duration.
+    dueTimeEnd: v.optional(v.string()),
     priority: v.string(),
     done: v.boolean(),
     // Set when `done` flips true, cleared when it flips back — lets the
