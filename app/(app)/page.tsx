@@ -198,8 +198,8 @@ export default function DashboardPage() {
 
       {overdueOrDueToday.length > 0 && (
         <div className="panel p-4 mb-6" style={{ background: "#F5E8D3", borderColor: "#E6CFA0" }}>
-          <h2 className="font-semibold mb-2" style={{ color: "#7A4E12" }}>Due today & overdue ({overdueOrDueToday.length})</h2>
-          <div className="space-y-1">
+          <h2 className="font-semibold mb-3" style={{ color: "#7A4E12" }}>Due today & overdue ({overdueOrDueToday.length})</h2>
+          <div className="space-y-2">
             {overdueOrDueToday.map((t) => {
               const isPastDue = t.due! < todayStr();
               const linked = linkedFor(t);
@@ -211,7 +211,11 @@ export default function DashboardPage() {
                 ? linked.href.startsWith("/contacts/") ? `${linked.href}#task-${t._id}` : linked.href
                 : "/tasks";
               return (
-                <div key={t._id} className="flex items-center justify-between text-sm gap-3">
+                <div
+                  key={t._id}
+                  className="flex items-center justify-between text-sm gap-3 rounded-lg px-4 py-3"
+                  style={{ background: "#FFFFFF", border: "1px solid #E6CFA0" }}
+                >
                   <div className="min-w-0 flex-1">
                     <span className="inline-flex items-baseline gap-2 min-w-0">
                       <Link href={taskHref} className="hover:underline truncate" style={{ color: "#7A4E12" }}>{t.desc}</Link>
