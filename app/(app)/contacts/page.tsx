@@ -24,6 +24,8 @@ import BulkPinBar from "@/components/BulkPinBar";
 import EmptyState from "@/components/EmptyState";
 import { Users } from "lucide-react";
 import MatchReasonTag from "@/components/MatchReasonTag";
+import DuplicateBadge from "@/components/DuplicateBadge";
+import { useDuplicateContactIds } from "@/lib/useDuplicateIds";
 
 const CONTACTS_COL_DEFAULTS = [20, 143, 156, 104, 130, 247, 104, 143, 104, 150, 91, 1];
 
@@ -41,6 +43,7 @@ export default function ContactsPage() {
   const deals = useQuery(api.deals.list);
   const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
+  const duplicateContactIds = useDuplicateContactIds();
   const createContact = useMutation(api.contacts.create);
   const updateContact = useMutation(api.contacts.update);
   const setType = useMutation(api.contacts.setType);
@@ -337,6 +340,7 @@ export default function ContactsPage() {
                   <Link href={`/contacts/${c._id}`} className="hover:underline" style={{ color: "var(--accent-ring)" }}>
                     {c.name}
                   </Link>
+                  {duplicateContactIds.has(c._id) && <DuplicateBadge />}
                   {activeWorkspace && <MatchReasonTag reason={wsReasonByContact.get(c._id)} />}
                 </td>
                 <td>

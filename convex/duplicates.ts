@@ -36,6 +36,14 @@ function normCompanyName(s?: string): string | null {
   return t.length > 1 ? t : null;
 }
 
+// Same exact-match convention as deals.checkDuplicateAddress (trim +
+// lowercase, nothing fuzzier) — a street address is specific enough that
+// two different properties essentially never share one by coincidence.
+function normAddress(s?: string): string | null {
+  const t = (s ?? "").trim().toLowerCase();
+  return t.length > 3 ? t : null;
+}
+
 function normWebsite(s?: string): string | null {
   const host = (s ?? "")
     .trim()
@@ -182,6 +190,24 @@ export const accountDuplicates = query({
         await ctx.db
           .query("dismissedDuplicates")
           .withIndex("by_kind_key", (q) => q.eq("kind", "account"))
+          .collect()
+      ).map((d) => d.key)
+    );
+    return groups.filter((g) => !dismissed.has(g.key));
+  },
+});
+
+export const dealDuplicates = query({
+  args: {},
+  handler: async (ctx) => {
+    const deals = await ctx.db.query("deals").collect();
+    const rows = deals.map((d) => ({ _id: d._id, address: d.address }));
+    const groups = findDuplicateGroups(rows, [{ label: "Same address", fn: (d) => normAddress(d.address) }]);
+    const dismissed = new Set(
+      (
+        await ctx.db
+          .query("dismissedDuplicates")
+          .withIndex("by_kind_key", (q) => q.eq("kind", "deal"))
           .collect()
       ).map((d) => d.key)
     );

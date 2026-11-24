@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown, Check, Sun, Moon, LayoutDashboard, Building2, ClipboardList, FileText, Landmark,
-  Users, Building, Repeat, Clock, Target, CheckSquare, Calendar, Activity, LayoutGrid, ListChecks, Copy,
+  Users, Building, Repeat, Clock, Target, CheckSquare, Calendar, Activity, LayoutGrid, ListChecks,
 } from "lucide-react";
 import SidebarGlobalSearch from "./SidebarGlobalSearch";
 import SidebarContactGroups from "./SidebarContactGroups";
@@ -89,7 +89,6 @@ export default function Sidebar() {
     { href: "/daily-activity", label: "Daily Activity", icon: Activity },
     { href: "/workspaces", label: "Workspaces", icon: LayoutGrid },
     { href: "/manage-lists", label: "Manage Lists", icon: ListChecks },
-    { href: "/duplicates", label: "Duplicates", icon: Copy },
   ];
 
   const [order, setOrder] = useState<string[]>(NAV.map((n) => n.href));

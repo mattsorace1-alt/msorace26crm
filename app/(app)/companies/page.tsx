@@ -16,6 +16,8 @@ import { useRouter } from "next/navigation";
 import { accountMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import MatchReasonTag from "@/components/MatchReasonTag";
+import DuplicateBadge from "@/components/DuplicateBadge";
+import { useDuplicateAccountIds } from "@/lib/useDuplicateIds";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
@@ -30,6 +32,7 @@ export default function CompaniesPage() {
   const companies = useQuery(api.accounts.list);
   const deals = useQuery(api.deals.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
+  const duplicateAccountIds = useDuplicateAccountIds();
   const createCompany = useMutation(api.accounts.create);
   const updateCompany = useMutation(api.accounts.update);
   const removeCompany = useMutation(api.accounts.remove);
@@ -160,6 +163,7 @@ export default function CompaniesPage() {
                   <Link href={`/companies/${c._id}`} className="hover:underline" style={{ color: "var(--accent-ring)" }}>
                     {c.name}
                   </Link>
+                  {duplicateAccountIds.has(c._id) && <DuplicateBadge />}
                   {activeWorkspace && <MatchReasonTag reason={wsReasonByAccount.get(c._id)} />}
                 </td>
                 <td className="text-slate-500">{c.type || "—"}</td>

@@ -31,6 +31,8 @@ import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import MatchReasonTag from "@/components/MatchReasonTag";
+import DuplicateBadge from "@/components/DuplicateBadge";
+import { useDuplicateDealIds } from "@/lib/useDuplicateIds";
 import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
@@ -44,6 +46,7 @@ export default function PropertiesPage() {
   const deals = useQuery(api.deals.list);
   const contacts = useQuery(api.contacts.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
+  const duplicateDealIds = useDuplicateDealIds();
   const updateDeal = useMutation(api.deals.update);
   const removeDeal = useMutation(api.deals.remove);
   const contactNameById = new Map((contacts ?? []).map((c) => [c._id, c.name]));
@@ -184,6 +187,7 @@ export default function PropertiesPage() {
                   <Link href={`/properties?edit=${d._id}`} className="font-semibold hover:underline block" style={{ color: "var(--text)" }}>
                     {dealTitle(d)} - {d.address || "No address"}
                   </Link>
+                  {duplicateDealIds.has(d._id) && <DuplicateBadge />}
                   {activeWorkspace && <MatchReasonTag reason={wsReasonByDeal.get(d._id)} />}
                 </td>
                 <td>
