@@ -16,7 +16,7 @@ import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import EmptyState from "@/components/EmptyState";
-import { CheckSquare, Users2 } from "lucide-react";
+import { CheckSquare, Users2, MapPin } from "lucide-react";
 
 // Tasks with no due date sort after everything that has one, so the
 // closest deadline is always at the top (rule).
@@ -34,6 +34,7 @@ export default function TasksPage() {
   const companies = useQuery(api.accounts.list);
   const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
+  const allWorkspaces = useQuery(api.workspaces.list);
   const createTask = useMutation(api.tasks.create);
   const updateTask = useMutation(api.tasks.update);
   const toggleDone = useMutation(api.tasks.toggleDone);
@@ -76,7 +77,13 @@ export default function TasksPage() {
     return result.matched;
   };
 
-  const openAll = (tasks ?? []).filter((t) => !t.done && wsFilter(t));
+  // A site flagged off the map (lat/lng set, no address field of its own —
+  // just whatever street address got reverse-geocoded at flag time, which
+  // isn't always reliable for land/rural spots) — pulled into its own
+  // section below rather than mixed into the regular Open list.
+  const isFlaggedProperty = (t: { lat?: number; lng?: number }) => typeof t.lat === "number" && typeof t.lng === "number";
+
+  const openAll = (tasks ?? []).filter((t) => !t.done && !isFlaggedProperty(t) && wsFilter(t));
   // Auto-generated buyer matches get their own tab — they arrive in bulk
   // from the nightly matching cron and would otherwise drown out the
   // follow-ups actually worth acting on today.
@@ -85,6 +92,21 @@ export default function TasksPage() {
   const listingExpirations = openAll.filter((t) => t.source === "listing-expiration").sort(byDueDateAsc);
   const done = (tasks ?? []).filter((t) => t.done && wsFilter(t));
   const activeList = tab === "open" ? open : buyerMatches;
+
+  // In a workspace, only sites pinned to THIS one (an exact pin check, not
+  // the fuzzy text-match wsFilter uses elsewhere — a flagged site's only
+  // real "match" signal is being pinned). With no workspace active, every
+  // flagged site shows regardless of which workspace (if any) it belongs
+  // to, each labeled with its own — so nothing flagged ever goes missing
+  // just because you're not currently "in" that workspace.
+  const pinnedProperties = (tasks ?? [])
+    .filter((t) => !t.done && isFlaggedProperty(t))
+    .filter((t) => !activeWorkspace || (activeWorkspace.pinnedTaskIds ?? []).includes(t._id))
+    .map((t) => ({
+      ...t,
+      owningWorkspace: activeWorkspace ?? (allWorkspaces ?? []).find((w) => (w.pinnedTaskIds ?? []).includes(t._id)),
+    }))
+    .sort(byDueDateAsc);
 
   function resetForm() {
     setDesc(""); setDue(""); setDueTime(""); setPriority(TASK_PRIORITIES[1]);
@@ -192,6 +214,56 @@ export default function TasksPage() {
             {activeList.length === 0 && (
               <EmptyState icon={tab === "open" ? CheckSquare : Users2} message={tab === "open" ? "Nothing open — nice." : "No buyer matches right now."} />
             )}
+          </div>
+        </div>
+
+        {/* Sites flagged off the Dashboard map — their own column since
+            they're not "a task to do" the way everything else here is,
+            they're "a place to go look into." A Google Maps link sits next
+            to each one because the auto-resolved address is only ever a
+            best guess — useless for land/rural spots with no real street
+            address — while lat/lng always points at the exact spot. */}
+        <div>
+          <h2 className="text-sm font-semibold text-slate-500 mb-2 flex items-center gap-1.5">
+            <MapPin size={14} /> Pinned Properties (Need Research) · {pinnedProperties.length}
+          </h2>
+          <div className="space-y-2 mb-6">
+            {pinnedProperties.map((t) => (
+              <div
+                key={t._id}
+                className="group bg-white border border-slate-100 rounded-lg px-3 py-2.5 flex items-start gap-2.5 cursor-pointer hover:border-slate-300"
+                onClick={(e) => {
+                  const target = e.target as HTMLElement;
+                  if (target.closest("input, button, a")) return;
+                  setEditingTaskId(t._id);
+                }}
+              >
+                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} className="mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs" style={{ color: "var(--text-dim)" }}>{t.desc}</div>
+                  {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
+                  <div className="flex items-center gap-2 mt-1">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-medium hover:underline"
+                      style={{ color: "var(--accent-ring)" }}
+                    >
+                      View on Google Maps &rarr;
+                    </a>
+                    {!activeWorkspace && t.owningWorkspace && (
+                      <span className="inline-flex items-center gap-1 text-xs" style={{ color: "var(--text-dimmer)" }}>
+                        <span style={{ width: 6, height: 6, borderRadius: 999, background: t.owningWorkspace.color, display: "inline-block" }} />
+                        {t.owningWorkspace.name}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Delete</button>
+              </div>
+            ))}
+            {pinnedProperties.length === 0 && <div className="text-slate-400 text-sm">None flagged right now.</div>}
           </div>
         </div>
 
