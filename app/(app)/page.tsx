@@ -13,6 +13,7 @@ import { dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace,
 import { dealTitle } from "@/lib/dealDisplay";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import { nominatimReverse, formatReverseAddress } from "@/lib/nominatim";
 
 const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
 const GoogleDealsMap = dynamic(() => import("@/components/GoogleDealsMap"), { ssr: false });
@@ -91,6 +92,18 @@ export default function DashboardPage() {
     const account = t.accountId ? (companies ?? []).find((a) => a._id === t.accountId) : undefined;
     if (account) return { name: account.name, sub: undefined, href: `/companies/${account._id}` };
     return null;
+  }
+
+  // A site flagged off the map only has lat/lng at the moment it's
+  // created — this looks up the actual street address (free, via
+  // OpenStreetMap) so the task is immediately readable as a real place
+  // instead of raw coordinates. Whatever note the user typed, if any,
+  // goes in the task's notes rather than overwriting the address.
+  async function createFlaggedTask(p: { lat: number; lng: number; desc: string }) {
+    const geo = await nominatimReverse(p.lat, p.lng);
+    const address = geo.ok ? formatReverseAddress(geo.result) : "Flagged location (address lookup failed)";
+    const id = await createTask({ desc: address, notes: p.desc || undefined, priority: "Medium", lat: p.lat, lng: p.lng });
+    autoPin("task", id);
   }
 
   useEffect(() => {
@@ -317,12 +330,8 @@ export default function DashboardPage() {
             deals={filteredDeals}
             exchanges={exchangePoints}
             contacts={contactPoints}
-            flags={flagPoints}
             selectedId={selectedMapId}
-            onCreateFlag={async (p) => {
-              const id = await createTask({ desc: p.desc, priority: "Medium", lat: p.lat, lng: p.lng });
-              autoPin("task", id);
-            }}
+            onCreateFlag={(p) => createFlaggedTask(p)}
             onRemoveFlag={(id) => toggleTaskDone({ id: id as Id<"tasks"> })}
           />
         ) : (
@@ -330,16 +339,12 @@ export default function DashboardPage() {
             deals={filteredDeals}
             exchanges={exchangePoints}
             contacts={contactPoints}
-            flags={flagPoints}
             selectedId={selectedMapId}
-            onCreateFlag={async (p) => {
-              const id = await createTask({ desc: p.desc, priority: "Medium", lat: p.lat, lng: p.lng });
-              autoPin("task", id);
-            }}
+            onCreateFlag={(p) => createFlaggedTask(p)}
           />
         )}
         <p className="text-xs mt-2" style={{ color: "var(--text-dimmer)" }}>
-          Click anywhere on the map to flag a spot you want to database later — it shows up here as 🚩 and in Tasks.
+          Click anywhere on the map to flag a spot you want to database later — its address is looked up automatically and it&apos;s added to Tasks{activeWorkspace ? ` and ${activeWorkspace.name}` : ""}.
         </p>
         <div className="flex items-center gap-4 mt-2 mb-4 flex-wrap text-xs" style={{ color: "var(--text-dimmer)" }}>
           {showProperties && (

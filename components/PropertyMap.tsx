@@ -209,7 +209,7 @@ export default function PropertyMap({
         .setDOMContent(
           buildFlagDraftForm(
             (desc) => {
-              onCreateFlagRef.current?.({ lat, lng, desc: desc || "Flagged location" });
+              onCreateFlagRef.current?.({ lat, lng, desc });
               popup.remove();
             },
             () => popup.remove()

@@ -253,7 +253,7 @@ export default function GoogleDealsMap({
                   <button
                     type="button"
                     onClick={() => {
-                      onCreateFlag?.({ lat: draftFlag.lat, lng: draftFlag.lng, desc: draftNote.trim() || "Flagged location" });
+                      onCreateFlag?.({ lat: draftFlag.lat, lng: draftFlag.lng, desc: draftNote.trim() });
                       setDraftFlag(null);
                     }}
                     style={{ fontSize: 12, fontWeight: 600, color: "#fff", background: "#276350", border: "none", borderRadius: 4, padding: "4px 10px", cursor: "pointer" }}
