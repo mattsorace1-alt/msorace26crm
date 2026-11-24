@@ -6,6 +6,7 @@ import { Id } from "@/convex/_generated/dataModel";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import Modal from "@/components/Modal";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import { DEAL_STAGES, DEFAULT_TENANTS, DEFAULT_TAGS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
@@ -59,6 +60,7 @@ export default function DashboardPage() {
   const [propSearch, setPropSearch] = useState("");
   const [contactSearch, setContactSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string[]>([]);
+  const [showAllDue, setShowAllDue] = useState(false);
 
   // When a workspace is active, every stat/list/map layer below narrows to
   // it — on top of whatever filters the user also has selected — rather
@@ -180,6 +182,56 @@ export default function DashboardPage() {
   const propertyLocatedCount = filteredDeals.filter((d) => typeof d.lat === "number").length;
   const contactLocatedCount = filteredContacts.filter((c) => typeof c.lat === "number").length;
 
+  const DUE_PREVIEW_COUNT = 10;
+  // Shared by the panel's truncated preview and the "See all" modal so the
+  // two never drift out of sync with each other.
+  function dueRow(t: (typeof overdueOrDueToday)[number]) {
+    const isPastDue = t.due! < todayStr();
+    const linked = linkedFor(t);
+    // Only the contact page has a place to land on this specific task (its
+    // Upcoming & Overdue list, via the #task-{id} anchor) — an
+    // account-only link just goes to that company, and with no link at
+    // all there's nowhere but /tasks.
+    const taskHref = linked
+      ? linked.href.startsWith("/contacts/") ? `${linked.href}#task-${t._id}` : linked.href
+      : "/tasks";
+    return (
+      <div
+        key={t._id}
+        className="flex items-center justify-between text-sm gap-3 rounded-lg px-4 py-3"
+        style={{ background: "#FFFFFF", border: "1px solid #E6CFA0" }}
+      >
+        <div className="min-w-0 flex-1">
+          <span className="inline-flex items-baseline gap-2 min-w-0">
+            <Link href={taskHref} className="hover:underline truncate" style={{ color: "#7A4E12" }}>{t.desc}</Link>
+            {linked && (
+              <Link
+                href={linked.href}
+                className="hover:underline shrink-0 text-xs pl-2"
+                style={{ color: "#96601A", borderLeft: "1px solid #D9B87A" }}
+              >
+                {linked.name}
+              </Link>
+            )}
+          </span>
+          {activeWorkspace && wsReasonByTask.get(t._id) && (
+            <div className="text-xs truncate" style={{ color: "#96601A" }}>{wsReasonByTask.get(t._id)}</div>
+          )}
+        </div>
+        <div className="shrink-0 flex items-center gap-1">
+          <input
+            type="date"
+            value={t.due ?? ""}
+            onChange={(e) => updateTask({ id: t._id, due: e.target.value || undefined })}
+            className={`text-xs px-2 py-0.5 rounded border-0 bg-transparent ${isPastDue ? "font-semibold" : ""}`}
+            style={isPastDue ? { color: "#A3352E", background: "#F6C9C2" } : { color: "#96601A" }}
+          />
+          {t.dueTime && <span className="text-xs" style={{ color: "#96601A" }}>at {t.dueTime}</span>}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <h1 className="page-title mb-1">Dashboard</h1>
@@ -196,62 +248,34 @@ export default function DashboardPage() {
         <StatCard label="Open tasks" value={openTasks.length} href="/tasks" />
       </div>
 
+      <WeeklyRecap />
+
       {overdueOrDueToday.length > 0 && (
         <div className="panel p-4 mb-6" style={{ background: "#F5E8D3", borderColor: "#E6CFA0" }}>
           <h2 className="font-semibold mb-3" style={{ color: "#7A4E12" }}>Due today & overdue ({overdueOrDueToday.length})</h2>
           <div className="space-y-2">
-            {overdueOrDueToday.map((t) => {
-              const isPastDue = t.due! < todayStr();
-              const linked = linkedFor(t);
-              // Only the contact page has a place to land on this specific
-              // task (its Upcoming & Overdue list, via the #task-{id}
-              // anchor) — an account-only link just goes to that company,
-              // and with no link at all there's nowhere but /tasks.
-              const taskHref = linked
-                ? linked.href.startsWith("/contacts/") ? `${linked.href}#task-${t._id}` : linked.href
-                : "/tasks";
-              return (
-                <div
-                  key={t._id}
-                  className="flex items-center justify-between text-sm gap-3 rounded-lg px-4 py-3"
-                  style={{ background: "#FFFFFF", border: "1px solid #E6CFA0" }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="inline-flex items-baseline gap-2 min-w-0">
-                      <Link href={taskHref} className="hover:underline truncate" style={{ color: "#7A4E12" }}>{t.desc}</Link>
-                      {linked && (
-                        <Link
-                          href={linked.href}
-                          className="hover:underline shrink-0 text-xs pl-2"
-                          style={{ color: "#96601A", borderLeft: "1px solid #D9B87A" }}
-                        >
-                          {linked.name}
-                        </Link>
-                      )}
-                    </span>
-                    {activeWorkspace && wsReasonByTask.get(t._id) && (
-                      <div className="text-xs truncate" style={{ color: "#96601A" }}>{wsReasonByTask.get(t._id)}</div>
-                    )}
-                  </div>
-                  <div className="shrink-0 flex items-center gap-1">
-                    <input
-                      type="date"
-                      value={t.due ?? ""}
-                      onChange={(e) => updateTask({ id: t._id, due: e.target.value || undefined })}
-                      className={`text-xs px-2 py-0.5 rounded border-0 bg-transparent ${isPastDue ? "font-semibold" : ""}`}
-                      style={isPastDue ? { color: "#A3352E", background: "#F6C9C2" } : { color: "#96601A" }}
-                    />
-                    {t.dueTime && <span className="text-xs" style={{ color: "#96601A" }}>at {t.dueTime}</span>}
-                  </div>
-                </div>
-              );
-            })}
+            {overdueOrDueToday.slice(0, DUE_PREVIEW_COUNT).map(dueRow)}
           </div>
+          {overdueOrDueToday.length > DUE_PREVIEW_COUNT && (
+            <button
+              type="button"
+              className="text-sm font-semibold mt-3 hover:underline"
+              style={{ color: "#7A4E12" }}
+              onClick={() => setShowAllDue(true)}
+            >
+              See all {overdueOrDueToday.length} &rarr;
+            </button>
+          )}
         </div>
       )}
 
+      <Modal open={showAllDue} onClose={() => setShowAllDue(false)} title={`Due today & overdue (${overdueOrDueToday.length})`} wide>
+        <div className="space-y-2" style={{ maxHeight: "70vh", overflowY: "auto" }}>
+          {overdueOrDueToday.map(dueRow)}
+        </div>
+      </Modal>
+
       <MorningDigest />
-      <WeeklyRecap />
 
       <div className="panel p-4 mb-8">
         <h2 className="font-semibold mb-3">Map</h2>
