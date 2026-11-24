@@ -32,6 +32,22 @@ function byDueDateAsc(a: { due?: string }, b: { due?: string }) {
   return 0;
 }
 
+// Most-recently-finished first — tasks with no doneAt (done before this
+// field existed) sort to the bottom rather than crowding the top.
+function byDoneAtDesc(a: { doneAt?: string }, b: { doneAt?: string }) {
+  if (a.doneAt && b.doneAt) return a.doneAt > b.doneAt ? -1 : a.doneAt < b.doneAt ? 1 : 0;
+  if (a.doneAt) return -1;
+  if (b.doneAt) return 1;
+  return 0;
+}
+
+function fmtDoneAt(iso?: string) {
+  if (!iso) return null;
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+  });
+}
+
 export default function TasksPage() {
   const tasks = useQuery(api.tasks.list);
   const deals = useQuery(api.deals.list);
@@ -46,6 +62,7 @@ export default function TasksPage() {
   const removeTask = useMutation(api.tasks.remove);
 
   const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
+  const [doneOpen, setDoneOpen] = useState(false);
   const [tab, setTab] = useState<"open" | "buyer-matches" | "pinned-properties">("open");
   const [modalOpen, setModalOpen] = useState(false);
   const [desc, setDesc] = useState("");
@@ -95,7 +112,7 @@ export default function TasksPage() {
   const open = openAll.filter((t) => !t.source).sort(byDueDateAsc);
   const buyerMatches = openAll.filter((t) => t.source === "buyer-match").sort(byDueDateAsc);
   const listingExpirations = openAll.filter((t) => t.source === "listing-expiration").sort(byDueDateAsc);
-  const done = (tasks ?? []).filter((t) => t.done && wsFilter(t));
+  const done = (tasks ?? []).filter((t) => t.done && wsFilter(t)).sort(byDoneAtDesc);
   const activeList = tab === "open" ? open : buyerMatches;
 
   // In a workspace, only sites pinned to THIS one (an exact pin check, not
@@ -344,23 +361,30 @@ export default function TasksPage() {
 
       {done.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold text-slate-500 mb-2">Done ({done.length})</h2>
-          <div className="space-y-2">
-            {done.map((t) => (
-              <div
-                key={t._id}
-                className="bg-white border border-slate-100 rounded-lg px-4 py-3 flex items-center gap-3 opacity-60 cursor-pointer hover:opacity-80"
-                onClick={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (target.closest("input, button")) return;
-                  setEditingTaskId(t._id);
-                }}
-              >
-                <input type="checkbox" checked={true} onChange={() => toggleDone({ id: t._id })} />
-                <div className="flex-1 text-sm line-through">{t.desc}</div>
-              </div>
-            ))}
+          <div className="collapsible-header" onClick={() => setDoneOpen((v) => !v)}>
+            {doneOpen ? "▾" : "▸"} Done ({done.length})
           </div>
+          {doneOpen && (
+            <div className="space-y-2">
+              {done.map((t) => (
+                <div
+                  key={t._id}
+                  className="bg-white border border-slate-100 rounded-lg px-4 py-3 flex items-center gap-3 opacity-60 cursor-pointer hover:opacity-80"
+                  onClick={(e) => {
+                    const target = e.target as HTMLElement;
+                    if (target.closest("input, button")) return;
+                    setEditingTaskId(t._id);
+                  }}
+                >
+                  <input type="checkbox" checked={true} onChange={() => toggleDone({ id: t._id })} />
+                  <div className="flex-1 text-sm line-through">{t.desc}</div>
+                  <div className="shrink-0 text-xs" style={{ color: "var(--text-dimmer)" }}>
+                    {fmtDoneAt(t.doneAt) ?? "—"}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

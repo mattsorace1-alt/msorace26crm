@@ -46,7 +46,8 @@ export const toggleDone = mutation({
   handler: async (ctx, { id }) => {
     const task = await ctx.db.get(id);
     if (!task) return;
-    await ctx.db.patch(id, { done: !task.done });
+    const done = !task.done;
+    await ctx.db.patch(id, { done, doneAt: done ? new Date().toISOString() : undefined });
   },
 });
 

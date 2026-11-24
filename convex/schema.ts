@@ -194,6 +194,11 @@ export default defineSchema({
     dueTime: v.optional(v.string()),
     priority: v.string(),
     done: v.boolean(),
+    // Set when `done` flips true, cleared when it flips back — lets the
+    // Done list show when a task was actually finished, not just that it
+    // was. Optional since every task created before this field existed has
+    // none.
+    doneAt: v.optional(v.string()),
     contactId: v.optional(v.id("contacts")),
     dealId: v.optional(v.id("deals")),
     accountId: v.optional(v.id("accounts")),
