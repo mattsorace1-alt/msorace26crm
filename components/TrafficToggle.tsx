@@ -11,7 +11,11 @@ const BUCKETS: Array<{ color: string; label: string }> = [
 
 export default function TrafficToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
-    <div style={{ position: "absolute", top: 10, left: 10, zIndex: 5 }}>
+    // Bottom-left, with the legend stacked upward from the button (via
+    // column-reverse) rather than downward — placed here so it never
+    // overlaps the zoom/map-type controls the maps already put top-right,
+    // or the "flag this spot" hint text some maps show just below them.
+    <div style={{ position: "absolute", bottom: 10, left: 10, zIndex: 5, display: "flex", flexDirection: "column-reverse", gap: 6 }}>
       <button
         type="button"
         onClick={onToggle}
@@ -25,6 +29,7 @@ export default function TrafficToggle({ on, onToggle }: { on: boolean; onToggle:
           background: on ? "#C62828" : "#FFFFFF",
           color: on ? "#FFFFFF" : "#333333",
           boxShadow: "0 1px 3px rgba(0,0,0,.3)",
+          alignSelf: "flex-start",
         }}
       >
         {on ? "✓ " : ""}Traffic
@@ -32,7 +37,6 @@ export default function TrafficToggle({ on, onToggle }: { on: boolean; onToggle:
       {on && (
         <div
           style={{
-            marginTop: 6,
             background: "#FFFFFF",
             borderRadius: 6,
             padding: "6px 8px",
