@@ -5,6 +5,7 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import Modal from "@/components/Modal";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
@@ -17,6 +18,10 @@ import { dealTitle } from "@/lib/dealDisplay";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import EmptyState from "@/components/EmptyState";
 import { CheckSquare, Users2, MapPin } from "lucide-react";
+
+const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
+const GoogleDealsMap = dynamic(() => import("@/components/GoogleDealsMap"), { ssr: false });
+const GOOGLE_MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
 // Tasks with no due date sort after everything that has one, so the
 // closest deadline is always at the top (rule).
@@ -41,7 +46,7 @@ export default function TasksPage() {
   const removeTask = useMutation(api.tasks.remove);
 
   const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
-  const [tab, setTab] = useState<"open" | "buyer-matches">("open");
+  const [tab, setTab] = useState<"open" | "buyer-matches" | "pinned-properties">("open");
   const [modalOpen, setModalOpen] = useState(false);
   const [desc, setDesc] = useState("");
   const [due, setDue] = useState("");
@@ -97,14 +102,16 @@ export default function TasksPage() {
   // the fuzzy text-match wsFilter uses elsewhere — a flagged site's only
   // real "match" signal is being pinned). With no workspace active, every
   // flagged site shows regardless of which workspace (if any) it belongs
-  // to, each labeled with its own — so nothing flagged ever goes missing
-  // just because you're not currently "in" that workspace.
+  // to — so nothing flagged ever goes missing just because you're not
+  // currently "in" that workspace. Every row always carries its own real
+  // owningWorkspace lookup (not a shortcut to the active one) so the
+  // Workspace column is accurate in both views, not just the aggregate one.
   const pinnedProperties = (tasks ?? [])
     .filter((t) => !t.done && isFlaggedProperty(t))
     .filter((t) => !activeWorkspace || (activeWorkspace.pinnedTaskIds ?? []).includes(t._id))
     .map((t) => ({
       ...t,
-      owningWorkspace: activeWorkspace ?? (allWorkspaces ?? []).find((w) => (w.pinnedTaskIds ?? []).includes(t._id)),
+      owningWorkspace: (allWorkspaces ?? []).find((w) => (w.pinnedTaskIds ?? []).includes(t._id)),
     }))
     .sort(byDueDateAsc);
 
@@ -148,6 +155,7 @@ export default function TasksPage() {
             {([
               { key: "open" as const, label: `Open (${open.length})` },
               { key: "buyer-matches" as const, label: `Buyer Matches (${buyerMatches.length})` },
+              { key: "pinned-properties" as const, label: `Pinned Properties (Need Research) (${pinnedProperties.length})` },
             ]).map((o) => (
               <button
                 key={o.key}
@@ -165,106 +173,143 @@ export default function TasksPage() {
             ))}
           </div>
 
-          {activeList.length > 0 && (
-            <div className="flex items-center gap-3 px-4 pb-1.5 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-dimmer)" }}>
-              <span style={{ width: "13px" }} />
-              <span className="flex-1 min-w-0">Task</span>
-              <span className="shrink-0" style={{ width: "11rem" }}>Contact</span>
-              <span className="shrink-0" style={{ width: "9.5rem" }}>Due</span>
-              <span className="shrink-0" style={{ width: "3rem" }} />
-            </div>
-          )}
+          {tab === "pinned-properties" ? (
+            <>
+              {/* Sites flagged off the Dashboard map — not "a task to do"
+                  the way everything else here is, more "a place to go look
+                  into," so they get their own map (every pin at once,
+                  regardless of which property table row is scrolled into
+                  view) plus a bigger, unmissable Maps button per row — the
+                  auto-resolved address is only ever a best guess, useless
+                  for land/rural spots with no real street address, while
+                  lat/lng always points at the exact spot. */}
+              <div className="rounded-lg overflow-hidden mb-4" style={{ border: "1px solid var(--border-soft)" }}>
+                {GOOGLE_MAPS_KEY ? (
+                  <GoogleDealsMap
+                    deals={[]}
+                    flags={pinnedProperties.map((t) => ({ _id: t._id, lat: t.lat as number, lng: t.lng as number, desc: t.desc }))}
+                    onRemoveFlag={(id) => toggleDone({ id: id as Id<"tasks"> })}
+                  />
+                ) : (
+                  <PropertyMap
+                    deals={[]}
+                    flags={pinnedProperties.map((t) => ({ _id: t._id, lat: t.lat as number, lng: t.lng as number, desc: t.desc }))}
+                  />
+                )}
+              </div>
 
-          <div className="space-y-2">
-            {activeList.map((t) => {
-              const linked = linkedFor(t);
-              return (
-                <div
-                  key={t._id}
-                  className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
-                  onClick={(e) => {
-                    const target = e.target as HTMLElement;
-                    if (target.closest("input, button, a")) return;
-                    setEditingTaskId(t._id);
-                  }}
-                >
-                  <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm">{t.desc}</div>
-                    {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
-                    {activeWorkspace && <MatchReasonTag reason={wsReasonByTask.get(t._id)} />}
-                  </div>
-                  <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
-                    {linked ? (
-                      <Link href={linked.href} className="block min-w-0 hover:underline" style={{ color: "var(--accent-ring)" }}>
-                        <span className="block text-sm truncate">{linked.name}</span>
-                        {linked.sub && <span className="block text-xs truncate" style={{ color: "var(--text-dimmer)" }}>{linked.sub}</span>}
-                      </Link>
-                    ) : (
-                      <span className="text-sm" style={{ color: "var(--text-dimmer)" }}>—</span>
-                    )}
-                  </div>
-                  <div className="shrink-0" style={{ width: "9.5rem" }}>
-                    <InlineDate value={t.due} onCommit={(due) => updateTask({ id: t._id, due: due ?? "" })} />
-                  </div>
-                  <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-left" style={{ width: "3rem" }}>Delete</button>
+              {pinnedProperties.length > 0 && (
+                <div className="flex items-center gap-3 px-4 pb-1.5 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-dimmer)" }}>
+                  <span style={{ width: "13px" }} />
+                  <span className="flex-1 min-w-0">Address</span>
+                  <span className="shrink-0" style={{ width: "11rem" }}>Workspace</span>
+                  <span className="shrink-0" style={{ width: "10rem" }} />
+                  <span className="shrink-0" style={{ width: "3rem" }} />
                 </div>
-              );
-            })}
-            {activeList.length === 0 && (
-              <EmptyState icon={tab === "open" ? CheckSquare : Users2} message={tab === "open" ? "Nothing open — nice." : "No buyer matches right now."} />
-            )}
-          </div>
-        </div>
+              )}
 
-        {/* Sites flagged off the Dashboard map — their own column since
-            they're not "a task to do" the way everything else here is,
-            they're "a place to go look into." A Google Maps link sits next
-            to each one because the auto-resolved address is only ever a
-            best guess — useless for land/rural spots with no real street
-            address — while lat/lng always points at the exact spot. */}
-        <div>
-          <h2 className="text-sm font-semibold text-slate-500 mb-2 flex items-center gap-1.5">
-            <MapPin size={14} /> Pinned Properties (Need Research) · {pinnedProperties.length}
-          </h2>
-          <div className="space-y-2 mb-6">
-            {pinnedProperties.map((t) => (
-              <div
-                key={t._id}
-                className="group bg-white border border-slate-100 rounded-lg px-3 py-2.5 flex items-start gap-2.5 cursor-pointer hover:border-slate-300"
-                onClick={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (target.closest("input, button, a")) return;
-                  setEditingTaskId(t._id);
-                }}
-              >
-                <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} className="mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs" style={{ color: "var(--text-dim)" }}>{t.desc}</div>
-                  {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
-                  <div className="flex items-center gap-2 mt-1">
+              <div className="space-y-2">
+                {pinnedProperties.map((t) => (
+                  <div
+                    key={t._id}
+                    className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest("input, button, a")) return;
+                      setEditingTaskId(t._id);
+                    }}
+                  >
+                    <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm">{t.desc}</div>
+                      {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
+                    </div>
+                    {/* Always shown, in both the "all workspaces" and
+                        "inside one workspace" views — "Unpinned" makes an
+                        orphaned flag (created with no workspace active)
+                        just as obvious as a pinned one, instead of leaving
+                        the column blank with no explanation. */}
+                    <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
+                      {t.owningWorkspace ? (
+                        <span className="inline-flex items-center gap-1.5 text-sm min-w-0">
+                          <span style={{ width: 7, height: 7, borderRadius: 999, background: t.owningWorkspace.color, display: "inline-block", flexShrink: 0 }} />
+                          <span className="truncate">{t.owningWorkspace.name}</span>
+                        </span>
+                      ) : (
+                        <span className="text-sm" style={{ color: "var(--text-dimmer)" }}>— Unpinned</span>
+                      )}
+                    </div>
                     <a
                       href={`https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs font-medium hover:underline"
-                      style={{ color: "var(--accent-ring)" }}
+                      className="btn-secondary shrink-0 flex items-center justify-center gap-1.5"
+                      style={{ width: "10rem" }}
                     >
-                      View on Google Maps &rarr;
+                      <MapPin size={14} /> View on Maps
                     </a>
-                    {!activeWorkspace && t.owningWorkspace && (
-                      <span className="inline-flex items-center gap-1 text-xs" style={{ color: "var(--text-dimmer)" }}>
-                        <span style={{ width: 6, height: 6, borderRadius: 999, background: t.owningWorkspace.color, display: "inline-block" }} />
-                        {t.owningWorkspace.name}
-                      </span>
-                    )}
+                    <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-left" style={{ width: "3rem" }}>Delete</button>
                   </div>
-                </div>
-                <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Delete</button>
+                ))}
+                {pinnedProperties.length === 0 && (
+                  <EmptyState icon={MapPin} message="No flagged properties right now." />
+                )}
               </div>
-            ))}
-            {pinnedProperties.length === 0 && <div className="text-slate-400 text-sm">None flagged right now.</div>}
-          </div>
+            </>
+          ) : (
+            <>
+              {activeList.length > 0 && (
+                <div className="flex items-center gap-3 px-4 pb-1.5 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-dimmer)" }}>
+                  <span style={{ width: "13px" }} />
+                  <span className="flex-1 min-w-0">Task</span>
+                  <span className="shrink-0" style={{ width: "11rem" }}>Contact</span>
+                  <span className="shrink-0" style={{ width: "9.5rem" }}>Due</span>
+                  <span className="shrink-0" style={{ width: "3rem" }} />
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {activeList.map((t) => {
+                  const linked = linkedFor(t);
+                  return (
+                    <div
+                      key={t._id}
+                      className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
+                      onClick={(e) => {
+                        const target = e.target as HTMLElement;
+                        if (target.closest("input, button, a")) return;
+                        setEditingTaskId(t._id);
+                      }}
+                    >
+                      <input type="checkbox" checked={false} onChange={() => toggleDone({ id: t._id })} />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm">{t.desc}</div>
+                        {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
+                        {activeWorkspace && <MatchReasonTag reason={wsReasonByTask.get(t._id)} />}
+                      </div>
+                      <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
+                        {linked ? (
+                          <Link href={linked.href} className="block min-w-0 hover:underline" style={{ color: "var(--accent-ring)" }}>
+                            <span className="block text-sm truncate">{linked.name}</span>
+                            {linked.sub && <span className="block text-xs truncate" style={{ color: "var(--text-dimmer)" }}>{linked.sub}</span>}
+                          </Link>
+                        ) : (
+                          <span className="text-sm" style={{ color: "var(--text-dimmer)" }}>—</span>
+                        )}
+                      </div>
+                      <div className="shrink-0" style={{ width: "9.5rem" }}>
+                        <InlineDate value={t.due} onCommit={(due) => updateTask({ id: t._id, due: due ?? "" })} />
+                      </div>
+                      <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-left" style={{ width: "3rem" }}>Delete</button>
+                    </div>
+                  );
+                })}
+                {activeList.length === 0 && (
+                  <EmptyState icon={tab === "open" ? CheckSquare : Users2} message={tab === "open" ? "Nothing open — nice." : "No buyer matches right now."} />
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Listing expirations live in their own quieter column, off to the
