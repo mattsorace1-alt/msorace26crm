@@ -18,6 +18,8 @@ import { dealTitle } from "@/lib/dealDisplay";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import EmptyState from "@/components/EmptyState";
 import { CheckSquare, Users2, MapPin } from "lucide-react";
+import { nominatimReverse, formatReverseAddress } from "@/lib/nominatim";
+import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
 const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
 const GoogleDealsMap = dynamic(() => import("@/components/GoogleDealsMap"), { ssr: false });
@@ -60,6 +62,17 @@ export default function TasksPage() {
   const updateTask = useMutation(api.tasks.update);
   const toggleDone = useMutation(api.tasks.toggleDone);
   const removeTask = useMutation(api.tasks.remove);
+  const autoPin = useAutoPinOnCreate();
+
+  // Same flow as the Dashboard map's flag feature — looks up the real
+  // street address (free, via OpenStreetMap) so a site flagged straight
+  // from this map is immediately readable instead of raw coordinates.
+  async function createFlaggedTask(p: { lat: number; lng: number; desc: string }) {
+    const geo = await nominatimReverse(p.lat, p.lng);
+    const address = geo.ok ? formatReverseAddress(geo.result) : "Flagged location (address lookup failed)";
+    const id = await createTask({ desc: address, notes: p.desc || undefined, priority: "Medium", lat: p.lat, lng: p.lng });
+    autoPin("task", id);
+  }
 
   const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
@@ -206,11 +219,13 @@ export default function TasksPage() {
                     deals={[]}
                     flags={pinnedProperties.map((t) => ({ _id: t._id, lat: t.lat as number, lng: t.lng as number, desc: t.desc }))}
                     onRemoveFlag={(id) => toggleDone({ id: id as Id<"tasks"> })}
+                    onCreateFlag={createFlaggedTask}
                   />
                 ) : (
                   <PropertyMap
                     deals={[]}
                     flags={pinnedProperties.map((t) => ({ _id: t._id, lat: t.lat as number, lng: t.lng as number, desc: t.desc }))}
+                    onCreateFlag={createFlaggedTask}
                   />
                 )}
               </div>
