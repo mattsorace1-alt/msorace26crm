@@ -241,6 +241,15 @@ export default defineSchema({
     deleted: v.array(v.string()),
   }).index("by_name", ["name"]),
 
+  // A dismissed duplicate-detection group — "key" is that exact group's
+  // member record ids, sorted and joined, so the group only stays hidden
+  // as long as its membership doesn't change (a later record added to it
+  // produces a different key and resurfaces as a new, unreviewed group).
+  dismissedDuplicates: defineTable({
+    kind: v.string(), // "contact" | "account"
+    key: v.string(),
+  }).index("by_kind_key", ["kind", "key"]),
+
   files: defineTable({
     storageId: v.id("_storage"),
     name: v.string(),
