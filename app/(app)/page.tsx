@@ -7,6 +7,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import Modal from "@/components/Modal";
+import EditTaskModal from "@/components/EditTaskModal";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import { DEAL_STAGES, DEFAULT_TENANTS, DEFAULT_TAGS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
@@ -15,6 +16,7 @@ import { dealTitle } from "@/lib/dealDisplay";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import { nominatimReverse, formatReverseAddress } from "@/lib/nominatim";
+import { fmtTime } from "@/lib/time";
 
 const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
 const GoogleDealsMap = dynamic(() => import("@/components/GoogleDealsMap"), { ssr: false });
@@ -61,6 +63,7 @@ export default function DashboardPage() {
   const [contactSearch, setContactSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string[]>([]);
   const [showAllDue, setShowAllDue] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
 
   // When a workspace is active, every stat/list/map layer below narrows to
   // it — on top of whatever filters the user also has selected — rather
@@ -182,19 +185,18 @@ export default function DashboardPage() {
   const propertyLocatedCount = filteredDeals.filter((d) => typeof d.lat === "number").length;
   const contactLocatedCount = filteredContacts.filter((c) => typeof c.lat === "number").length;
 
+  // For EditTaskModal, opened directly from a Due today & overdue row
+  // instead of navigating away to edit a task.
+  const dealItems = (deals ?? []).map((d) => ({ id: d._id, name: `${dealTitle(d)} - ${d.address || ""}` }));
+  const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
+  const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
+
   const DUE_PREVIEW_COUNT = 10;
   // Shared by the panel's truncated preview and the "See all" modal so the
   // two never drift out of sync with each other.
   function dueRow(t: (typeof overdueOrDueToday)[number]) {
     const isPastDue = t.due! < todayStr();
     const linked = linkedFor(t);
-    // Only the contact page has a place to land on this specific task (its
-    // Upcoming & Overdue list, via the #task-{id} anchor) — an
-    // account-only link just goes to that company, and with no link at
-    // all there's nowhere but /tasks.
-    const taskHref = linked
-      ? linked.href.startsWith("/contacts/") ? `${linked.href}#task-${t._id}` : linked.href
-      : "/tasks";
     return (
       <div
         key={t._id}
@@ -203,7 +205,7 @@ export default function DashboardPage() {
       >
         <div className="min-w-0 flex-1">
           <span className="inline-flex items-baseline gap-2 min-w-0">
-            <Link href={taskHref} className="hover:underline truncate" style={{ color: "#7A4E12" }}>{t.desc}</Link>
+            <button type="button" onClick={() => setEditingTaskId(t._id)} className="hover:underline truncate text-left" style={{ color: "#7A4E12" }}>{t.desc}</button>
             {linked && (
               <Link
                 href={linked.href}
@@ -226,7 +228,7 @@ export default function DashboardPage() {
             className={`text-xs px-2 py-0.5 rounded border-0 bg-transparent ${isPastDue ? "font-semibold" : ""}`}
             style={isPastDue ? { color: "#A3352E", background: "#F6C9C2" } : { color: "#96601A" }}
           />
-          {t.dueTime && <span className="text-xs" style={{ color: "#96601A" }}>at {t.dueTime}</span>}
+          {t.dueTime && <span className="text-xs" style={{ color: "#96601A" }}>at {fmtTime(t.dueTime)}</span>}
         </div>
       </div>
     );
@@ -274,6 +276,14 @@ export default function DashboardPage() {
           {overdueOrDueToday.map(dueRow)}
         </div>
       </Modal>
+
+      <EditTaskModal
+        task={(tasks ?? []).find((t) => t._id === editingTaskId) ?? null}
+        onClose={() => setEditingTaskId(null)}
+        dealItems={dealItems}
+        contactItems={contactItems}
+        companyItems={companyItems}
+      />
 
       <MorningDigest />
 

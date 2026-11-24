@@ -12,16 +12,7 @@ import FullContactForm from "@/components/FullContactForm";
 import FullAccountForm from "@/components/FullAccountForm";
 import { TASK_PRIORITIES } from "@/lib/constants";
 import { dealTitle } from "@/lib/dealDisplay";
-
-// "9:00 AM" from a "09:00" (or "9:00") 24-hour input value.
-function fmtTime(t: string) {
-  const [hStr, m] = t.split(":");
-  const h = parseInt(hStr, 10);
-  if (Number.isNaN(h)) return t;
-  const period = h >= 12 ? "PM" : "AM";
-  const h12 = ((h + 11) % 12) + 1;
-  return `${h12}:${m} ${period}`;
-}
+import { fmtTime } from "@/lib/time";
 
 function getWeekStart(d: Date) {
   const dt = new Date(d);
