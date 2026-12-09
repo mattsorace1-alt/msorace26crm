@@ -219,6 +219,7 @@ export default function GoogleDealsMap({
     (selectedId && dealPoints.find((p) => p._id === selectedId)) ||
     (selectedId && exchangePoints.find((p) => p._id === selectedId)) ||
     (selectedId && contactPoints.find((p) => p._id === selectedId)) ||
+    (selectedId && flags.find((p) => p._id === selectedId)) ||
     null;
 
   useEffect(() => {
@@ -226,6 +227,7 @@ export default function GoogleDealsMap({
     if (dealPoints.some((p) => p._id === selectedId)) setSelected({ kind: "deal", point: selectedPoint as DealPoint });
     else if (exchangePoints.some((p) => p._id === selectedId)) setSelected({ kind: "exchange", point: selectedPoint as ExchangePoint });
     else if (contactPoints.some((p) => p._id === selectedId)) setSelected({ kind: "contact", point: selectedPoint as ContactPoint });
+    else if (flags.some((p) => p._id === selectedId)) setSelected({ kind: "flag", point: selectedPoint as FlagPoint });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
 
