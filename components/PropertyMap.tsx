@@ -165,8 +165,43 @@ function buildFlagDraftForm(onSubmit: (desc: string) => void, onCancel: () => vo
   return wrap;
 }
 
-function flagPopupHtml(desc: string) {
-  return `<div style="font-size:13px;font-weight:600;max-width:180px;">${escapeHtml(desc)}</div><div style="font-size:12px;color:#64748b;margin-bottom:4px;">Flagged to database later</div><a href="/tasks" style="font-size:12px;color:#2E5D91;font-weight:600;">Open in Tasks &rarr;</a>`;
+// Built by hand (not .setHTML) so the link can open the task's own edit
+// modal in place via a real click listener when the caller provides one —
+// a plain href="/tasks" from inside a map that's already rendered on the
+// Tasks page just reloads the same route and visibly does nothing.
+function buildFlagPopupContent(f: FlagPoint, onOpenFlag?: (id: string) => void): HTMLElement {
+  const wrap = document.createElement("div");
+
+  const title = document.createElement("div");
+  title.style.fontSize = "13px";
+  title.style.fontWeight = "600";
+  title.style.maxWidth = "180px";
+  title.textContent = f.desc;
+  wrap.appendChild(title);
+
+  const sub = document.createElement("div");
+  sub.style.fontSize = "12px";
+  sub.style.color = "#64748b";
+  sub.style.marginBottom = "4px";
+  sub.textContent = "Flagged to database later";
+  wrap.appendChild(sub);
+
+  const link = document.createElement("a");
+  link.href = onOpenFlag ? "#" : "/tasks";
+  link.style.fontSize = "12px";
+  link.style.color = "#2E5D91";
+  link.style.fontWeight = "600";
+  link.textContent = "Edit task →";
+  if (onOpenFlag) {
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onOpenFlag(f._id);
+    });
+  }
+  wrap.appendChild(link);
+
+  return wrap;
 }
 
 export default function PropertyMap({
@@ -176,6 +211,7 @@ export default function PropertyMap({
   flags = [],
   selectedId,
   onCreateFlag,
+  onOpenFlag,
 }: {
   deals: DealPoint[];
   exchanges?: ExchangePoint[];
@@ -183,6 +219,7 @@ export default function PropertyMap({
   flags?: FlagPoint[];
   selectedId?: string | null;
   onCreateFlag?: (point: { lat: number; lng: number; desc: string }) => void;
+  onOpenFlag?: (id: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -190,6 +227,8 @@ export default function PropertyMap({
   const markerByIdRef = useRef<Map<string, Marker>>(new Map());
   const onCreateFlagRef = useRef(onCreateFlag);
   onCreateFlagRef.current = onCreateFlag;
+  const onOpenFlagRef = useRef(onOpenFlag);
+  onOpenFlagRef.current = onOpenFlag;
   const [trafficOn, setTrafficOn] = useState(false);
   const trafficFetchSeq = useRef(0);
 
@@ -348,7 +387,7 @@ export default function PropertyMap({
 
       flags.forEach((f) => {
         const el = makeFlagEl();
-        const popup = new Popup({ offset: 16 }).setHTML(flagPopupHtml(f.desc));
+        const popup = new Popup({ offset: 16 }).setDOMContent(buildFlagPopupContent(f, onOpenFlagRef.current));
         const marker = new Marker({ element: el, anchor: "bottom" }).setLngLat([f.lng, f.lat]).setPopup(popup).addTo(map!);
         markersRef.current.push(marker);
         markerByIdRef.current.set(f._id, marker);

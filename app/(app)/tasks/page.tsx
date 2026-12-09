@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import Modal from "@/components/Modal";
@@ -17,9 +17,10 @@ import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import EmptyState from "@/components/EmptyState";
-import { CheckSquare, Users2, MapPin } from "lucide-react";
+import { CheckSquare, Users2, MapPin, Locate } from "lucide-react";
 import { nominatimReverse, formatReverseAddress } from "@/lib/nominatim";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 
 const PropertyMap = dynamic(() => import("@/components/PropertyMap"), { ssr: false });
 const GoogleDealsMap = dynamic(() => import("@/components/GoogleDealsMap"), { ssr: false });
@@ -57,7 +58,6 @@ export default function TasksPage() {
   const companies = useQuery(api.accounts.list);
   const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
-  const allWorkspaces = useQuery(api.workspaces.list);
   const createTask = useMutation(api.tasks.create);
   const updateTask = useMutation(api.tasks.update);
   const toggleDone = useMutation(api.tasks.toggleDone);
@@ -75,6 +75,8 @@ export default function TasksPage() {
   }
 
   const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
+  const [pinnedMapSelectedId, setPinnedMapSelectedId] = useState<string | null>(null);
+  const pinnedMapRef = useRef<HTMLDivElement>(null);
   const [doneOpen, setDoneOpen] = useState(false);
   const [tab, setTab] = useState<"open" | "buyer-matches" | "pinned-properties">("open");
   const [modalOpen, setModalOpen] = useState(false);
@@ -131,18 +133,13 @@ export default function TasksPage() {
   // In a workspace, only sites pinned to THIS one (an exact pin check, not
   // the fuzzy text-match wsFilter uses elsewhere — a flagged site's only
   // real "match" signal is being pinned). With no workspace active, every
-  // flagged site shows regardless of which workspace (if any) it belongs
-  // to — so nothing flagged ever goes missing just because you're not
-  // currently "in" that workspace. Every row always carries its own real
-  // owningWorkspace lookup (not a shortcut to the active one) so the
-  // Workspace column is accurate in both views, not just the aggregate one.
+  // flagged site shows regardless of which workspace(s) it belongs to — so
+  // nothing flagged ever goes missing just because you're not currently
+  // "in" that workspace. The row's own WorkspaceMultiSelect shows/edits
+  // every workspace it's actually pinned to, not just one.
   const pinnedProperties = (tasks ?? [])
     .filter((t) => !t.done && isFlaggedProperty(t))
     .filter((t) => !activeWorkspace || (activeWorkspace.pinnedTaskIds ?? []).includes(t._id))
-    .map((t) => ({
-      ...t,
-      owningWorkspace: (allWorkspaces ?? []).find((w) => (w.pinnedTaskIds ?? []).includes(t._id)),
-    }))
     .sort(byDueDateAsc);
 
   function resetForm() {
@@ -213,19 +210,23 @@ export default function TasksPage() {
                   auto-resolved address is only ever a best guess, useless
                   for land/rural spots with no real street address, while
                   lat/lng always points at the exact spot. */}
-              <div className="rounded-lg overflow-hidden mb-4" style={{ border: "1px solid var(--border-soft)" }}>
+              <div ref={pinnedMapRef} className="rounded-lg overflow-hidden mb-4" style={{ border: "1px solid var(--border-soft)" }}>
                 {GOOGLE_MAPS_KEY ? (
                   <GoogleDealsMap
                     deals={[]}
                     flags={pinnedProperties.map((t) => ({ _id: t._id, lat: t.lat as number, lng: t.lng as number, desc: t.desc }))}
+                    selectedId={pinnedMapSelectedId}
                     onRemoveFlag={(id) => toggleDone({ id: id as Id<"tasks"> })}
                     onCreateFlag={createFlaggedTask}
+                    onOpenFlag={(id) => setEditingTaskId(id as Id<"tasks">)}
                   />
                 ) : (
                   <PropertyMap
                     deals={[]}
                     flags={pinnedProperties.map((t) => ({ _id: t._id, lat: t.lat as number, lng: t.lng as number, desc: t.desc }))}
+                    selectedId={pinnedMapSelectedId}
                     onCreateFlag={createFlaggedTask}
+                    onOpenFlag={(id) => setEditingTaskId(id as Id<"tasks">)}
                   />
                 )}
               </div>
@@ -234,8 +235,8 @@ export default function TasksPage() {
                 <div className="flex items-center gap-3 px-4 pb-1.5 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-dimmer)" }}>
                   <span style={{ width: "13px" }} />
                   <span className="flex-1 min-w-0">Address</span>
-                  <span className="shrink-0" style={{ width: "11rem" }}>Workspace</span>
-                  <span className="shrink-0" style={{ width: "10rem" }} />
+                  <span className="shrink-0" style={{ width: "14rem" }}>Workspace</span>
+                  <span className="shrink-0" style={{ width: "19rem" }} />
                   <span className="shrink-0" style={{ width: "3rem" }} />
                 </div>
               )}
@@ -247,7 +248,7 @@ export default function TasksPage() {
                     className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
                     onClick={(e) => {
                       const target = e.target as HTMLElement;
-                      if (target.closest("input, button, a")) return;
+                      if (target.closest("input, button, a, select")) return;
                       setEditingTaskId(t._id);
                     }}
                   >
@@ -256,30 +257,35 @@ export default function TasksPage() {
                       <div className="text-sm">{t.desc}</div>
                       {t.notes && <div className="text-xs text-slate-400 truncate">{t.notes}</div>}
                     </div>
-                    {/* Always shown, in both the "all workspaces" and
-                        "inside one workspace" views — "Unpinned" makes an
-                        orphaned flag (created with no workspace active)
-                        just as obvious as a pinned one, instead of leaving
-                        the column blank with no explanation. */}
-                    <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
-                      {t.owningWorkspace ? (
-                        <span className="flex items-center gap-1.5 text-sm w-full min-w-0">
-                          <span style={{ width: 7, height: 7, borderRadius: 999, background: t.owningWorkspace.color, display: "inline-block", flexShrink: 0 }} />
-                          <span className="truncate">{t.owningWorkspace.name}</span>
-                        </span>
-                      ) : (
-                        <span className="text-sm" style={{ color: "var(--text-dimmer)" }}>— Unpinned</span>
-                      )}
+                    {/* Every workspace this flag is pinned to, not just the
+                        first match — same multi-select used on Contacts, so
+                        a site can live in more than one workspace at once
+                        and still be unpinned from just one with a click. */}
+                    <div className="shrink-0 min-w-0" style={{ width: "14rem" }}>
+                      <WorkspaceMultiSelect kind="task" recordId={t._id} />
                     </div>
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-secondary shrink-0 flex items-center justify-center gap-1.5"
-                      style={{ width: "10rem" }}
-                    >
-                      <MapPin size={14} /> View on Maps
-                    </a>
+                    <div className="shrink-0 flex items-center gap-2" style={{ width: "19rem" }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinnedMapSelectedId(t._id);
+                          pinnedMapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }}
+                        className="btn-secondary flex items-center justify-center gap-1.5"
+                        style={{ width: "9rem", borderColor: "var(--accent-ring)", color: "var(--accent-ring)" }}
+                      >
+                        <Locate size={14} /> Locate on Map
+                      </button>
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-secondary flex items-center justify-center gap-1.5"
+                        style={{ width: "9rem" }}
+                      >
+                        <MapPin size={14} /> View on Maps
+                      </a>
+                    </div>
                     <button onClick={() => removeTask({ id: t._id })} className="text-xs text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-left" style={{ width: "3rem" }}>Delete</button>
                   </div>
                 ))}

@@ -15,7 +15,7 @@ export default function WorkspaceMultiSelect({
   kind,
   recordId,
 }: {
-  kind: "contact" | "account" | "deal";
+  kind: "contact" | "account" | "deal" | "task";
   recordId: string;
 }) {
   const workspaces = useQuery(api.workspaces.list);
@@ -23,9 +23,14 @@ export default function WorkspaceMultiSelect({
 
   if (!workspaces || workspaces.length === 0) return null;
 
-  const pinnedField = kind === "contact" ? "pinnedContactIds" : kind === "account" ? "pinnedAccountIds" : "pinnedDealIds";
-  const pinnedIn = workspaces.filter((ws) => (ws[pinnedField] as string[]).includes(recordId));
-  const unpinned = workspaces.filter((ws) => !(ws[pinnedField] as string[]).includes(recordId));
+  const pinnedField =
+    kind === "contact" ? "pinnedContactIds" : kind === "account" ? "pinnedAccountIds" : kind === "deal" ? "pinnedDealIds" : "pinnedTaskIds";
+  // pinnedTaskIds (and in principle any of these) is optional in the
+  // schema — older workspace docs created before a field existed simply
+  // don't have it, so it has to fall back to an empty array rather than
+  // throwing on .includes.
+  const pinnedIn = workspaces.filter((ws) => ((ws[pinnedField] as string[] | undefined) ?? []).includes(recordId));
+  const unpinned = workspaces.filter((ws) => !((ws[pinnedField] as string[] | undefined) ?? []).includes(recordId));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, maxWidth: 220 }}>

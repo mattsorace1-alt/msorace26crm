@@ -193,6 +193,7 @@ export default function GoogleDealsMap({
   selectedId,
   onCreateFlag,
   onRemoveFlag,
+  onOpenFlag,
 }: {
   deals: DealPoint[];
   exchanges?: ExchangePoint[];
@@ -201,6 +202,7 @@ export default function GoogleDealsMap({
   selectedId?: string | null;
   onCreateFlag?: (point: { lat: number; lng: number; desc: string }) => void;
   onRemoveFlag?: (id: string) => void;
+  onOpenFlag?: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<Selected>(null);
   const [draftFlag, setDraftFlag] = useState<{ lat: number; lng: number } | null>(null);
@@ -362,9 +364,23 @@ export default function GoogleDealsMap({
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>{selected.point.desc}</div>
                   <div style={{ color: "#64748b", fontSize: 12, marginBottom: 6 }}>Flagged to database later</div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <Link href="/tasks" style={{ color: "#2E5D91", fontWeight: 600, fontSize: 12 }}>
-                      Open in Tasks &rarr;
-                    </Link>
+                    {/* A plain href="/tasks" from inside a map already
+                        rendered on the Tasks page just reloads the same
+                        route and visibly does nothing — open the task's own
+                        edit modal in place when the caller supports it. */}
+                    {onOpenFlag ? (
+                      <button
+                        type="button"
+                        onClick={() => { onOpenFlag(selected.point._id); setSelected(null); }}
+                        style={{ color: "#2E5D91", fontWeight: 600, fontSize: 12, background: "none", border: "none", cursor: "pointer", padding: 0 }}
+                      >
+                        Edit task &rarr;
+                      </button>
+                    ) : (
+                      <Link href="/tasks" style={{ color: "#2E5D91", fontWeight: 600, fontSize: 12 }}>
+                        Open in Tasks &rarr;
+                      </Link>
+                    )}
                     <button
                       type="button"
                       onClick={() => { onRemoveFlag?.(selected.point._id); setSelected(null); }}

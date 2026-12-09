@@ -11,6 +11,7 @@ import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
 import FullContactForm from "@/components/FullContactForm";
 import FullAccountForm from "@/components/FullAccountForm";
+import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import { TASK_PRIORITIES } from "@/lib/constants";
 
 export default function EditTaskModal({
@@ -151,6 +152,11 @@ export default function EditTaskModal({
               createLabel="Account"
             />
           </div>
+        </div>
+
+        <div>
+          <label className="field-label">Workspace</label>
+          <WorkspaceMultiSelect kind="task" recordId={task._id} />
         </div>
 
         {contactId && (
