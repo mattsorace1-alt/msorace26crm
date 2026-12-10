@@ -301,6 +301,7 @@ export default function TasksPage() {
                   <span style={{ width: "13px" }} />
                   <span className="flex-1 min-w-0">Task</span>
                   <span className="shrink-0" style={{ width: "11rem" }}>Contact</span>
+                  <span className="shrink-0" style={{ width: "14rem" }}>Workspace</span>
                   <span className="shrink-0" style={{ width: "9.5rem" }}>Due</span>
                   <span className="shrink-0" style={{ width: "3rem" }} />
                 </div>
@@ -315,7 +316,7 @@ export default function TasksPage() {
                       className="group bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-slate-300"
                       onClick={(e) => {
                         const target = e.target as HTMLElement;
-                        if (target.closest("input, button, a")) return;
+                        if (target.closest("input, button, a, select")) return;
                         setEditingTaskId(t._id);
                       }}
                     >
@@ -334,6 +335,9 @@ export default function TasksPage() {
                         ) : (
                           <span className="text-sm" style={{ color: "var(--text-dimmer)" }}>—</span>
                         )}
+                      </div>
+                      <div className="shrink-0 min-w-0" style={{ width: "14rem" }}>
+                        <WorkspaceMultiSelect kind="task" recordId={t._id} />
                       </div>
                       <div className="shrink-0" style={{ width: "9.5rem" }}>
                         <InlineDate value={t.due} onCommit={(due) => updateTask({ id: t._id, due: due ?? "" })} />
