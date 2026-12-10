@@ -101,20 +101,45 @@ export default function ListingsPage() {
 // Shared "pick a listing" state feeding both the buyer-activity table and
 // the BOVs list below it — same information architecture as the Contact/
 // Account detail pages' "tied to this X" sections, just scoped to one
-// selected listing instead of a whole record.
+// selected listing instead of a whole record. The Workspace dropdown next
+// to it is an alternate way into the same kind of view — instead of "who's
+// shown interest in this one property," it's "everyone pinned to this
+// workspace" — so picking one clears the other rather than trying to
+// combine two different scopes into a single list.
 function ListingDetailSection({ deals }: { deals: any[] }) {
+  const workspaces = useQuery(api.workspaces.list);
   const [dealId, setDealId] = useState<Id<"deals"> | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<Id<"workspaces"> | null>(null);
 
   return (
     <div>
-      <div className="max-w-md mb-4">
-        <label className="field-label">Listing</label>
-        <select className="input" value={dealId ?? ""} onChange={(e) => setDealId((e.target.value || null) as Id<"deals"> | null)}>
-          <option value="">— select a listing —</option>
-          {deals.map((d) => (
-            <option key={d._id} value={d._id}>{dealTitle(d)} - {d.address}</option>
-          ))}
-        </select>
+      <div className="flex flex-wrap gap-4 mb-4">
+        <div className="max-w-md flex-1" style={{ minWidth: 220 }}>
+          <label className="field-label">Listing</label>
+          <select
+            className="input"
+            value={dealId ?? ""}
+            onChange={(e) => { setDealId((e.target.value || null) as Id<"deals"> | null); setWorkspaceId(null); }}
+          >
+            <option value="">— select a listing —</option>
+            {deals.map((d) => (
+              <option key={d._id} value={d._id}>{dealTitle(d)} - {d.address}</option>
+            ))}
+          </select>
+        </div>
+        <div className="max-w-md flex-1" style={{ minWidth: 220 }}>
+          <label className="field-label">Workspace</label>
+          <select
+            className="input"
+            value={workspaceId ?? ""}
+            onChange={(e) => { setWorkspaceId((e.target.value || null) as Id<"workspaces"> | null); setDealId(null); }}
+          >
+            <option value="">— select a workspace —</option>
+            {(workspaces ?? []).map((ws) => (
+              <option key={ws._id} value={ws._id}>{ws.name}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {dealId && (
@@ -123,6 +148,82 @@ function ListingDetailSection({ deals }: { deals: any[] }) {
           <BuyerActivitySection dealId={dealId} />
         </>
       )}
+
+      {workspaceId && <WorkspaceContactsSection workspaceId={workspaceId} />}
+    </div>
+  );
+}
+
+// The Workspace-picker counterpart to BuyerActivitySection below — same
+// table shape, but the membership comes from the workspace's own pinned
+// contacts rather than listingActivity rows for one deal, so there's no
+// per-listing Interest Level or "remove from listing" column here.
+function WorkspaceContactsSection({ workspaceId }: { workspaceId: Id<"workspaces"> }) {
+  const workspaces = useQuery(api.workspaces.list);
+  const allContacts = useQuery(api.contacts.list);
+  const updateContact = useMutation(api.contacts.update);
+  const setType = useMutation(api.contacts.setType);
+  const tagOptions = useMasterList("tags", DEFAULT_TAGS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(
+    "listings-workspace-contacts",
+    [182, 182, 156, 156, 247, 143, 156, 143, 143]
+  );
+
+  const workspace = (workspaces ?? []).find((w) => w._id === workspaceId);
+  const pinnedIds = new Set(workspace?.pinnedContactIds ?? []);
+  const rows = (allContacts ?? []).filter((c) => pinnedIds.has(c._id));
+
+  return (
+    <div>
+      <h2 className="text-base font-semibold mb-3" style={{ color: "var(--text)" }}>Contacts pinned to this workspace</h2>
+      <div className="crm-table-wrap scrollable" ref={wrapRef}>
+        <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
+          <colgroup>
+            {colWidths.map((w, i) => <col key={i} style={{ width: `${w}${widthUnit}` }} />)}
+          </colgroup>
+          <thead>
+            <tr>
+              <ResizableTh index={0} onResizeStart={startResize}>Name</ResizableTh>
+              <ResizableTh index={1} onResizeStart={startResize}>Contact Group</ResizableTh>
+              <ResizableTh index={2} onResizeStart={startResize}>Type</ResizableTh>
+              <ResizableTh index={3} onResizeStart={startResize}>Account</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Contact Summary</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>Email</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>Mobile Phone</ResizableTh>
+              <ResizableTh index={-1}>City / State</ResizableTh>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => (
+              <tr key={c._id}>
+                <td className="font-medium">
+                  <Link href={withBack(`/contacts/${c._id}`, "/listings")} className="hover:underline" style={{ color: "var(--accent-ring)" }}>{c.name}</Link>
+                </td>
+                <td>
+                  <InlineMultiSelect values={c.tags ?? []} options={tagOptions} onCommit={(tags) => updateContact({ id: c._id, tags })} />
+                </td>
+                <td>
+                  <InlineSelect value={c.type ?? ""} options={ACCOUNT_CONTACT_TYPES} allowCreate={false} onCommit={(type) => setType({ id: c._id, type })} />
+                </td>
+                <td>
+                  {c.companyId ? (
+                    <Link href={withBack(`/companies/${c.companyId}`, "/listings")} className="hover:underline" style={{ color: "var(--text-dim)" }}>{c.companyName}</Link>
+                  ) : "—"}
+                </td>
+                <td className="text-slate-500">{c.notes || "—"}</td>
+                <td className="text-slate-500">{c.lastContacted ? new Date(c.lastContacted).toLocaleDateString() : "—"}</td>
+                <td><InlineText value={c.email ?? ""} onCommit={(email) => updateContact({ id: c._id, email })} placeholder="—" /></td>
+                <td><InlineText value={c.phone ?? ""} onCommit={(phone) => updateContact({ id: c._id, phone })} placeholder="—" /></td>
+                <td className="text-slate-500">{[c.city, c.state].filter(Boolean).join(", ") || "—"}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr><td colSpan={9}><EmptyState icon={Users} message="No contacts pinned to this workspace yet." /></td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
