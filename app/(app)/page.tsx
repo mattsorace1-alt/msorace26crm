@@ -11,7 +11,6 @@ import EditTaskModal from "@/components/EditTaskModal";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import { DEAL_STAGES, DEFAULT_TENANTS, DEFAULT_TAGS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
-import { dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace, taskMatchesWorkspace } from "@/lib/workspaceMatch";
 import { dealTitle } from "@/lib/dealDisplay";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
@@ -37,7 +36,6 @@ export default function DashboardPage() {
   const tasks = useQuery(api.tasks.list);
   const activeExchanges = useQuery(api.exchanges.list);
   const upcomingExchanges = useQuery(api.upcomingExchanges.list);
-  const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const createTask = useMutation(api.tasks.create);
   const updateTask = useMutation(api.tasks.update);
@@ -66,21 +64,22 @@ export default function DashboardPage() {
   const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
 
   // When a workspace is active, every stat/list/map layer below narrows to
-  // it — on top of whatever filters the user also has selected — rather
-  // than getting a separate "workspace mode" with its own filter logic.
+  // strictly what's pinned to it — on top of whatever filters the user also
+  // has selected — rather than a fuzzy text/tenant/state match that could
+  // surface something unrelated the broker never actually added to it.
   const wsReasonByTask = new Map<string, string>();
-  const wsDeals = activeWorkspace ? (deals ?? []).filter((d) => dealMatchesWorkspace(d, activeWorkspace).matched) : (deals ?? []);
+  const wsDeals = activeWorkspace ? (deals ?? []).filter((d) => (activeWorkspace.pinnedDealIds ?? []).includes(d._id)) : (deals ?? []);
   const wsContacts = activeWorkspace
-    ? (contacts ?? []).filter((c) => contactMatchesWorkspace(c, activeWorkspace, deals ?? [], buyerNeeds ?? []).matched)
+    ? (contacts ?? []).filter((c) => (activeWorkspace.pinnedContactIds ?? []).includes(c._id))
     : (contacts ?? []);
   const wsCompanies = activeWorkspace
-    ? (companies ?? []).filter((a) => accountMatchesWorkspace(a, activeWorkspace, deals ?? []).matched)
+    ? (companies ?? []).filter((a) => (activeWorkspace.pinnedAccountIds ?? []).includes(a._id))
     : (companies ?? []);
   const wsTasks = activeWorkspace
     ? (tasks ?? []).filter((t) => {
-        const result = taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []);
-        if (result.matched) wsReasonByTask.set(t._id, result.reasons[0]);
-        return result.matched;
+        const pinned = (activeWorkspace.pinnedTaskIds ?? []).includes(t._id);
+        if (pinned) wsReasonByTask.set(t._id, "Pinned");
+        return pinned;
       })
     : (tasks ?? []);
 

@@ -16,7 +16,6 @@ import { useMasterList } from "@/lib/useMasterList";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useRouter } from "next/navigation";
 import { downloadCSV } from "@/lib/csvExport";
-import { contactMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
@@ -40,8 +39,6 @@ export default function ContactsPage() {
   const router = useRouter();
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
-  const deals = useQuery(api.deals.list);
-  const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const duplicateContactIds = useDuplicateContactIds();
   const createContact = useMutation(api.contacts.create);
@@ -209,9 +206,12 @@ export default function ContactsPage() {
     // one of the checked groups, not all of them.
     if (tagFilter.length && !(c.tags ?? []).some((t) => tagFilter.includes(t))) return false;
     if (activeWorkspace) {
-      const result = contactMatchesWorkspace(c, activeWorkspace, deals ?? [], buyerNeeds ?? []);
-      if (!result.matched) return false;
-      wsReasonByContact.set(c._id, result.reasons[0]);
+      // Strictly pinned-only while a workspace is active — the fuzzy
+      // tenant/state/text matching (contactMatchesWorkspace) is only used
+      // to build the rule's preview counts on the Workspaces page itself,
+      // never to silently surface unrelated contacts here.
+      if (!(activeWorkspace.pinnedContactIds ?? []).includes(c._id)) return false;
+      wsReasonByContact.set(c._id, "Pinned");
     }
     return [c.name, c.companyName, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
   });

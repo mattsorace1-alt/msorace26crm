@@ -13,7 +13,6 @@ import { InlineText } from "@/components/InlineEdit";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { US_STATES } from "@/lib/constants";
 import { useRouter } from "next/navigation";
-import { accountMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import DuplicateBadge from "@/components/DuplicateBadge";
@@ -30,7 +29,6 @@ export default function CompaniesPage() {
   const router = useRouter();
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("companies", COMPANIES_COL_DEFAULTS);
   const companies = useQuery(api.accounts.list);
-  const deals = useQuery(api.deals.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const duplicateAccountIds = useDuplicateAccountIds();
   const createCompany = useMutation(api.accounts.create);
@@ -65,9 +63,9 @@ export default function CompaniesPage() {
   const wsReasonByAccount = new Map<string, string>();
   const filtered = (companies ?? []).filter((c) => {
     if (activeWorkspace) {
-      const result = accountMatchesWorkspace(c, activeWorkspace, deals ?? []);
-      if (!result.matched) return false;
-      wsReasonByAccount.set(c._id, result.reasons[0]);
+      // Strictly pinned-only while a workspace is active — see contacts/page.tsx.
+      if (!(activeWorkspace.pinnedAccountIds ?? []).includes(c._id)) return false;
+      wsReasonByAccount.set(c._id, "Pinned");
     }
     return [c.name, c.city, c.state].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
   });

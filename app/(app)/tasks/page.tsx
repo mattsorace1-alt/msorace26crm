@@ -12,7 +12,6 @@ import EntityCombobox from "@/components/EntityCombobox";
 import { InlineDate } from "@/components/InlineEdit";
 import EditTaskModal from "@/components/EditTaskModal";
 import { TASK_PRIORITIES } from "@/lib/constants";
-import { taskMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import MatchReasonTag from "@/components/MatchReasonTag";
@@ -56,7 +55,6 @@ export default function TasksPage() {
   const deals = useQuery(api.deals.list);
   const contacts = useQuery(api.contacts.list);
   const companies = useQuery(api.accounts.list);
-  const buyerNeeds = useQuery(api.buyerNeeds.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const createTask = useMutation(api.tasks.create);
   const updateTask = useMutation(api.tasks.update);
@@ -107,11 +105,12 @@ export default function TasksPage() {
   }
 
   const wsReasonByTask = new Map<string, string>();
-  const wsFilter = (t: { _id: string; desc?: string; notes?: string; contactId?: string; dealId?: string; accountId?: string }) => {
+  // Strictly pinned-only while a workspace is active — see contacts/page.tsx.
+  const wsFilter = (t: { _id: Id<"tasks"> }) => {
     if (!activeWorkspace) return true;
-    const result = taskMatchesWorkspace(t, activeWorkspace, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []);
-    if (result.matched) wsReasonByTask.set(t._id, result.reasons[0]);
-    return result.matched;
+    const pinned = (activeWorkspace.pinnedTaskIds ?? []).includes(t._id);
+    if (pinned) wsReasonByTask.set(t._id, "Pinned");
+    return pinned;
   };
 
   // A site flagged off the map (lat/lng set, no address field of its own —

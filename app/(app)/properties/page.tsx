@@ -26,7 +26,6 @@ import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { geocodeCityState } from "@/lib/geocode";
 import { downloadCSV } from "@/lib/csvExport";
 import { recordVisit } from "@/lib/recentlyViewed";
-import { dealMatchesWorkspace } from "@/lib/workspaceMatch";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
@@ -76,11 +75,11 @@ export default function PropertiesPage() {
       .filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
     const matchesStage = stageFilter.length === 0 || stageFilter.includes(d.stage);
     const matchesSubtype = subtypeFilter.length === 0 || subtypeFilter.includes(d.subtype ?? "");
+    // Strictly pinned-only while a workspace is active — see contacts/page.tsx.
     let matchesWorkspace = true;
     if (activeWorkspace) {
-      const result = dealMatchesWorkspace(d, activeWorkspace);
-      matchesWorkspace = result.matched;
-      if (result.matched) wsReasonByDeal.set(d._id, result.reasons[0]);
+      matchesWorkspace = (activeWorkspace.pinnedDealIds ?? []).includes(d._id);
+      if (matchesWorkspace) wsReasonByDeal.set(d._id, "Pinned");
     }
     return matchesSearch && matchesStage && matchesSubtype && matchesWorkspace;
   });
