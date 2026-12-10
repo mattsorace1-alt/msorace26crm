@@ -36,9 +36,9 @@ import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import BulkPinBar from "@/components/BulkPinBar";
 import EmptyState from "@/components/EmptyState";
-import { Building2 } from "lucide-react";
+import { Building2, MapPin } from "lucide-react";
 
-const PROPERTIES_COL_DEFAULTS = [20, 234, 130, 130, 208, 130, 130, 130, 150, 130, 1];
+const PROPERTIES_COL_DEFAULTS = [20, 40, 234, 130, 130, 208, 130, 130, 130, 150, 130, 1];
 
 export default function PropertiesPage() {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("properties", PROPERTIES_COL_DEFAULTS);
@@ -164,15 +164,16 @@ export default function PropertiesPage() {
                   }}
                 />
               </ResizableTh>
-              <ResizableTh index={1} onResizeStart={startResize}>Property</ResizableTh>
-              <ResizableTh index={2} onResizeStart={startResize}>City / State</ResizableTh>
-              <ResizableTh index={3} onResizeStart={startResize}>Tenant</ResizableTh>
-              <ResizableTh index={4} onResizeStart={startResize}>Property Description</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>Type</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>Subtype</ResizableTh>
-              <ResizableTh index={7} onResizeStart={startResize}>Contact</ResizableTh>
-              <ResizableTh index={8} onResizeStart={startResize}>Workspaces</ResizableTh>
-              <ResizableTh index={9} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}></ResizableTh>
+              <ResizableTh index={2} onResizeStart={startResize}>Property</ResizableTh>
+              <ResizableTh index={3} onResizeStart={startResize}>City / State</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Tenant</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Property Description</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>Type</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>Subtype</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>Contact</ResizableTh>
+              <ResizableTh index={9} onResizeStart={startResize}>Workspaces</ResizableTh>
+              <ResizableTh index={10} onResizeStart={startResize}>Last Contacted</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
@@ -181,6 +182,27 @@ export default function PropertiesPage() {
               <tr key={d._id} className="group">
                 <td>
                   <input type="checkbox" checked={selected.has(d._id)} onChange={() => toggleSelect(d._id)} />
+                </td>
+                <td>
+                  {(() => {
+                    const mapsQuery =
+                      d.lat != null && d.lng != null
+                        ? `${d.lat},${d.lng}`
+                        : [d.address, d.city, d.state].filter(Boolean).join(", ");
+                    if (!mapsQuery) return null;
+                    return (
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="View on Google Maps"
+                        className="inline-flex items-center justify-center"
+                        style={{ color: "var(--text-dimmer)" }}
+                      >
+                        <MapPin size={15} />
+                      </a>
+                    );
+                  })()}
                 </td>
                 <td>
                   <Link href={`/properties?edit=${d._id}`} className="font-semibold hover:underline block" style={{ color: "var(--text)" }}>
@@ -228,7 +250,7 @@ export default function PropertiesPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={11}><EmptyState icon={Building2} message="No properties yet." /></td></tr>
+              <tr><td colSpan={12}><EmptyState icon={Building2} message="No properties yet." /></td></tr>
             )}
           </tbody>
         </table>
