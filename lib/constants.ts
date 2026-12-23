@@ -195,5 +195,6 @@ export const DEFAULT_TENANTS = [
   "Cook Out","El Pollo Loco","Del Taco",
   "Frito-Lay","CareNow","Christian Brothers Automotive","Taco Bueno","Costco","Walmart","Driven Brands",
   "City Barbeque","Dash In","Big Dan's Car Wash","Patient First","National Tire & Battery (NTB)",
-  "Penn Medicine","PureCycle"
+  "Penn Medicine","PureCycle","Hannaford","HomeGoods","ShopRite","HTeaO","Swig","Habit Burger",
+  "Express Oil Change & Tire Engineers","Gateway Supply"
 ];
