@@ -37,6 +37,7 @@ export default function ContactDetailPage() {
 
   const contact = useQuery(api.contacts.get, { id });
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
+  const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const updateContact = useMutation(api.contacts.update);
   const setType = useMutation(api.contacts.setType);
   const setContactCoords = useMutation(api.contacts.setCoords);
@@ -252,6 +253,16 @@ export default function ContactDetailPage() {
           defaultValue={contact.notes ?? ""}
           onBlur={(e) => updateContact({ id, notes: e.target.value })}
           placeholder="Click to add a summary"
+        />
+      </div>
+
+      <div className="detail-section">
+        <div className="detail-section-title">Tenants this developer builds for</div>
+        <InlineMultiSelect
+          values={contact.developerTenants ?? []}
+          options={tenantOptions}
+          onCommit={(developerTenants) => updateContact({ id, developerTenants })}
+          renderLabel="No tenants selected — click to add"
         />
       </div>
 

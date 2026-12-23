@@ -94,6 +94,7 @@ export const update = mutation({
     state: v.optional(v.string()),
     zip: v.optional(v.string()),
     notes: v.optional(v.string()),
+    developerTenants: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { id, ...rest }) => {
     // If the account is changing, re-sync the cached company label + type

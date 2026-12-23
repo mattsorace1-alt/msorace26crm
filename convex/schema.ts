@@ -48,6 +48,9 @@ export default defineSchema({
     notes: v.optional(v.string()), // Contact Summary
     notesLog: v.optional(v.array(noteEntry)),
     activityLog: v.optional(v.array(activityEntry)),
+    // Which tenants this contact (as a developer) builds for — independent
+    // of Account/Contact Type, so it's not locked to only "Developer" rows.
+    developerTenants: v.optional(v.array(v.string())),
     createdAt: v.string(),
   })
     .index("by_company", ["companyId"])
