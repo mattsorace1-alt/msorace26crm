@@ -185,7 +185,7 @@ export default function ContactDetailPage() {
             <div className="flex items-center gap-2">
               {contact.companyId ? (
                 <Link
-                  href={withBack(`/companies/${contact.companyId}`, here, "Contacts")}
+                  href={withBack(`/companies/${contact.companyId}`, here, `Contacts - ${contact.name}`)}
                   className="hover:underline"
                   style={{ color: "var(--accent-ring)" }}
                 >

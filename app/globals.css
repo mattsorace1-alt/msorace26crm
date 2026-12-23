@@ -419,8 +419,11 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
      backdrop, where it needs to read unmistakably as "dimmed," not just
      a faint tint blending into the rest of the warm palette. */
   background: rgba(20, 14, 8, 0.45);
-  backdrop-filter: blur(6px);
+  /* Vendor-prefixed first, standard last — the production build's CSS
+     minifier was dropping the unprefixed declaration when it came first,
+     silently leaving Chrome with no backdrop-filter at all. */
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-start;
   justify-content: center;
