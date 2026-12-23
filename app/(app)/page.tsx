@@ -59,7 +59,23 @@ export default function DashboardPage() {
   const [tenantFilter, setTenantFilter] = useState<string[]>([]);
   const [propSearch, setPropSearch] = useState("");
   const [contactSearch, setContactSearch] = useState("");
-  const [groupFilter, setGroupFilter] = useState<string[]>([]);
+  // Persisted in sessionStorage, same as the Contacts page's own tag
+  // filter — clicking a contact pin/link off the dashboard is a full
+  // route unmount, so plain component state would reset on the way back.
+  const [groupFilter, setGroupFilter] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = sessionStorage.getItem("dashboardGroupFilter");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("dashboardGroupFilter", JSON.stringify(groupFilter));
+    } catch {}
+  }, [groupFilter]);
   const [showAllDue, setShowAllDue] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
 
