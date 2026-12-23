@@ -201,5 +201,5 @@ export const DEFAULT_TENANTS = [
   "Supercuts","Staples","Modell's","Bed Bath & Beyond","AC Moore","Bealls","Red Robin","BB&T Bank",
   "Citibank","PDQ","Vitamin Shoppe","Tide Cleaners","The Fresh Market","WellStreet Urgent Care",
   "Teriyaki Madness","Kay Jewelers","Heartland Dental","Piedmont Urgent Care","Athletico Physical Therapy",
-  "Moe's Southwest Grill","Chicken Salad Chick"
+  "Moe's Southwest Grill","Chicken Salad Chick","Blaze Pizza"
 ];
