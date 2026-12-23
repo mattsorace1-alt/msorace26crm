@@ -192,5 +192,8 @@ export const DEFAULT_TENANTS = [
   "Navy Federal Credit Union","Orangetheory","Academy Sports","AMC","Portillo's","Sweetgreen","CAVA",
   "Tropical Smoothie Cafe","Smoothie King","Golden Corral","Ruth's Chris","BJ's Restaurant & Brewhouse",
   "Cheddar's Scratch Kitchen","Logan's Roadhouse","Freddy's Frozen Custard & Steakburgers","Steak 'n Shake",
-  "Cook Out","El Pollo Loco","Del Taco"
+  "Cook Out","El Pollo Loco","Del Taco",
+  "Frito-Lay","CareNow","Christian Brothers Automotive","Taco Bueno","Costco","Walmart","Driven Brands",
+  "City Barbeque","Dash In","Big Dan's Car Wash","Patient First","National Tire & Battery (NTB)",
+  "Penn Medicine","PureCycle"
 ];
