@@ -147,7 +147,7 @@ export default function CompanyDetailPage() {
       <div className="space-y-1.5 mb-6">
         {(contacts ?? []).length === 0 && <p className="text-sm text-slate-400">No contacts linked yet.</p>}
         {(contacts ?? []).map((c) => (
-          <Link key={c._id} href={withBack(`/contacts/${c._id}`, here, account.name)} className="block panel p-3 hover:bg-slate-50">
+          <Link key={c._id} href={withBack(`/contacts/${c._id}`, here, "Companies")} className="block panel p-3 hover:bg-slate-50">
             <span className="font-medium text-sm">{c.name}</span>
             {c.type && <span className="pill pill-slate ml-2">{c.type}</span>}
           </Link>
