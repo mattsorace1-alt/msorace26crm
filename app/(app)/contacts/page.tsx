@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -56,7 +56,23 @@ export default function ContactsPage() {
 
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("contacts", CONTACTS_COL_DEFAULTS);
   const [search, setSearch] = useState("");
-  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  // Persisted in sessionStorage (not just component state) so navigating
+  // into a contact's detail page and back doesn't lose the selection —
+  // that route is a full page unmount/remount, not an in-place modal.
+  const [tagFilter, setTagFilter] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = sessionStorage.getItem("contactsTagFilter");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("contactsTagFilter", JSON.stringify(tagFilter));
+    } catch {}
+  }, [tagFilter]);
   const [delContact, setDelContact] = useState<{ id: Id<"contacts">; name: string } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   function toggleSelect(id: string) {

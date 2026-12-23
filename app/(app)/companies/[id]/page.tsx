@@ -56,10 +56,10 @@ export default function CompanyDetailPage() {
 
   return (
     <div className="detail-overlay" onClick={(e) => { if (e.target === e.currentTarget) router.back(); }}>
+      <div className="detail-card detail-card-tall">
       <Suspense fallback={null}>
         <BackLink />
       </Suspense>
-      <div className="detail-card detail-card-tall">
       <div className="flex items-start justify-between mb-6 flex-shrink-0">
         <div>
           <h1 className="page-title">{account.name}</h1>

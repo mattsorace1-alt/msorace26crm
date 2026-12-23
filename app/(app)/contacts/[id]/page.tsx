@@ -137,10 +137,10 @@ export default function ContactDetailPage() {
 
   return (
     <div className="detail-overlay" onClick={(e) => { if (e.target === e.currentTarget) router.back(); }}>
+      <div className="detail-card detail-card-wide detail-card-tall">
       <Suspense fallback={null}>
         <BackLink />
       </Suspense>
-      <div className="detail-card detail-card-wide detail-card-tall">
       <div className="flex items-start justify-between mb-4">
         <div>
           <h1 className="page-title">{contact.name}</h1>
@@ -185,7 +185,7 @@ export default function ContactDetailPage() {
             <div className="flex items-center gap-2">
               {contact.companyId ? (
                 <Link
-                  href={withBack(`/companies/${contact.companyId}`, here, contact.name)}
+                  href={withBack(`/companies/${contact.companyId}`, here, "Contacts")}
                   className="hover:underline"
                   style={{ color: "var(--accent-ring)" }}
                 >
