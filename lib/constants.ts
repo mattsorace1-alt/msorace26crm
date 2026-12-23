@@ -196,5 +196,6 @@ export const DEFAULT_TENANTS = [
   "Frito-Lay","CareNow","Christian Brothers Automotive","Taco Bueno","Costco","Walmart","Driven Brands",
   "City Barbeque","Dash In","Big Dan's Car Wash","Patient First","National Tire & Battery (NTB)",
   "Penn Medicine","PureCycle","Hannaford","HomeGoods","ShopRite","HTeaO","Swig","Habit Burger",
-  "Express Oil Change & Tire Engineers","Gateway Supply"
+  "Express Oil Change & Tire Engineers","Gateway Supply","Prisma Health","Caribou Coffee","Slim Chickens",
+  "Stanton Optical"
 ];
