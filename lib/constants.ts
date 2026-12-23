@@ -197,5 +197,9 @@ export const DEFAULT_TENANTS = [
   "City Barbeque","Dash In","Big Dan's Car Wash","Patient First","National Tire & Battery (NTB)",
   "Penn Medicine","PureCycle","Hannaford","HomeGoods","ShopRite","HTeaO","Swig","Habit Burger",
   "Express Oil Change & Tire Engineers","Gateway Supply","Prisma Health","Caribou Coffee","Slim Chickens",
-  "Stanton Optical"
+  "Stanton Optical","McAllister's Deli","Splash in Car Wash","Zoe's Kitchen","GEICO","HomeSense","USPS",
+  "Supercuts","Staples","Modell's","Bed Bath & Beyond","AC Moore","Bealls","Red Robin","BB&T Bank",
+  "Citibank","PDQ","Vitamin Shoppe","Tide Cleaners","The Fresh Market","WellStreet Urgent Care",
+  "Teriyaki Madness","Kay Jewelers","Heartland Dental","Piedmont Urgent Care","Athletico Physical Therapy",
+  "Moe's Southwest Grill","Chicken Salad Chick"
 ];
