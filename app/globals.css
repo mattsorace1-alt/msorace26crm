@@ -1,54 +1,59 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #F8F9FA;
+  --bg: #F6F0E4;
   --panel: #FFFFFF;
-  --panel-2: #F1F3F5;
-  --text: #111827;
-  --text-dim: #4B5563;
-  --text-dimmer: #9CA3AF;
-  --border: #E5E7EB;
-  --border-soft: #F3F4F6;
-  --sidebar-bg: #111827;
-  --sidebar-bg-2: #1F2937;
-  --sidebar-border: rgba(255,255,255,0.08);
-  --sidebar-text: #F9FAFB;
-  --sidebar-text-dim: #9CA3AF;
-  --accent: #2563EB;
-  --accent-rgb: 37, 99, 235;
-  --accent-mint: #60A5FA;
+  --panel-2: #F1E9D8;
+  --text: #241D14;
+  --text-dim: #5A4A33;
+  --text-dimmer: #8F8066;
+  --border: #DDCFAE;
+  --border-soft: #E8DCC0;
+  --sidebar-bg: #0B3B37;
+  --sidebar-bg-2: #0E4A44;
+  --sidebar-border: rgba(255,255,255,0.10);
+  --sidebar-text: #E4F3EF;
+  --sidebar-text-dim: #9FC2BB;
+  --accent: #0B3B37;
+  --accent-rgb: 11, 59, 55;
+  --accent-mint: #7FE6CE;
+  /* The accent used as text/borders needs to stay readable against
+     whatever the current surface is — deep green text reads fine on a
+     light surface but disappears on a dark one, so this (unlike --accent
+     itself, which only ever fills behind white button text) swaps to the
+     mint in dark mode. See the dark-theme blocks below. */
   --accent-ring: var(--accent);
-  --shadow-tint: 0, 0, 0;
+  --shadow-tint: 45, 32, 14;
   --sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0F172A;
-    --panel: #1E293B;
-    --panel-2: #334155;
-    --text: #F1F5F9;
-    --text-dim: #CBD5E1;
-    --text-dimmer: #94A3B8;
-    --border: #334155;
-    --border-soft: #1E293B;
+    --bg: #17120D;
+    --panel: #221B14;
+    --panel-2: #2B2219;
+    --text: #F3ECE0;
+    --text-dim: #CBBEA8;
+    --text-dimmer: #9C8F78;
+    --border: #463A2B;
+    --border-soft: #352B20;
     --accent-ring: var(--accent-mint);
-    --accent-rgb: 96, 165, 250;
+    --accent-rgb: 127, 230, 206;
     --shadow-tint: 0, 0, 0;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #0F172A;
-  --panel: #1E293B;
-  --panel-2: #334155;
-  --text: #F1F5F9;
-  --text-dim: #CBD5E1;
-  --text-dimmer: #94A3B8;
-  --border: #334155;
-  --border-soft: #1E293B;
+  --bg: #17120D;
+  --panel: #221B14;
+  --panel-2: #2B2219;
+  --text: #F3ECE0;
+  --text-dim: #CBBEA8;
+  --text-dimmer: #9C8F78;
+  --border: #463A2B;
+  --border-soft: #352B20;
   --accent-ring: var(--accent-mint);
-  --accent-rgb: 96, 165, 250;
+  --accent-rgb: 127, 230, 206;
   --shadow-tint: 0, 0, 0;
 }
 
