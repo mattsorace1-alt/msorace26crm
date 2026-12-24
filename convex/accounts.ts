@@ -74,6 +74,7 @@ export const update = mutation({
     state: v.optional(v.string()),
     summary: v.optional(v.string()),
     notes: v.optional(v.string()),
+    aiSummary: v.optional(v.string()),
   },
   handler: async (ctx, { id, ...rest }) => {
     await ctx.db.patch(id, rest);

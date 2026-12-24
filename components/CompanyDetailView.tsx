@@ -123,6 +123,22 @@ export default function CompanyDetailView() {
         </div>
       </div>
 
+      <div className="panel p-5 mb-6" style={{ borderColor: "var(--accent-ring)" }}>
+        <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-dim)" }}>
+          AI Summary
+          <span className="text-xs font-normal ml-2" style={{ color: "var(--text-dimmer)" }}>
+            Synthesized from the Account Summary, notes, its contacts' Buyer Needs, and this account's website — ask Claude to refresh it
+          </span>
+        </h2>
+        <textarea
+          className="input"
+          rows={4}
+          defaultValue={account.aiSummary ?? ""}
+          onBlur={(e) => update({ id, aiSummary: e.target.value })}
+          placeholder="No AI summary yet — ask Claude to generate one"
+        />
+      </div>
+
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-base font-semibold" style={{ color: "var(--text)" }}>Contacts at this account</h2>
         <button type="button" className="btn-text text-xs whitespace-nowrap" onClick={() => setContactPickerOpen(true)}>

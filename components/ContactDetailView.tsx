@@ -256,6 +256,22 @@ export default function ContactDetailView() {
         />
       </div>
 
+      <div className="detail-section detail-section-highlight">
+        <div className="detail-section-title">
+          AI Summary
+          <span className="text-xs font-normal ml-2" style={{ color: "var(--text-dimmer)" }}>
+            Synthesized from notes, Buyer Need, and the linked account's website — ask Claude to refresh it
+          </span>
+        </div>
+        <textarea
+          className="input"
+          rows={4}
+          defaultValue={contact.aiSummary ?? ""}
+          onBlur={(e) => updateContact({ id, aiSummary: e.target.value })}
+          placeholder="No AI summary yet — ask Claude to generate one"
+        />
+      </div>
+
       <div className="detail-section">
         <div className="detail-section-title">Tenants this developer builds for</div>
         <InlineMultiSelect
