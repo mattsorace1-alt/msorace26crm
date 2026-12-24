@@ -7,6 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Modal from "@/components/Modal";
 import BuyerNeedsMap from "@/components/BuyerNeedsMap";
+import FilterMultiSelect from "@/components/FilterMultiSelect";
 import EntityCombobox from "@/components/EntityCombobox";
 import FullContactForm from "@/components/FullContactForm";
 import FullAccountForm from "@/components/FullAccountForm";
@@ -49,6 +50,8 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
+  const [subtypeFilter, setSubtypeFilter] = useState<string[]>([]);
 
   const contactsById = new Map((contacts ?? []).map((c) => [c._id, c]));
   const isDeveloper = (contactId?: Id<"contacts">) =>
@@ -60,7 +63,13 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const bySearch = (items ?? []).filter((b) =>
     !search.trim() || (b.buyerNeedText ?? "").toLowerCase().includes(search.trim().toLowerCase())
   );
-  const filtered = developerOnly ? bySearch.filter((b) => isDeveloper(b.buyerContactId)) : bySearch;
+  const byType = bySearch.filter(
+    (b) => typeFilter.length === 0 || (b.propertyTypes ?? []).some((t) => typeFilter.includes(t))
+  );
+  const bySubtype = byType.filter(
+    (b) => subtypeFilter.length === 0 || (b.subtypes ?? []).some((s) => subtypeFilter.includes(s))
+  );
+  const filtered = developerOnly ? bySubtype.filter((b) => isDeveloper(b.buyerContactId)) : bySubtype;
 
   const contactsWithoutNeedAll = (contacts ?? []).filter(
     (c) => !(items ?? []).some((b) => b.buyerContactId === c._id)
@@ -91,6 +100,8 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <FilterMultiSelect label="Type" values={typeFilter} options={BUYER_NEED_TYPES} onChange={setTypeFilter} />
+          <FilterMultiSelect label="Subtype" values={subtypeFilter} options={subtypeOptions} onChange={setSubtypeFilter} />
           <button
             className="btn-secondary whitespace-nowrap"
             onClick={() =>
