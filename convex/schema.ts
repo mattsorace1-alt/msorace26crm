@@ -39,7 +39,7 @@ export default defineSchema({
     phone: v.optional(v.string()), // mobile
     officePhone: v.optional(v.string()),
     website: v.optional(v.string()), // synced with linked account, see rule 8/accounts
-    linkedin: v.optional(v.string()), // synced with linked account, same pattern as website
+    linkedin: v.optional(v.string()), // this person's own LinkedIn profile — NOT synced with the account (that's the company page)
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),
@@ -68,7 +68,7 @@ export default defineSchema({
     type: v.optional(v.string()), // read-only in UI, set from Contact side
     phone: v.optional(v.string()),
     website: v.optional(v.string()),
-    linkedin: v.optional(v.string()), // company LinkedIn page URL
+    linkedin: v.optional(v.string()), // the company's own LinkedIn page — NOT synced with its contacts' personal profiles
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),

@@ -108,16 +108,14 @@ export const update = mutation({
       await ctx.db.patch(id, rest);
     }
 
-    // Website and LinkedIn sync bidirectionally with the linked account,
-    // same pattern as type/setType — push this edit up to the account.
-    if (rest.website !== undefined || rest.linkedin !== undefined) {
+    // Website syncs bidirectionally with the linked account, same pattern
+    // as type/setType — push this edit up to the account. LinkedIn does
+    // NOT sync: the account's LinkedIn is the company page, the contact's
+    // is that person's own profile — two different URLs by design, not a
+    // cached duplicate like website/type/company name.
+    if (rest.website !== undefined) {
       const contact = await ctx.db.get(id);
-      if (contact?.companyId) {
-        const patch: { website?: string; linkedin?: string } = {};
-        if (rest.website !== undefined) patch.website = rest.website;
-        if (rest.linkedin !== undefined) patch.linkedin = rest.linkedin;
-        await ctx.db.patch(contact.companyId, patch);
-      }
+      if (contact?.companyId) await ctx.db.patch(contact.companyId, { website: rest.website });
     }
   },
 });
