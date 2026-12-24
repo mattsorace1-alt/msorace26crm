@@ -15,12 +15,16 @@ const GEO_URL = "/us-states-10m.json";
 // "National" buyer need expands to every state, so it always matches
 // whatever is selected without any special-casing here.
 export default function BuyerNeedsMap({
-  items, label, selectedStates, onToggleState,
+  items, label, selectedStates, onToggleState, noMargin = false,
 }: {
   items: { geography?: string[] }[];
   label: string;
   selectedStates: string[];
   onToggleState: (abbr: string) => void;
+  // Set when a parent already provides its own bottom margin (e.g.
+  // wrapping this in a flex row alongside the tenant logo wall) so the
+  // two don't stack an extra gap on top of each other.
+  noMargin?: boolean;
 }) {
   const [hover, setHover] = useState<string | null>(null);
 
@@ -46,7 +50,7 @@ export default function BuyerNeedsMap({
   }
 
   return (
-    <div className="card mb-6" style={{ padding: "0.75rem 1rem" }}>
+    <div className={`card${noMargin ? "" : " mb-6"}`} style={{ padding: "0.75rem 1rem", height: "100%" }}>
       <div className="flex items-start justify-between mb-2 gap-4">
         <p className="text-sm font-medium" style={{ color: "var(--text-dim)" }}>
           {label}

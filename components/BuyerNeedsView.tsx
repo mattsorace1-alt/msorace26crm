@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 // rather than chase sub-pixel float rounding.
 const BuyerNeedsMap = dynamic(() => import("@/components/BuyerNeedsMap"), { ssr: false });
 import ContactDetailView from "@/components/ContactDetailView";
+import TenantLogos from "@/components/TenantLogos";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import EntityCombobox from "@/components/EntityCombobox";
 import FullContactForm from "@/components/FullContactForm";
@@ -68,6 +69,11 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const [selectedStates, setSelectedStates] = useState<string[]>([]);
   const toggleState = (abbr: string) =>
     setSelectedStates((v) => (v.includes(abbr) ? v.filter((x) => x !== abbr) : [...v, abbr]));
+  // Shared by the Tenant filter dropdown and clicking a logo tile directly
+  // — same toggle-into-tenantFilter behavior either way, same as clicking
+  // a state toggles it into selectedStates.
+  const toggleTenant = (tenant: string) =>
+    setTenantFilter((v) => (v.includes(tenant) ? v.filter((x) => x !== tenant) : [...v, tenant]));
 
   const contactsById = new Map((contacts ?? []).map((c) => [c._id, c]));
   const isDeveloper = (contactId?: Id<"contacts">) =>
@@ -107,18 +113,23 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const bySubtype = byType.filter(
     (b) => subtypeFilter.length === 0 || (b.subtypes ?? []).some((s) => subtypeFilter.includes(s))
   );
+  // Developer-ness is independent of the Tenant filter, so this stays the
+  // logo wall's candidate pool even once some tenants are selected — the
+  // wall needs every clickable option to stay visible to multi-select
+  // more of them, the same way the map keeps shading every state instead
+  // of fading out the ones not yet clicked.
+  const developerFiltered = developerOnly
+    ? bySubtype.filter((b) => isDeveloper(b.buyerContactId))
+    : bySubtype.filter((b) => !isDeveloperOnly(b.buyerContactId));
   // Tenant lives on the contact (developerTenants), not the buyer need
   // record itself — only meaningful on the developer-only view, but safe
   // to apply unconditionally since tenantFilter stays empty elsewhere.
-  const byTenant = bySubtype.filter(
-    (b) => tenantFilter.length === 0 || tenantsFor(b.buyerContactId).some((t) => tenantFilter.includes(t))
-  );
   // What the map shades — intentionally NOT narrowed by the state click-
   // filter below, so clicking one state doesn't fade the others and make
   // a second state hard to find and click.
-  const mapItems = developerOnly
-    ? byTenant.filter((b) => isDeveloper(b.buyerContactId))
-    : byTenant.filter((b) => !isDeveloperOnly(b.buyerContactId));
+  const mapItems = tenantFilter.length === 0
+    ? developerFiltered
+    : developerFiltered.filter((b) => tenantsFor(b.buyerContactId).some((t) => tenantFilter.includes(t)));
   // A buyer need matches the state filter if ANY of its geography entries
   // (expanded — a region or "National" covers every state it contains)
   // overlaps ANY selected state — so a "National" need always matches,
@@ -128,6 +139,18 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
     : mapItems.filter((b) =>
         (b.geography ?? []).some((g) => expandGeographyEntry(g).some((s) => selectedStates.includes(s)))
       );
+  // The tenant logo wall's candidate set tracks search/Type/Subtype/state
+  // (like the table) but deliberately skips the Tenant filter itself —
+  // every logo stays visible and clickable so multiple can be selected
+  // one at a time, with TenantLogos highlighting which are currently in
+  // tenantFilter. Selecting one still narrows the table/map above via
+  // mapItems/filtered, same as before.
+  const logoCandidates = selectedStates.length === 0
+    ? developerFiltered
+    : developerFiltered.filter((b) =>
+        (b.geography ?? []).some((g) => expandGeographyEntry(g).some((s) => selectedStates.includes(s)))
+      );
+  const logoTenants = Array.from(new Set(logoCandidates.flatMap((b) => tenantsFor(b.buyerContactId)))).sort();
 
   const contactsWithoutNeedAll = (contacts ?? []).filter(
     (c) => !(items ?? []).some((b) => b.buyerContactId === c._id)
@@ -188,12 +211,27 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
         </div>
       </div>
 
-      <BuyerNeedsMap
-        items={mapItems}
-        label={developerOnly ? "Where developers are building" : "Where buyers are buying"}
-        selectedStates={selectedStates}
-        onToggleState={toggleState}
-      />
+      {developerOnly ? (
+        <div className="flex gap-4 items-stretch mb-6">
+          <div className="flex-1 min-w-0">
+            <BuyerNeedsMap
+              items={mapItems}
+              label="Where developers are building"
+              selectedStates={selectedStates}
+              onToggleState={toggleState}
+              noMargin
+            />
+          </div>
+          <TenantLogos tenants={logoTenants} selected={tenantFilter} onToggle={toggleTenant} />
+        </div>
+      ) : (
+        <BuyerNeedsMap
+          items={mapItems}
+          label="Where buyers are buying"
+          selectedStates={selectedStates}
+          onToggleState={toggleState}
+        />
+      )}
 
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
