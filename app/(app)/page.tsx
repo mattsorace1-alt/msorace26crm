@@ -5,7 +5,7 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Modal from "@/components/Modal";
 import EditTaskModal from "@/components/EditTaskModal";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
@@ -62,16 +62,22 @@ export default function DashboardPage() {
   // Persisted in sessionStorage, same as the Contacts page's own tag
   // filter — clicking a contact pin/link off the dashboard is a full
   // route unmount, so plain component state would reset on the way back.
-  const [groupFilter, setGroupFilter] = useState<string[]>(() => {
-    if (typeof window === "undefined") return [];
+  // Read in an effect, not the useState initializer — the initializer also
+  // runs during SSR (no sessionStorage there), which caused a
+  // server/client hydration mismatch whenever a filter was selected.
+  const [groupFilter, setGroupFilter] = useState<string[]>([]);
+  const skipNextGroupFilterWrite = useRef(true);
+  useEffect(() => {
     try {
       const raw = sessionStorage.getItem("dashboardGroupFilter");
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+      if (raw) setGroupFilter(JSON.parse(raw));
+    } catch {}
+  }, []);
   useEffect(() => {
+    if (skipNextGroupFilterWrite.current) {
+      skipNextGroupFilterWrite.current = false;
+      return;
+    }
     try {
       sessionStorage.setItem("dashboardGroupFilter", JSON.stringify(groupFilter));
     } catch {}

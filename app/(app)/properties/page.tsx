@@ -574,7 +574,7 @@ function EditPropertyPanel() {
   }
 
   return (
-    <Modal open={true} onClose={close} title={`${dealTitle(deal)} - ${deal.address}`} xl>
+    <Modal open={true} onClose={close} title={`${dealTitle(deal)} - ${deal.address}`} xl blurBackdrop>
       <div className="space-y-4 form-fields">
         <div className="flex items-center gap-2">
           <PinToWorkspace kind="deal" recordId={editId} />

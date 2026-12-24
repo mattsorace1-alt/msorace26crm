@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -59,16 +59,23 @@ export default function ContactsPage() {
   // Persisted in sessionStorage (not just component state) so navigating
   // into a contact's detail page and back doesn't lose the selection —
   // that route is a full page unmount/remount, not an in-place modal.
-  const [tagFilter, setTagFilter] = useState<string[]>(() => {
-    if (typeof window === "undefined") return [];
+  // Reading sessionStorage happens in an effect (not the useState
+  // initializer) since the initializer also runs during SSR, where there's
+  // no sessionStorage — reading it there caused a server/client hydration
+  // mismatch whenever a filter was already selected.
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const skipNextTagFilterWrite = useRef(true);
+  useEffect(() => {
     try {
       const raw = sessionStorage.getItem("contactsTagFilter");
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+      if (raw) setTagFilter(JSON.parse(raw));
+    } catch {}
+  }, []);
   useEffect(() => {
+    if (skipNextTagFilterWrite.current) {
+      skipNextTagFilterWrite.current = false;
+      return;
+    }
     try {
       sessionStorage.setItem("contactsTagFilter", JSON.stringify(tagFilter));
     } catch {}
