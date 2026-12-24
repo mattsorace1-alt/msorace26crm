@@ -24,6 +24,7 @@ export default function ManageListsPage() {
   const renameValue = useMutation(api.lists.renameListValue);
 
   const [newValue, setNewValue] = useState("");
+  const [addError, setAddError] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const impact = useQuery(api.lists.listValueImpact, pendingDelete ? { name: tab, value: pendingDelete } : "skip");
   const [editingValue, setEditingValue] = useState<string | null>(null);
@@ -31,6 +32,12 @@ export default function ManageListsPage() {
   const editImpact = useQuery(api.lists.listValueImpact, editingValue ? { name: tab, value: editingValue } : "skip");
 
   const values = lists?.[tab] ?? [];
+  // Narrows the list below live as you type in the Add box — lets you
+  // see at a glance whether the value you're about to add is already
+  // there, before you ever hit Add.
+  const filteredValues = newValue.trim()
+    ? values.filter((v) => v.toLowerCase().includes(newValue.trim().toLowerCase()))
+    : values;
 
   return (
     <div>
@@ -43,7 +50,7 @@ export default function ManageListsPage() {
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => { setTab(t.key); setNewValue(""); setAddError(""); }}
             className="pill"
             style={{
               background: tab === t.key ? "var(--accent)" : "var(--panel-2)",
@@ -58,18 +65,32 @@ export default function ManageListsPage() {
         ))}
       </div>
 
-      <div className="flex gap-2 mb-5 max-w-md">
-        <input className="input" placeholder={`Add a new ${TABS.find((t) => t.key === tab)?.label.toLowerCase().replace(/s$/, "")}...`} value={newValue} onChange={(e) => setNewValue(e.target.value)} />
-        <button
-          className="btn-primary"
-          onClick={async () => {
-            if (!newValue.trim()) return;
-            await addValue({ name: tab, value: newValue.trim() });
-            setNewValue("");
-          }}
-        >
-          Add
-        </button>
+      <div className="mb-5 max-w-md">
+        <div className="flex gap-2">
+          <input
+            className="input"
+            placeholder={`Add a new ${TABS.find((t) => t.key === tab)?.label.toLowerCase().replace(/s$/, "")}...`}
+            value={newValue}
+            onChange={(e) => { setNewValue(e.target.value); setAddError(""); }}
+          />
+          <button
+            className="btn-primary"
+            onClick={async () => {
+              const trimmed = newValue.trim();
+              if (!trimmed) return;
+              if (values.some((v) => v.toLowerCase() === trimmed.toLowerCase())) {
+                setAddError(`"${trimmed}" is already in this list.`);
+                return;
+              }
+              setAddError("");
+              await addValue({ name: tab, value: trimmed });
+              setNewValue("");
+            }}
+          >
+            Add
+          </button>
+        </div>
+        {addError && <p className="text-sm mt-1.5" style={{ color: "#A3352E" }}>{addError}</p>}
       </div>
 
       <div className="crm-table-wrap">
@@ -78,7 +99,7 @@ export default function ManageListsPage() {
             <tr><th>Value</th><th></th></tr>
           </thead>
           <tbody>
-            {values.map((v) => (
+            {filteredValues.map((v) => (
               <tr key={v} className="group">
                 <td>{v}</td>
                 <td className="text-right whitespace-nowrap">
@@ -92,8 +113,8 @@ export default function ManageListsPage() {
                 </td>
               </tr>
             ))}
-            {values.length === 0 && (
-              <tr><td colSpan={2}><EmptyState icon={ListChecks} message="No values yet." /></td></tr>
+            {filteredValues.length === 0 && (
+              <tr><td colSpan={2}><EmptyState icon={ListChecks} message={values.length === 0 ? "No values yet." : "No matching values."} /></td></tr>
             )}
           </tbody>
         </table>
