@@ -65,7 +65,7 @@ export default function BuyerNeedsMap({
           )}
         </div>
       </div>
-      <ComposableMap projection="geoAlbersUsa" style={{ width: "100%", height: "380px" }}>
+      <ComposableMap projection="geoAlbersUsa" style={{ width: "100%", height: "520px" }}>
         <Geographies geography={GEO_URL}>
           {({ geographies }) =>
             geographies.map((geo) => {
@@ -83,7 +83,7 @@ export default function BuyerNeedsMap({
                   style={{
                     fill: fillFor(abbr),
                     stroke: isSelected ? "var(--accent-mint)" : isHover ? "var(--text)" : "var(--surface-0, #fff)",
-                    strokeWidth: isSelected ? 2.5 : isHover ? 1 : 0.5,
+                    strokeWidth: isSelected ? 3.5 : isHover ? 2 : 1.25,
                     outline: "none",
                     cursor: "pointer",
                   }}
