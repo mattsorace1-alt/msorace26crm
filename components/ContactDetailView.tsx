@@ -1154,7 +1154,7 @@ function ExchangesSection({ contactId, here, rows }: { contactId: Id<"contacts">
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="field-label">45-Day ID Period Expiration</label>
-              <input type="date" className="input" value={deadline45} onChange={(e) => setDeadline45(e.target.value)} />
+              <input type="date" className="input" value={effectiveDeadline45} onChange={(e) => setDeadline45(e.target.value)} />
             </div>
             <div>
               <label className="field-label">180-Day Deadline <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(auto-set)</span></label>
