@@ -4,7 +4,6 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
-import Link from "next/link";
 import Modal from "@/components/Modal";
 import dynamic from "next/dynamic";
 // The map's state-label positions go through d3-geo's projection math,
@@ -14,13 +13,13 @@ import dynamic from "next/dynamic";
 // visibly wrong. The map has no SEO value, so skip SSR for it entirely
 // rather than chase sub-pixel float rounding.
 const BuyerNeedsMap = dynamic(() => import("@/components/BuyerNeedsMap"), { ssr: false });
+import ContactDetailView from "@/components/ContactDetailView";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import EntityCombobox from "@/components/EntityCombobox";
 import FullContactForm from "@/components/FullContactForm";
 import FullAccountForm from "@/components/FullAccountForm";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineMultiSelect, InlineText } from "@/components/InlineEdit";
-import { withBack } from "@/components/BackLink";
 import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES, DEFAULT_TENANTS } from "@/lib/constants";
 import { expandGeographyEntry } from "@/lib/usStateGeo";
 import EmptyState from "@/components/EmptyState";
@@ -58,6 +57,10 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  // Clicking a contact's name opens them right here, blurred over this
+  // same table — no navigation, no URL change, so closing it leaves you
+  // exactly where you were (not wherever router.back() lands).
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [subtypeFilter, setSubtypeFilter] = useState<string[]>([]);
   const [tenantFilter, setTenantFilter] = useState<string[]>([]);
@@ -127,7 +130,6 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const subtitle = developerOnly
     ? "What developers (Contact Group) are actively looking to build or buy, plus the tenants they build for."
     : "What buyers are actively looking for.";
-  const backHref = developerOnly ? "/developer-buyer-needs" : "/buyer-needs";
 
   return (
     <div>
@@ -205,9 +207,14 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
               <tr key={b._id} className="group">
                 <td className="font-medium">
                   {b.buyerContactId ? (
-                    <Link href={withBack(`/contacts/${b.buyerContactId}`, backHref)} className="hover:underline" style={{ color: "var(--text)" }}>
+                    <button
+                      type="button"
+                      className="hover:underline"
+                      style={{ color: "var(--text)" }}
+                      onClick={() => setOpenContactId(b.buyerContactId ?? null)}
+                    >
                       {b.contactName}
-                    </Link>
+                    </button>
                   ) : "—"}
                 </td>
                 {developerOnly && (
@@ -276,6 +283,10 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
           setAddOpen(false);
         }}
       />
+
+      {openContactId && (
+        <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />
+      )}
     </div>
   );
 }

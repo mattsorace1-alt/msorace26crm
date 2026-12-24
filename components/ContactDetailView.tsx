@@ -29,11 +29,19 @@ import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import EditTaskModal from "@/components/EditTaskModal";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
-export default function ContactDetailView() {
+export default function ContactDetailView({
+  id: propId, onClose,
+}: { id?: Id<"contacts">; onClose?: () => void } = {}) {
   const params = useParams();
   const router = useRouter();
-  const id = params.id as Id<"contacts">;
+  const id = propId ?? (params.id as Id<"contacts">);
   const here = `/contacts/${id}`;
+  // Embedded callers (e.g. clicking a contact from the Buyer Needs table)
+  // pass both props to render this as an in-place overlay with no
+  // navigation at all — closing it just unmounts the overlay and leaves
+  // the caller's own page/URL untouched, instead of router.back() landing
+  // wherever history happens to have been.
+  const close = onClose ?? (() => router.back());
 
   const contact = useQuery(api.contacts.get, { id });
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
@@ -139,7 +147,7 @@ export default function ContactDetailView() {
   const contactTasks = (allTasks ?? []).filter((t) => t.contactId === id);
 
   return (
-    <div className="detail-overlay" onClick={(e) => { if (e.target === e.currentTarget) router.back(); }}>
+    <div className="detail-overlay" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="detail-card detail-card-wide detail-card-tall">
       <Suspense fallback={null}>
         <BackLink />
@@ -163,7 +171,7 @@ export default function ContactDetailView() {
         <div className="flex gap-2 flex-shrink-0">
           <button className="btn-secondary" onClick={openEditInfo}>Edit info</button>
           <button className="btn-secondary" style={{ color: "#C0392B" }} onClick={() => setDelOpen(true)}>Delete</button>
-          <button className="btn-primary" onClick={() => router.back()}>Close</button>
+          <button className="btn-primary" onClick={() => close()}>Close</button>
         </div>
       </div>
 
