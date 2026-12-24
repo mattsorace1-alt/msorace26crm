@@ -6,7 +6,14 @@ import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
 import Link from "next/link";
 import Modal from "@/components/Modal";
-import BuyerNeedsMap from "@/components/BuyerNeedsMap";
+import dynamic from "next/dynamic";
+// The map's state-label positions go through d3-geo's projection math,
+// which can differ by a hair of floating-point precision between Node's
+// SSR pass and the browser — enough for React to flag a hydration
+// mismatch on the labels' exact transform= value, even though nothing is
+// visibly wrong. The map has no SEO value, so skip SSR for it entirely
+// rather than chase sub-pixel float rounding.
+const BuyerNeedsMap = dynamic(() => import("@/components/BuyerNeedsMap"), { ssr: false });
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import EntityCombobox from "@/components/EntityCombobox";
 import FullContactForm from "@/components/FullContactForm";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ComposableMap, Geographies, Geography } from "react-simple-maps";
-import { STATE_NAME_TO_ABBR, expandGeographyEntry } from "@/lib/usStateGeo";
+import { ComposableMap, Geographies, Geography, Marker } from "react-simple-maps";
+import { STATE_NAME_TO_ABBR, STATE_LABEL_POSITIONS, expandGeographyEntry } from "@/lib/usStateGeo";
 
 const GEO_URL = "/us-states-10m.json";
 
@@ -47,23 +47,44 @@ export default function BuyerNeedsMap({
 
   return (
     <div className="card mb-6" style={{ padding: "0.75rem 1rem" }}>
-      <div className="flex items-center justify-between mb-1">
+      <div className="flex items-start justify-between mb-2 gap-4">
         <p className="text-sm font-medium" style={{ color: "var(--text-dim)" }}>
           {label}
           <span className="text-xs font-normal" style={{ color: "var(--text-dimmer)" }}> — click a state to filter, click again to remove</span>
         </p>
-        <div className="flex items-center gap-3">
-          {selectedStates.length > 0 && (
-            <button type="button" className="btn-text text-xs" onClick={() => selectedStates.forEach(onToggleState)}>
-              Clear {selectedStates.length} selected
-            </button>
-          )}
-          {hover && (
-            <p className="text-sm font-medium">
-              {hover}: {counts.get(hover) ?? 0} buyer need{(counts.get(hover) ?? 0) === 1 ? "" : "s"}
-            </p>
-          )}
-        </div>
+        {(selectedStates.length > 0 || hover) && (
+          <div
+            className="rounded-lg flex-shrink-0"
+            style={{ background: "var(--panel-2)", border: "1px solid var(--border-soft)", padding: "0.75rem 1rem", minWidth: "15rem" }}
+          >
+            {selectedStates.length > 0 && (
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-sm font-semibold">
+                  {selectedStates.length} state{selectedStates.length === 1 ? "" : "s"} selected
+                </span>
+                <button type="button" className="btn-text text-xs" onClick={() => selectedStates.forEach(onToggleState)}>
+                  Clear
+                </button>
+              </div>
+            )}
+            <div className="space-y-0.5">
+              {selectedStates.map((s) => (
+                <div key={s} className="flex items-center justify-between text-sm">
+                  <span className="font-semibold">{s}</span>
+                  <span style={{ color: "var(--text-dim)" }}>
+                    {counts.get(s) ?? 0} buyer need{(counts.get(s) ?? 0) === 1 ? "" : "s"}
+                  </span>
+                </div>
+              ))}
+              {hover && !selectedStates.includes(hover) && (
+                <div className="flex items-center justify-between text-sm" style={{ color: "var(--text-dimmer)" }}>
+                  <span className="font-semibold">{hover}</span>
+                  <span>{counts.get(hover) ?? 0} buyer need{(counts.get(hover) ?? 0) === 1 ? "" : "s"}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
       <ComposableMap projection="geoAlbersUsa" style={{ width: "100%", height: "520px" }}>
         <Geographies geography={GEO_URL}>
@@ -92,6 +113,25 @@ export default function BuyerNeedsMap({
             })
           }
         </Geographies>
+        {Object.entries(STATE_LABEL_POSITIONS).map(([abbr, coordinates]) => (
+          <Marker key={abbr} coordinates={coordinates} style={{ pointerEvents: "none" }}>
+            <text
+              textAnchor="middle"
+              dominantBaseline="middle"
+              style={{
+                fontSize: 7,
+                fontWeight: 600,
+                fill: "var(--text)",
+                paintOrder: "stroke",
+                stroke: "var(--bg)",
+                strokeWidth: 2.5,
+                strokeLinejoin: "round",
+              }}
+            >
+              {abbr}
+            </text>
+          </Marker>
+        ))}
       </ComposableMap>
     </div>
   );
