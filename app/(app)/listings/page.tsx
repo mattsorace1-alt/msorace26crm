@@ -7,6 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ContactDetailView from "@/components/ContactDetailView";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineCurrency, InlineDate, InlineMultiSelect, InlineSelect, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
@@ -168,6 +169,7 @@ function WorkspaceContactsSection({ workspaceId }: { workspaceId: Id<"workspaces
     "listings-workspace-contacts",
     [182, 182, 156, 156, 247, 143, 156, 143, 143]
   );
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
 
   const workspace = (workspaces ?? []).find((w) => w._id === workspaceId);
   const pinnedIds = new Set(workspace?.pinnedContactIds ?? []);
@@ -198,7 +200,7 @@ function WorkspaceContactsSection({ workspaceId }: { workspaceId: Id<"workspaces
             {rows.map((c) => (
               <tr key={c._id}>
                 <td className="font-medium">
-                  <Link href={withBack(`/contacts/${c._id}`, "/listings")} className="hover:underline" style={{ color: "var(--accent-ring)" }}>{c.name}</Link>
+                  <button type="button" className="hover:underline" style={{ color: "var(--accent-ring)" }} onClick={() => setOpenContactId(c._id)}>{c.name}</button>
                 </td>
                 <td>
                   <InlineMultiSelect values={c.tags ?? []} options={tagOptions} onCommit={(tags) => updateContact({ id: c._id, tags })} />
@@ -224,6 +226,7 @@ function WorkspaceContactsSection({ workspaceId }: { workspaceId: Id<"workspaces
           </tbody>
         </table>
       </div>
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }
@@ -379,6 +382,7 @@ function BuyerActivitySection({ dealId }: { dealId: Id<"deals"> }) {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("listings-activity", LISTINGS_ACTIVITY_COL_DEFAULTS);
 
   const [addSearch, setAddSearch] = useState("");
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
 
   const existingContactIds = new Set((rows ?? []).map((r) => r.contactId));
   const addMatches = addSearch
@@ -438,7 +442,7 @@ function BuyerActivitySection({ dealId }: { dealId: Id<"deals"> }) {
                   return (
                     <tr key={r._id} className="group">
                       <td className="font-medium">
-                        <Link href={withBack(`/contacts/${c._id}`, "/listings")} className="hover:underline" style={{ color: "var(--accent-ring)" }}>{c.name}</Link>
+                        <button type="button" className="hover:underline" style={{ color: "var(--accent-ring)" }} onClick={() => setOpenContactId(c._id)}>{c.name}</button>
                       </td>
                       <td>
                         <InlineMultiSelect values={c.tags ?? []} options={tagOptions} onCommit={(tags) => updateContact({ id: c._id, tags })} />
@@ -472,6 +476,7 @@ function BuyerActivitySection({ dealId }: { dealId: Id<"deals"> }) {
             </table>
           </div>
       </>
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }

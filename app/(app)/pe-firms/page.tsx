@@ -4,14 +4,13 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
-import Link from "next/link";
 import Modal from "@/components/Modal";
+import ContactDetailView from "@/components/ContactDetailView";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
 import ResizableTh from "@/components/ResizableTh";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import { InlineDate, InlineSelect, InlineText } from "@/components/InlineEdit";
-import { withBack } from "@/components/BackLink";
 import { PE_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
@@ -27,6 +26,7 @@ export default function PeFirmsPage() {
   const update = useMutation(api.peFirms.update);
   const remove = useMutation(api.peFirms.remove);
   const [addOpen, setAddOpen] = useState(false);
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
 
@@ -82,9 +82,9 @@ export default function PeFirmsPage() {
                 </td>
                 <td>
                   {f.contact ? (
-                    <Link href={withBack(`/contacts/${f.contact._id}`, "/pe-firms")} className="hover:underline" style={{ color: "var(--text-dim)" }}>
+                    <button type="button" className="hover:underline" style={{ color: "var(--text-dim)" }} onClick={() => setOpenContactId(f.contact!._id)}>
                       {f.contact.name}
-                    </Link>
+                    </button>
                   ) : "—"}
                 </td>
                 <td><InlineText value={f.investmentFocus ?? ""} onCommit={(investmentFocus) => update({ id: f._id, investmentFocus })} placeholder="—" /></td>
@@ -110,6 +110,7 @@ export default function PeFirmsPage() {
       </div>
 
       <AddPeFirmModal open={addOpen} onClose={() => setAddOpen(false)} contacts={contacts ?? []} />
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }

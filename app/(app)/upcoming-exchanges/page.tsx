@@ -5,14 +5,13 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Modal from "@/components/Modal";
+import ContactDetailView from "@/components/ContactDetailView";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineDate, InlineSelect, InlineText, InlineCurrency } from "@/components/InlineEdit";
 import EstValueRangeCell from "@/components/EstValueRangeCell";
-import { withBack } from "@/components/BackLink";
 import { UPX_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
@@ -48,6 +47,7 @@ export default function UpcomingExchangesPage() {
   const router = useRouter();
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("upcoming-exchanges", UPX_COL_DEFAULTS);
   const [addOpen, setAddOpen] = useState(false);
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const statusOptions = Array.from(new Set([...UPX_STATUSES, ...(rows ?? []).map((r) => r.status)]));
 
   return (
@@ -84,9 +84,9 @@ export default function UpcomingExchangesPage() {
               <tr key={r._id} className="group">
                 <td>
                   {r.clientContactId ? (
-                    <Link href={withBack(`/contacts/${r.clientContactId}`, "/upcoming-exchanges")} className="hover:underline" style={{ color: "var(--text)" }}>
+                    <button type="button" className="hover:underline" style={{ color: "var(--text)" }} onClick={() => setOpenContactId(r.clientContactId ?? null)}>
                       {r.contactName}
-                    </Link>
+                    </button>
                   ) : "—"}
                 </td>
                 <td className="text-slate-500">{r.lastContacted ? new Date(r.lastContacted).toLocaleDateString() : "—"}</td>
@@ -127,6 +127,7 @@ export default function UpcomingExchangesPage() {
       </div>
 
       <AddUpcomingModal open={addOpen} onClose={() => setAddOpen(false)} contacts={contacts ?? []} />
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }

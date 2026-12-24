@@ -4,14 +4,13 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
-import Link from "next/link";
 import Modal from "@/components/Modal";
+import ContactDetailView from "@/components/ContactDetailView";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineDate, InlineText } from "@/components/InlineEdit";
 import EstValueRangeCell from "@/components/EstValueRangeCell";
-import { withBack } from "@/components/BackLink";
 import { EXCHANGE_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
@@ -27,6 +26,7 @@ export default function ExchangesPage() {
   const update = useMutation(api.exchanges.update);
   const remove = useMutation(api.exchanges.remove);
   const [addOpen, setAddOpen] = useState(false);
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
 
   return (
     <div>
@@ -63,9 +63,9 @@ export default function ExchangesPage() {
                 <td>
                   <div className="flex items-center gap-2">
                     {e.clientContactId ? (
-                      <Link href={withBack(`/contacts/${e.clientContactId}`, "/exchanges")} className="hover:underline" style={{ color: "var(--text)" }}>
+                      <button type="button" className="hover:underline" style={{ color: "var(--text)" }} onClick={() => setOpenContactId(e.clientContactId ?? null)}>
                         {e.contactName}
-                      </Link>
+                      </button>
                     ) : "—"}
                     {e.atRisk && (
                       <span className="pill pill-red" title={e.atRiskReason}>At Risk</span>
@@ -106,6 +106,7 @@ export default function ExchangesPage() {
       </div>
 
       <AddExchangeModal open={addOpen} onClose={() => setAddOpen(false)} contacts={contacts ?? []} />
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ContactDetailView from "@/components/ContactDetailView";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineDate, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
@@ -25,6 +26,7 @@ export default function BovsPage() {
   const remove = useMutation(api.bovs.remove);
 
   const [addOpen, setAddOpen] = useState(false);
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const [search, setSearch] = useState("");
 
   const filtered = (bovs ?? []).filter((b) => {
@@ -85,9 +87,9 @@ export default function BovsPage() {
                 <td className="text-slate-500">{b.deal?.subtype || "—"}</td>
                 <td>
                   {b.contactId ? (
-                    <Link href={withBack(`/contacts/${b.contactId}`, "/bovs")} className="hover:underline" style={{ color: "var(--text-dim)" }}>
+                    <button type="button" className="hover:underline" style={{ color: "var(--text-dim)" }} onClick={() => setOpenContactId(b.contactId ?? null)}>
                       {b.contactName}
-                    </Link>
+                    </button>
                   ) : "—"}
                 </td>
                 <td className="text-slate-500">{b.lastContacted ? new Date(b.lastContacted).toLocaleDateString() : "—"}</td>
@@ -119,6 +121,7 @@ export default function BovsPage() {
       </div>
 
       <AddBovModal open={addOpen} onClose={() => setAddOpen(false)} deals={deals ?? []} />
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ContactDetailView from "@/components/ContactDetailView";
 import EntityCombobox from "@/components/EntityCombobox";
 import FilterMultiSelect from "@/components/FilterMultiSelect";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
@@ -59,6 +60,7 @@ export default function PropertiesPage() {
   const [subtypeFilter, setSubtypeFilter] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [delId, setDelId] = useState<Id<"deals"> | null>(null);
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const [view, setView] = useState<"table" | "board">("table");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   function toggleSelect(id: string) {
@@ -232,7 +234,7 @@ export default function PropertiesPage() {
                 </td>
                 <td>
                   {d.contactId ? (
-                    <ContactLink id={d.contactId} />
+                    <ContactLink id={d.contactId} onSelect={setOpenContactId} />
                   ) : (
                     <span className="text-slate-400">—</span>
                   )}
@@ -271,17 +273,18 @@ export default function PropertiesPage() {
         onConfirm={async () => { if (delId) await removeDeal({ id: delId }); setDelId(null); }}
         onCancel={() => setDelId(null)}
       />
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }
 
-function ContactLink({ id }: { id: Id<"contacts"> }) {
+function ContactLink({ id, onSelect }: { id: Id<"contacts">; onSelect: (id: Id<"contacts">) => void }) {
   const contact = useQuery(api.contacts.get, { id });
   if (!contact) return <span className="text-slate-400">—</span>;
   return (
-    <Link href={`/contacts/${id}`} className="hover:underline" style={{ color: "var(--text-dim)" }}>
+    <button type="button" className="hover:underline" style={{ color: "var(--text-dim)" }} onClick={() => onSelect(id)}>
       {contact.name}
-    </Link>
+    </button>
   );
 }
 
@@ -562,6 +565,7 @@ function EditPropertyPanel() {
   const [quickContactName, setQuickContactName] = useState("");
   const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
   const [quickCompanyName, setQuickCompanyName] = useState("");
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
 
@@ -574,6 +578,7 @@ function EditPropertyPanel() {
   }
 
   return (
+    <>
     <Modal open={true} onClose={close} title={`${dealTitle(deal)} - ${deal.address}`} xl>
       <div className="space-y-4 form-fields">
         <div className="flex items-center gap-2">
@@ -679,9 +684,9 @@ function EditPropertyPanel() {
               />
             ) : (
               <div className="flex items-center gap-2">
-                <Link href={withBack(`/contacts/${deal.contactId}`, `/properties?edit=${editId}`, deal.tenant)} className="inline-cell hover:underline" style={{ color: "var(--accent-ring)" }}>
+                <button type="button" className="inline-cell hover:underline" style={{ color: "var(--accent-ring)" }} onClick={() => setOpenContactId(deal.contactId ?? null)}>
                   {deal.contactName || "—"}
-                </Link>
+                </button>
                 <button type="button" className="btn-text text-xs whitespace-nowrap" onClick={() => setContactPickerOpen(true)}>
                   + Add
                 </button>
@@ -739,8 +744,8 @@ function EditPropertyPanel() {
           </div>
         )}
 
-        {deal.isListing && <MatchingBuyersSection dealId={editId} here={`/properties?edit=${editId}`} />}
-        {deal.isListing && <ContactsForListingSection dealId={editId} here={`/properties?edit=${editId}`} />}
+        {deal.isListing && <MatchingBuyersSection dealId={editId} />}
+        {deal.isListing && <ContactsForListingSection dealId={editId} />}
 
         <BovsForPropertySection dealId={editId} />
 
@@ -829,6 +834,8 @@ function EditPropertyPanel() {
         </div>
       </Modal>
     </Modal>
+    {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+    </>
   );
 }
 
@@ -978,14 +985,16 @@ function PropertiesBoard({ deals, onMoveStage }: { deals: any[]; onMoveStage: (i
 }
 
 // ---------- Smart buyer matching (deterministic property type + geography match) ----------
-function MatchingBuyersSection({ dealId, here }: { dealId: Id<"deals">; here: string }) {
+function MatchingBuyersSection({ dealId }: { dealId: Id<"deals"> }) {
   const matches = useQuery(api.buyerNeeds.matchesForDeal, { dealId });
   const logActivity = useMutation(api.listingActivity.create);
   const [logged, setLogged] = useState<Set<string>>(new Set());
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
 
   if (matches === undefined) return null;
 
   return (
+    <>
     <div className="panel p-3" style={{ background: "var(--panel-2)" }}>
       <div className="text-xs font-semibold mb-2" style={{ color: "var(--text-dim)" }}>
         MATCHING BUYER NEEDS
@@ -999,9 +1008,9 @@ function MatchingBuyersSection({ dealId, here }: { dealId: Id<"deals">; here: st
         {matches.map((m) => (
           <div key={m._id} className="flex items-center justify-between bg-white rounded-md px-3 py-2 border" style={{ borderColor: "var(--border)" }}>
             <div className="min-w-0">
-              <Link href={withBack(`/contacts/${m.contactId}`, here)} className="text-sm font-medium hover:underline" style={{ color: "var(--accent-ring)" }}>
+              <button type="button" className="text-sm font-medium hover:underline" style={{ color: "var(--accent-ring)" }} onClick={() => setOpenContactId(m.contactId ?? null)}>
                 {m.contactName || "—"}
-              </Link>
+              </button>
               <div className="text-xs text-slate-500 truncate">
                 {(m.propertyTypes ?? []).join(", ")} · {(m.geography ?? []).join(", ")}
               </div>
@@ -1024,6 +1033,8 @@ function MatchingBuyersSection({ dealId, here }: { dealId: Id<"deals">; here: st
       </div>
 
     </div>
+    {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+    </>
   );
 }
 
@@ -1073,13 +1084,14 @@ function BovsForPropertySection({ dealId }: { dealId: Id<"deals"> }) {
 }
 
 // ---------- Contacts tied to this listing (buyer interest) ----------
-function ContactsForListingSection({ dealId, here }: { dealId: Id<"deals">; here: string }) {
+function ContactsForListingSection({ dealId }: { dealId: Id<"deals"> }) {
   const rows = useQuery(api.listingActivity.byDeal, { dealId });
   const create = useMutation(api.listingActivity.create);
   const removeRow = useMutation(api.listingActivity.remove);
   const updateRow = useMutation(api.listingActivity.update);
   const allContacts = useQuery(api.contacts.list);
   const [addSearch, setAddSearch] = useState("");
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
 
   const existingContactIds = new Set((rows ?? []).map((r) => r.contactId));
   const addMatches = addSearch
@@ -1087,6 +1099,7 @@ function ContactsForListingSection({ dealId, here }: { dealId: Id<"deals">; here
     : [];
 
   return (
+    <>
     <div className="pt-3 border-t" style={{ borderColor: "var(--border-soft)" }}>
       <h3 className="text-sm font-semibold mb-2" style={{ color: "var(--text-dim)" }}>Contacts tied to this listing</h3>
       <div className="relative mb-2">
@@ -1116,9 +1129,9 @@ function ContactsForListingSection({ dealId, here }: { dealId: Id<"deals">; here
           <div key={r._id} className="panel p-2 text-sm flex items-center justify-between group">
             <div>
               {r.contact ? (
-                <Link href={withBack(`/contacts/${r.contactId}`, here)} className="font-medium hover:underline" style={{ color: "var(--accent-ring)" }}>
+                <button type="button" className="font-medium hover:underline" style={{ color: "var(--accent-ring)" }} onClick={() => setOpenContactId(r.contactId)}>
                   {r.contact.name}
-                </Link>
+                </button>
               ) : (
                 <span className="font-medium">Unknown contact</span>
               )}
@@ -1137,6 +1150,8 @@ function ContactsForListingSection({ dealId, here }: { dealId: Id<"deals">; here
         ))}
       </div>
     </div>
+    {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+    </>
   );
 }
 

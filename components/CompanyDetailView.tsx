@@ -7,6 +7,7 @@ import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ContactDetailView from "@/components/ContactDetailView";
 import BackLink, { withBack } from "@/components/BackLink";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import EntityCombobox from "@/components/EntityCombobox";
@@ -49,6 +50,7 @@ export default function CompanyDetailView() {
   const [contactPickerOpen, setContactPickerOpen] = useState(false);
   const [quickContactOpen, setQuickContactOpen] = useState(false);
   const [quickContactName, setQuickContactName] = useState("");
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const contactItems = (allContacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
 
   if (account === undefined) return <div className="text-slate-400">Loading...</div>;
@@ -166,10 +168,17 @@ export default function CompanyDetailView() {
       <div className="space-y-1.5 mb-6">
         {(contacts ?? []).length === 0 && <p className="text-sm text-slate-400">No contacts linked yet.</p>}
         {(contacts ?? []).map((c) => (
-          <Link key={c._id} href={withBack(`/contacts/${c._id}`, here, `Companies - ${account.name}`)} className="block panel p-3 hover:bg-slate-50">
+          <div
+            key={c._id}
+            role="button"
+            tabIndex={0}
+            onClick={() => setOpenContactId(c._id)}
+            onKeyDown={(e) => { if (e.key === "Enter") setOpenContactId(c._id); }}
+            className="block panel p-3 hover:bg-slate-50 cursor-pointer"
+          >
             <span className="font-medium text-sm">{c.name}</span>
             {c.type && <span className="pill pill-slate ml-2">{c.type}</span>}
-          </Link>
+          </div>
         ))}
       </div>
 
@@ -209,6 +218,7 @@ export default function CompanyDetailView() {
         </div>
       </Modal>
       </div>
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }
