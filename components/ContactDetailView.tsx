@@ -28,6 +28,7 @@ import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import EditTaskModal from "@/components/EditTaskModal";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import { withBrandGroupExpansion } from "@/lib/tenantBrandGroups";
 
 export default function ContactDetailView({
   id: propId, onClose,
@@ -302,7 +303,7 @@ export default function ContactDetailView({
         <InlineMultiSelect
           values={contact.developerTenants ?? []}
           options={tenantOptions}
-          onCommit={(developerTenants) => updateContact({ id, developerTenants })}
+          onCommit={(next) => updateContact({ id, developerTenants: withBrandGroupExpansion(contact.developerTenants ?? [], next, tenantOptions) })}
           renderLabel="No tenants selected — click to add"
         />
       </div>

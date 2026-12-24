@@ -16,6 +16,7 @@ import {
   GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES, BN_STATUSES,
 } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
+import { withBrandGroupExpansion } from "@/lib/tenantBrandGroups";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useRouter } from "next/navigation";
 import { downloadCSV } from "@/lib/csvExport";
@@ -554,7 +555,12 @@ export default function ContactsPage() {
           {tags.includes("Developer") && (
             <div className="pt-2" style={{ borderTop: "1px solid var(--border)" }}>
               <label className="field-label">Tenants This Developer Builds For</label>
-              <InlineMultiSelect values={developerTenants} options={tenantOptions} onCommit={setDeveloperTenants} renderLabel="No tenants selected — click to add" />
+              <InlineMultiSelect
+                values={developerTenants}
+                options={tenantOptions}
+                onCommit={(next) => setDeveloperTenants(withBrandGroupExpansion(developerTenants, next, tenantOptions))}
+                renderLabel="No tenants selected — click to add"
+              />
             </div>
           )}
 

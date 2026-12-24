@@ -14,6 +14,7 @@ import {
 } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import { withBrandGroupExpansion } from "@/lib/tenantBrandGroups";
 
 // The same full "Add contact" form used on the Contacts page — used for
 // nested "+ New Contact" flows so they feel identical to visiting
@@ -240,7 +241,12 @@ export default function FullContactForm({
       {tags.includes("Developer") && (
         <div className="pt-2" style={{ borderTop: "1px solid var(--border)" }}>
           <label className="field-label">Tenants This Developer Builds For</label>
-          <InlineMultiSelect values={developerTenants} options={tenantOptions} onCommit={setDeveloperTenants} renderLabel="No tenants selected — click to add" />
+          <InlineMultiSelect
+            values={developerTenants}
+            options={tenantOptions}
+            onCommit={(next) => setDeveloperTenants(withBrandGroupExpansion(developerTenants, next, tenantOptions))}
+            renderLabel="No tenants selected — click to add"
+          />
         </div>
       )}
 

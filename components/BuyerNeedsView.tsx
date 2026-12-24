@@ -22,6 +22,7 @@ import ResizableTh from "@/components/ResizableTh";
 import { InlineMultiSelect, InlineText } from "@/components/InlineEdit";
 import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES, DEFAULT_TENANTS } from "@/lib/constants";
 import { expandGeographyEntry } from "@/lib/usStateGeo";
+import { withBrandGroupExpansion } from "@/lib/tenantBrandGroups";
 import EmptyState from "@/components/EmptyState";
 import { Target } from "lucide-react";
 import { useColumnWidths } from "@/lib/useColumnWidths";
@@ -222,8 +223,11 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
                     <InlineMultiSelect
                       values={tenantsFor(b.buyerContactId)}
                       options={tenantOptions}
-                      onCommit={(developerTenants) => {
-                        if (b.buyerContactId) updateContact({ id: b.buyerContactId, developerTenants });
+                      onCommit={(next) => {
+                        if (b.buyerContactId) {
+                          const developerTenants = withBrandGroupExpansion(tenantsFor(b.buyerContactId), next, tenantOptions);
+                          updateContact({ id: b.buyerContactId, developerTenants });
+                        }
                       }}
                       renderLabel="No tenants selected — click to add"
                     />
