@@ -9,12 +9,18 @@ const GEO_URL = "/us-states-10m.json";
 // Free, self-hosted — no Google Maps, no API key, no per-load cost. Shades
 // each state by how many of the currently-filtered buyer needs touch it
 // (directly, or via a region/"National" geography tag), so it reflects
-// search + the Developer-only filter live.
+// search + the Type/Subtype/Developer-only filters live. Clicking a state
+// toggles it into selectedStates (multi-select, OR logic) so the parent
+// can narrow the table to buyer needs touching any selected state — a
+// "National" buyer need expands to every state, so it always matches
+// whatever is selected without any special-casing here.
 export default function BuyerNeedsMap({
-  items, label,
+  items, label, selectedStates, onToggleState,
 }: {
   items: { geography?: string[] }[];
   label: string;
+  selectedStates: string[];
+  onToggleState: (abbr: string) => void;
 }) {
   const [hover, setHover] = useState<string | null>(null);
 
@@ -42,12 +48,22 @@ export default function BuyerNeedsMap({
   return (
     <div className="card mb-6" style={{ padding: "0.75rem 1rem" }}>
       <div className="flex items-center justify-between mb-1">
-        <p className="text-sm font-medium" style={{ color: "var(--text-dim)" }}>{label}</p>
-        {hover && (
-          <p className="text-sm font-medium">
-            {hover}: {counts.get(hover) ?? 0} buyer need{(counts.get(hover) ?? 0) === 1 ? "" : "s"}
-          </p>
-        )}
+        <p className="text-sm font-medium" style={{ color: "var(--text-dim)" }}>
+          {label}
+          <span className="text-xs font-normal" style={{ color: "var(--text-dimmer)" }}> — click a state to filter, click again to remove</span>
+        </p>
+        <div className="flex items-center gap-3">
+          {selectedStates.length > 0 && (
+            <button type="button" className="btn-text text-xs" onClick={() => selectedStates.forEach(onToggleState)}>
+              Clear {selectedStates.length} selected
+            </button>
+          )}
+          {hover && (
+            <p className="text-sm font-medium">
+              {hover}: {counts.get(hover) ?? 0} buyer need{(counts.get(hover) ?? 0) === 1 ? "" : "s"}
+            </p>
+          )}
+        </div>
       </div>
       <ComposableMap projection="geoAlbersUsa" style={{ width: "100%", height: "220px" }}>
         <Geographies geography={GEO_URL}>
@@ -55,6 +71,7 @@ export default function BuyerNeedsMap({
             geographies.map((geo) => {
               const abbr = STATE_NAME_TO_ABBR[(geo.properties?.name as string) ?? ""];
               const isHover = !!abbr && hover === abbr;
+              const isSelected = !!abbr && selectedStates.includes(abbr);
               return (
                 <Geography
                   key={geo.rsmKey}
@@ -62,10 +79,11 @@ export default function BuyerNeedsMap({
                   tabIndex={-1}
                   onMouseEnter={() => setHover(abbr ?? null)}
                   onMouseLeave={() => setHover(null)}
+                  onClick={() => { if (abbr) onToggleState(abbr); }}
                   style={{
                     fill: fillFor(abbr),
-                    stroke: isHover ? "var(--text)" : "var(--surface-0, #fff)",
-                    strokeWidth: isHover ? 1 : 0.5,
+                    stroke: isSelected ? "var(--accent-mint)" : isHover ? "var(--text)" : "var(--surface-0, #fff)",
+                    strokeWidth: isSelected ? 2.5 : isHover ? 1 : 0.5,
                     outline: "none",
                     cursor: "pointer",
                   }}

@@ -15,6 +15,7 @@ import ResizableTh from "@/components/ResizableTh";
 import { InlineMultiSelect, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
 import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES, DEFAULT_TENANTS } from "@/lib/constants";
+import { expandGeographyEntry } from "@/lib/usStateGeo";
 import EmptyState from "@/components/EmptyState";
 import { Target } from "lucide-react";
 import { useColumnWidths } from "@/lib/useColumnWidths";
@@ -52,12 +53,29 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const [addOpen, setAddOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [subtypeFilter, setSubtypeFilter] = useState<string[]>([]);
+  const [tenantFilter, setTenantFilter] = useState<string[]>([]);
+  const [selectedStates, setSelectedStates] = useState<string[]>([]);
+  const toggleState = (abbr: string) =>
+    setSelectedStates((v) => (v.includes(abbr) ? v.filter((x) => x !== abbr) : [...v, abbr]));
 
   const contactsById = new Map((contacts ?? []).map((c) => [c._id, c]));
   const isDeveloper = (contactId?: Id<"contacts">) =>
     !!contactId && (contactsById.get(contactId)?.tags ?? []).includes("Developer");
   const tenantsFor = (contactId?: Id<"contacts">) =>
     contactId ? (contactsById.get(contactId)?.developerTenants ?? []) : [];
+  // Only tenants an actual developer contact has been assigned — never
+  // the full master tenant list (lib/constants' DEFAULT_TENANTS plus
+  // anything added via "Manage Lists"), most of which no developer builds
+  // for. Derived live from `contacts`, so a brand-new tenant typed into a
+  // new developer contact's "Tenants This Developer Builds For" field
+  // shows up here on its own, with nothing to maintain by hand.
+  const developerTenantOptions = Array.from(
+    new Set(
+      (contacts ?? [])
+        .filter((c) => (c.tags ?? []).includes("Developer"))
+        .flatMap((c) => c.developerTenants ?? [])
+    )
+  ).sort();
 
   // Keyword search against buyerNeedText — the primary use case (rule).
   const bySearch = (items ?? []).filter((b) =>
@@ -69,7 +87,25 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const bySubtype = byType.filter(
     (b) => subtypeFilter.length === 0 || (b.subtypes ?? []).some((s) => subtypeFilter.includes(s))
   );
-  const filtered = developerOnly ? bySubtype.filter((b) => isDeveloper(b.buyerContactId)) : bySubtype;
+  // Tenant lives on the contact (developerTenants), not the buyer need
+  // record itself — only meaningful on the developer-only view, but safe
+  // to apply unconditionally since tenantFilter stays empty elsewhere.
+  const byTenant = bySubtype.filter(
+    (b) => tenantFilter.length === 0 || tenantsFor(b.buyerContactId).some((t) => tenantFilter.includes(t))
+  );
+  // What the map shades — intentionally NOT narrowed by the state click-
+  // filter below, so clicking one state doesn't fade the others and make
+  // a second state hard to find and click.
+  const mapItems = developerOnly ? byTenant.filter((b) => isDeveloper(b.buyerContactId)) : byTenant;
+  // A buyer need matches the state filter if ANY of its geography entries
+  // (expanded — a region or "National" covers every state it contains)
+  // overlaps ANY selected state — so a "National" need always matches,
+  // and selecting multiple states is OR, not AND.
+  const filtered = selectedStates.length === 0
+    ? mapItems
+    : mapItems.filter((b) =>
+        (b.geography ?? []).some((g) => expandGeographyEntry(g).some((s) => selectedStates.includes(s)))
+      );
 
   const contactsWithoutNeedAll = (contacts ?? []).filter(
     (c) => !(items ?? []).some((b) => b.buyerContactId === c._id)
@@ -100,6 +136,9 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {developerOnly && (
+            <FilterMultiSelect label="Tenant" values={tenantFilter} options={developerTenantOptions} onChange={setTenantFilter} />
+          )}
           <FilterMultiSelect label="Type" values={typeFilter} options={BUYER_NEED_TYPES} onChange={setTypeFilter} />
           <FilterMultiSelect label="Subtype" values={subtypeFilter} options={subtypeOptions} onChange={setSubtypeFilter} />
           <button
@@ -128,8 +167,10 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
       </div>
 
       <BuyerNeedsMap
-        items={filtered}
+        items={mapItems}
         label={developerOnly ? "Where developers are building" : "Where buyers are buying"}
+        selectedStates={selectedStates}
+        onToggleState={toggleState}
       />
 
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
