@@ -83,7 +83,7 @@ export default function BuyerNeedsMap({
                   style={{
                     fill: fillFor(abbr),
                     stroke: isSelected ? "var(--accent-mint)" : isHover ? "var(--text)" : "var(--surface-0, #fff)",
-                    strokeWidth: isSelected ? 3.5 : isHover ? 2 : 1.25,
+                    strokeWidth: isSelected ? 7 : isHover ? 2 : 1.25,
                     outline: "none",
                     cursor: "pointer",
                   }}
