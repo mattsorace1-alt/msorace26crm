@@ -14,7 +14,7 @@ import AddressAutocomplete from "@/components/AddressAutocomplete";
 import EntityCombobox from "@/components/EntityCombobox";
 import { InlineText, InlineLink, InlineSelect, InlineMultiSelect } from "@/components/InlineEdit";
 import {
-  ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, BN_STATUSES,
+  ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, BN_STATUSES, PROPERTY_SUBTYPES,
   EXCHANGE_STATUSES, UPX_STATUSES, TASK_PRIORITIES, LISTING_INTEREST_LEVELS, DEAL_STAGES, US_STATES,
   LEASE_TYPES, DEFAULT_TENANTS,
 } from "@/lib/constants";
@@ -487,8 +487,10 @@ function BuyerNeedBox({ contactId, buyerNeed }: { contactId: Id<"contacts">; buy
   const [text, setText] = useState(buyerNeed?.buyerNeedText ?? "");
   const [geo, setGeo] = useState<string[]>(buyerNeed?.geography ?? []);
   const [types, setTypes] = useState<string[]>(buyerNeed?.propertyTypes ?? []);
+  const [subtypes, setSubtypes] = useState<string[]>(buyerNeed?.subtypes ?? []);
   const [status, setStatus] = useState(buyerNeed?.status ?? "Active");
   const [saved, setSaved] = useState(false);
+  const subtypeOptions = useMasterList("subtypes", PROPERTY_SUBTYPES);
 
   // `buyerNeed` loads asynchronously (undefined on first render), so the
   // useState initializers above almost always lock in blank defaults —
@@ -498,6 +500,7 @@ function BuyerNeedBox({ contactId, buyerNeed }: { contactId: Id<"contacts">; buy
     setText(buyerNeed?.buyerNeedText ?? "");
     setGeo(buyerNeed?.geography ?? []);
     setTypes(buyerNeed?.propertyTypes ?? []);
+    setSubtypes(buyerNeed?.subtypes ?? []);
     setStatus(buyerNeed?.status ?? "Active");
   }, [buyerNeed]);
 
@@ -541,6 +544,12 @@ function BuyerNeedBox({ contactId, buyerNeed }: { contactId: Id<"contacts">; buy
               </label>
             ))}
           </div>
+          <label className="field-label mt-3">Subtype</label>
+          <InlineMultiSelect
+            values={subtypes}
+            options={subtypeOptions}
+            onCommit={(v) => { setSubtypes(v); setSaved(false); }}
+          />
           <label className="field-label mt-3">Status</label>
           <select className="input" value={status} onChange={(e) => { setStatus(e.target.value); setSaved(false); }}>
             {BN_STATUSES.map((s) => <option key={s}>{s}</option>)}
@@ -551,7 +560,7 @@ function BuyerNeedBox({ contactId, buyerNeed }: { contactId: Id<"contacts">; buy
         <button
           className="btn-primary"
           onClick={async () => {
-            await upsert({ contactId, buyerNeedText: text, geography: geo, propertyTypes: types, status });
+            await upsert({ contactId, buyerNeedText: text, geography: geo, propertyTypes: types, subtypes, status });
             setSaved(true);
           }}
         >
