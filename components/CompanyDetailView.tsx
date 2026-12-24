@@ -11,7 +11,7 @@ import BackLink, { withBack } from "@/components/BackLink";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import EntityCombobox from "@/components/EntityCombobox";
 import Modal from "@/components/Modal";
-import { InlineText, InlineSelect } from "@/components/InlineEdit";
+import { InlineText, InlineLink, InlineSelect } from "@/components/InlineEdit";
 import { DEAL_STAGES, US_STATES, LEASE_TYPES, DEFAULT_TENANTS } from "@/lib/constants";
 import { dealTitle } from "@/lib/dealDisplay";
 import { useMasterList } from "@/lib/useMasterList";
@@ -88,10 +88,10 @@ export default function CompanyDetailView() {
             <InlineText value={account.phone ?? ""} onCommit={(phone) => update({ id, phone })} placeholder="—" />
           </Field>
           <Field label="Website">
-            <InlineText value={account.website ?? ""} onCommit={(website) => update({ id, website })} placeholder="—" />
+            <InlineLink value={account.website ?? ""} onCommit={(website) => update({ id, website })} placeholder="—" />
           </Field>
           <Field label="LinkedIn">
-            <InlineText value={account.linkedin ?? ""} onCommit={(linkedin) => update({ id, linkedin })} placeholder="—" />
+            <InlineLink value={account.linkedin ?? ""} onCommit={(linkedin) => update({ id, linkedin })} placeholder="—" />
           </Field>
           <Field label="Address">
             <AddressAutocomplete

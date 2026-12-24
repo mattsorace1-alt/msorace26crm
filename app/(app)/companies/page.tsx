@@ -9,7 +9,7 @@ import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ResizableTh from "@/components/ResizableTh";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
-import { InlineText } from "@/components/InlineEdit";
+import { InlineText, InlineLink } from "@/components/InlineEdit";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { US_STATES } from "@/lib/constants";
 import { useRouter } from "next/navigation";
@@ -171,7 +171,7 @@ export default function CompaniesPage() {
                 </td>
                 <td className="text-slate-500">{c.lastContacted ? new Date(c.lastContacted).toLocaleDateString() : "—"}</td>
                 <td><InlineText value={c.phone ?? ""} onCommit={(phone) => updateCompany({ id: c._id, phone })} placeholder="—" /></td>
-                <td><InlineText value={c.website ?? ""} onCommit={(website) => updateCompany({ id: c._id, website })} placeholder="—" /></td>
+                <td><InlineLink value={c.website ?? ""} onCommit={(website) => updateCompany({ id: c._id, website })} placeholder="—" /></td>
                 <td><InlineText value={c.city ?? ""} onCommit={(city) => updateCompany({ id: c._id, city })} placeholder="—" /></td>
                 <td>
                   <WorkspaceMultiSelect kind="account" recordId={c._id} />
