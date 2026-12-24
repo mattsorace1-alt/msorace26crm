@@ -33,7 +33,7 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
   // background at all despite correctly recoloring every accent.
   useEffect(() => {
     const root = document.documentElement;
-    const props = ["--accent", "--accent-rgb", "--accent-ring", "--bg", "--panel", "--panel-2", "--border", "--border-soft"];
+    const props = ["--accent", "--accent-rgb", "--accent-ring", "--bg", "--panel-2", "--border", "--border-soft"];
     if (!activeWorkspace) {
       for (const p of props) root.style.removeProperty(p);
       return;
@@ -50,23 +50,26 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
     // has to flip too (unlike the fill above, which doesn't depend on
     // page theme since it supplies its own background).
     root.style.setProperty("--accent-ring", hslToHex(hue, isDark ? 65 : 42, isDark ? 72 : 34));
-    // Recolors the page background/panels/borders toward the same hue —
-    // each keeps the exact saturation/lightness the neutral beige/dark
-    // palette already used for that role (see globals.css), just with the
-    // hue swapped in, so contrast and "which surface is which" stay
-    // identical to the default theme and only the color shifts.
+    // The default palette pairs a warm bg (hue ~40) with a teal accent
+    // (hue ~175) — a ~135° split that makes buttons/links pop against
+    // the canvas. Tinting bg/panel-2/border at the SAME hue as the
+    // accent (as an earlier version of this did) collapses that
+    // separation and accents disappear into the background. Using the
+    // complementary hue (+180°) for surfaces instead keeps that same
+    // "canvas vs. action color" contrast for any workspace color, while
+    // --panel is left untouched (always near-white/near-black) so body
+    // text always sits on a fully neutral card regardless of theme.
+    const surfaceHue = (hue + 180) % 360;
     if (isDark) {
-      root.style.setProperty("--bg", hslToHex(hue, 25, 7));
-      root.style.setProperty("--panel", hslToHex(hue, 22, 12));
-      root.style.setProperty("--panel-2", hslToHex(hue, 22, 15));
-      root.style.setProperty("--border", hslToHex(hue, 27, 22));
-      root.style.setProperty("--border-soft", hslToHex(hue, 27, 17));
+      root.style.setProperty("--bg", hslToHex(surfaceHue, 25, 7));
+      root.style.setProperty("--panel-2", hslToHex(surfaceHue, 22, 15));
+      root.style.setProperty("--border", hslToHex(surfaceHue, 27, 22));
+      root.style.setProperty("--border-soft", hslToHex(surfaceHue, 27, 17));
     } else {
-      root.style.setProperty("--bg", hslToHex(hue, 48, 92));
-      root.style.setProperty("--panel", hslToHex(hue, 30, 97));
-      root.style.setProperty("--panel-2", hslToHex(hue, 48, 88));
-      root.style.setProperty("--border", hslToHex(hue, 36, 75));
-      root.style.setProperty("--border-soft", hslToHex(hue, 45, 83));
+      root.style.setProperty("--bg", hslToHex(surfaceHue, 48, 92));
+      root.style.setProperty("--panel-2", hslToHex(surfaceHue, 48, 88));
+      root.style.setProperty("--border", hslToHex(surfaceHue, 36, 75));
+      root.style.setProperty("--border-soft", hslToHex(surfaceHue, 45, 83));
     }
     return () => { for (const p of props) root.style.removeProperty(p); };
   }, [activeWorkspace, isDark]);
