@@ -27,6 +27,7 @@ export default function FullAccountForm({
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
   const [website, setWebsite] = useState("");
+  const [linkedin, setLinkedin] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
@@ -43,6 +44,7 @@ export default function FullAccountForm({
       name: name.trim(),
       phone: phone || undefined,
       website: website || undefined,
+      linkedin: linkedin || undefined,
       address: address || undefined,
       city: city || undefined,
       state: state || undefined,
@@ -82,6 +84,10 @@ export default function FullAccountForm({
           <label className="field-label">Website</label>
           <input className="input" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="e.g. surmount.com" />
         </div>
+      </div>
+      <div>
+        <label className="field-label">Company LinkedIn</label>
+        <input className="input" value={linkedin} onChange={(e) => setLinkedin(e.target.value)} placeholder="e.g. linkedin.com/company/surmount-capital" />
       </div>
       <div>
         <label className="field-label">Address</label>

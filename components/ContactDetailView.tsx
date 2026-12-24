@@ -42,6 +42,7 @@ export default function ContactDetailView() {
   const setType = useMutation(api.contacts.setType);
   const setContactCoords = useMutation(api.contacts.setCoords);
   const createCompany = useMutation(api.accounts.create);
+  const updateCompany = useMutation(api.accounts.update);
   const companies = useQuery(api.accounts.list);
   const autoPin = useAutoPinOnCreate();
   const [addressDraft, setAddressDraft] = useState(contact?.address ?? "");
@@ -53,7 +54,9 @@ export default function ContactDetailView() {
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
   const [quickCompanyName, setQuickCompanyName] = useState("");
+  const [quickCompanyLinkedin, setQuickCompanyLinkedin] = useState("");
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
+  const linkedAccount = (companies ?? []).find((c) => c._id === contact?.companyId);
 
   const ownDeals = useQuery(api.deals.byContact, { contactId: id });
   const bovs = useQuery(api.bovs.byContact, { contactId: id });
@@ -243,8 +246,19 @@ export default function ContactDetailView() {
         <DetailField label="Website">
           <InlineText value={contact.website ?? ""} onCommit={(website) => updateContact({ id, website })} placeholder="Click to add" />
         </DetailField>
-        <DetailField label="LinkedIn">
+        <DetailField label="Contact LinkedIn">
           <InlineText value={contact.linkedin ?? ""} onCommit={(linkedin) => updateContact({ id, linkedin })} placeholder="Click to add" />
+        </DetailField>
+        <DetailField label="Company LinkedIn">
+          {linkedAccount ? (
+            <InlineText
+              value={linkedAccount.linkedin ?? ""}
+              onCommit={(linkedin) => updateCompany({ id: linkedAccount._id, linkedin })}
+              placeholder="Click to add"
+            />
+          ) : (
+            <span className="detail-empty">Link an account first</span>
+          )}
         </DetailField>
       </div>
 
@@ -324,17 +338,20 @@ export default function ContactDetailView() {
         <div className="space-y-3">
           <label className="field-label">Account name</label>
           <input className="input" autoFocus value={quickCompanyName} onChange={(e) => setQuickCompanyName(e.target.value)} />
+          <label className="field-label">Company LinkedIn</label>
+          <input className="input" value={quickCompanyLinkedin} onChange={(e) => setQuickCompanyLinkedin(e.target.value)} placeholder="e.g. linkedin.com/company/..." />
           <div className="flex justify-end gap-2 pt-2">
             <button className="btn-secondary" onClick={() => setQuickCompanyOpen(false)}>Back</button>
             <button
               className="btn-primary"
               onClick={async () => {
                 if (!quickCompanyName.trim()) return;
-                const newAccountId = await createCompany({ name: quickCompanyName.trim() });
+                const newAccountId = await createCompany({ name: quickCompanyName.trim(), linkedin: quickCompanyLinkedin || undefined });
                 autoPin("account", newAccountId);
                 await updateContact({ id, companyId: newAccountId });
                 setAccountPickerOpen(false);
                 setQuickCompanyOpen(false);
+                setQuickCompanyLinkedin("");
               }}
             >
               Create

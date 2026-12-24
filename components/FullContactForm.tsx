@@ -8,7 +8,10 @@ import AddressAutocomplete from "./AddressAutocomplete";
 import EntityCombobox from "./EntityCombobox";
 import ConfirmDialog from "./ConfirmDialog";
 import { InlineMultiSelect } from "./InlineEdit";
-import { ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, US_STATES } from "@/lib/constants";
+import {
+  ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, US_STATES, DEFAULT_TENANTS,
+  GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES, BN_STATUSES,
+} from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
@@ -40,7 +43,10 @@ export default function FullContactForm({
   const createContact = useMutation(api.contacts.create);
   const setType = useMutation(api.contacts.setType);
   const setContactCoords = useMutation(api.contacts.setCoords);
+  const upsertBuyerNeed = useMutation(api.buyerNeeds.upsertForContact);
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
+  const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
+  const subtypeOptions = useMasterList("subtypes", PROPERTY_SUBTYPES);
   const autoPin = useAutoPinOnCreate();
 
   const [name, setName] = useState(initialName);
@@ -51,6 +57,7 @@ export default function FullContactForm({
   const [email2, setEmail2] = useState("");
   const [phone, setPhone] = useState("");
   const [officePhone, setOfficePhone] = useState("");
+  const [linkedin, setLinkedin] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
@@ -58,6 +65,12 @@ export default function FullContactForm({
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
+  const [developerTenants, setDeveloperTenants] = useState<string[]>([]);
+  const [bnText, setBnText] = useState("");
+  const [bnGeography, setBnGeography] = useState<string[]>([]);
+  const [bnPropertyTypes, setBnPropertyTypes] = useState<string[]>([]);
+  const [bnSubtypes, setBnSubtypes] = useState<string[]>([]);
+  const [bnStatus, setBnStatus] = useState(BN_STATUSES[0]);
   const [error, setError] = useState("");
   const [dupConfirm, setDupConfirm] = useState(false);
 
@@ -95,14 +108,29 @@ export default function FullContactForm({
       email2: email2 || undefined,
       phone: phone || undefined,
       officePhone: officePhone || undefined,
+      linkedin: linkedin || undefined,
       address: address || undefined,
       city: city || undefined,
       state: state || undefined,
       zip: zip || undefined,
       notes: notes || undefined,
+      developerTenants: developerTenants.length ? developerTenants : undefined,
     });
     if (typeDraft) await setType({ id, type: typeDraft });
     if (lat != null && lng != null) await setContactCoords({ id, lat, lng });
+    // Only write a buyer-need record if something was actually entered —
+    // an empty one for every contact would just be noise on the Buyer
+    // Needs page.
+    if (bnText.trim() || bnGeography.length || bnPropertyTypes.length || bnSubtypes.length) {
+      await upsertBuyerNeed({
+        contactId: id,
+        buyerNeedText: bnText || undefined,
+        geography: bnGeography,
+        propertyTypes: bnPropertyTypes,
+        subtypes: bnSubtypes,
+        status: bnStatus,
+      });
+    }
     autoPin("contact", id);
     onCreate(id);
   }
@@ -169,6 +197,10 @@ export default function FullContactForm({
         </div>
       </div>
       <div>
+        <label className="field-label">Contact LinkedIn</label>
+        <input className="input" value={linkedin} onChange={(e) => setLinkedin(e.target.value)} placeholder="e.g. linkedin.com/in/janedoe" />
+      </div>
+      <div>
         <div className="flex items-center justify-between">
           <label className="field-label">Address</label>
           <button
@@ -204,6 +236,44 @@ export default function FullContactForm({
         <label className="field-label">Contact Summary</label>
         <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
+
+      {tags.includes("Developer") && (
+        <div className="pt-2" style={{ borderTop: "1px solid var(--border)" }}>
+          <label className="field-label">Tenants This Developer Builds For</label>
+          <InlineMultiSelect values={developerTenants} options={tenantOptions} onCommit={setDeveloperTenants} renderLabel="No tenants selected — click to add" />
+        </div>
+      )}
+
+      <div className="pt-2" style={{ borderTop: "1px solid var(--border)" }}>
+        <label className="field-label">
+          Buyer Need <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(what are they looking to buy? fill this in now while it's fresh)</span>
+        </label>
+        <textarea
+          className="input mb-2" rows={2}
+          placeholder='e.g. Likes blend and extends, vacant buildings, and low cap ground leases.'
+          value={bnText}
+          onChange={(e) => setBnText(e.target.value)}
+        />
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="field-label">Geography</label>
+            <InlineMultiSelect values={bnGeography} options={GEOGRAPHY_OPTIONS} onCommit={setBnGeography} />
+          </div>
+          <div>
+            <label className="field-label">Property Type</label>
+            <InlineMultiSelect values={bnPropertyTypes} options={BUYER_NEED_TYPES} onCommit={setBnPropertyTypes} />
+          </div>
+          <div>
+            <label className="field-label">Subtype</label>
+            <InlineMultiSelect values={bnSubtypes} options={subtypeOptions} onCommit={setBnSubtypes} />
+          </div>
+        </div>
+        <label className="field-label mt-2">Status</label>
+        <select className="input" value={bnStatus} onChange={(e) => setBnStatus(e.target.value)}>
+          {BN_STATUSES.map((s) => <option key={s}>{s}</option>)}
+        </select>
+      </div>
+
       {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
       <div className="flex justify-end gap-2 pt-1">
         <button className="btn-secondary" onClick={onBack}>Back</button>

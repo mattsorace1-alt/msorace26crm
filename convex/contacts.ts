@@ -57,11 +57,13 @@ export const create = mutation({
     phone: v.optional(v.string()),
     officePhone: v.optional(v.string()),
     website: v.optional(v.string()),
+    linkedin: v.optional(v.string()),
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),
     zip: v.optional(v.string()),
     notes: v.optional(v.string()),
+    developerTenants: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     const company = await ctx.db.get(args.companyId);

@@ -11,7 +11,10 @@ import EntityCombobox from "@/components/EntityCombobox";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineText, InlineTextarea, InlineSelectList, InlineMultiSelect } from "@/components/InlineEdit";
-import { ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, US_STATES } from "@/lib/constants";
+import {
+  ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, US_STATES, DEFAULT_TENANTS,
+  GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES, BN_STATUSES,
+} from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useRouter } from "next/navigation";
@@ -49,10 +52,13 @@ export default function ContactsPage() {
   const setAccountCoords = useMutation(api.accounts.setCoords);
   const removeContact = useMutation(api.contacts.remove);
   const addListValue = useMutation(api.lists.addListValue);
+  const upsertBuyerNeed = useMutation(api.buyerNeeds.upsertForContact);
   const autoPin = useAutoPinOnCreate();
 
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
   const typeOptions = useMasterList("types", ACCOUNT_CONTACT_TYPES);
+  const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
+  const subtypeOptions = useMasterList("subtypes", PROPERTY_SUBTYPES);
 
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("contacts", CONTACTS_COL_DEFAULTS);
   const [search, setSearch] = useState("");
@@ -100,6 +106,7 @@ export default function ContactsPage() {
   const [email2, setEmail2] = useState("");
   const [phone, setPhone] = useState("");
   const [officePhone, setOfficePhone] = useState("");
+  const [linkedin, setLinkedin] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
@@ -107,11 +114,18 @@ export default function ContactsPage() {
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
+  const [developerTenants, setDeveloperTenants] = useState<string[]>([]);
+  const [bnText, setBnText] = useState("");
+  const [bnGeography, setBnGeography] = useState<string[]>([]);
+  const [bnPropertyTypes, setBnPropertyTypes] = useState<string[]>([]);
+  const [bnSubtypes, setBnSubtypes] = useState<string[]>([]);
+  const [bnStatus, setBnStatus] = useState(BN_STATUSES[0]);
   const [error, setError] = useState("");
   const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
   const [quickCompanyName, setQuickCompanyName] = useState("");
   const [quickCompanyPhone, setQuickCompanyPhone] = useState("");
   const [quickCompanyWebsite, setQuickCompanyWebsite] = useState("");
+  const [quickCompanyLinkedin, setQuickCompanyLinkedin] = useState("");
   const [quickCompanyAddress, setQuickCompanyAddress] = useState("");
   const [quickCompanyCity, setQuickCompanyCity] = useState("");
   const [quickCompanyState, setQuickCompanyState] = useState("");
@@ -128,9 +142,11 @@ export default function ContactsPage() {
     setCompanyId(null);
     setTypeDraft("");
     setTags([]);
-    setEmail(""); setEmail2(""); setPhone(""); setOfficePhone("");
+    setEmail(""); setEmail2(""); setPhone(""); setOfficePhone(""); setLinkedin("");
     setAddress(""); setCity(""); setState(""); setZip(""); setLat(null); setLng(null);
     setNotes("");
+    setDeveloperTenants([]);
+    setBnText(""); setBnGeography([]); setBnPropertyTypes([]); setBnSubtypes([]); setBnStatus(BN_STATUSES[0]);
     setError("");
     setAddOpen(true);
   }
@@ -150,7 +166,7 @@ export default function ContactsPage() {
 
   function openQuickCompany(initialName: string) {
     setQuickCompanyName(initialName);
-    setQuickCompanyPhone(""); setQuickCompanyWebsite("");
+    setQuickCompanyPhone(""); setQuickCompanyWebsite(""); setQuickCompanyLinkedin("");
     setQuickCompanyAddress(""); setQuickCompanyCity(""); setQuickCompanyState("");
     setQuickCompanyLat(null); setQuickCompanyLng(null);
     setQuickCompanySummary(""); setQuickCompanyNotes("");
@@ -163,6 +179,7 @@ export default function ContactsPage() {
       name: quickCompanyName.trim(),
       phone: quickCompanyPhone || undefined,
       website: quickCompanyWebsite || undefined,
+      linkedin: quickCompanyLinkedin || undefined,
       address: quickCompanyAddress || undefined,
       city: quickCompanyCity || undefined,
       state: quickCompanyState || undefined,
@@ -194,14 +211,26 @@ export default function ContactsPage() {
       email2: email2 || undefined,
       phone: phone || undefined,
       officePhone: officePhone || undefined,
+      linkedin: linkedin || undefined,
       address: address || undefined,
       city: city || undefined,
       state: state || undefined,
       zip: zip || undefined,
       notes: notes || undefined,
+      developerTenants: developerTenants.length ? developerTenants : undefined,
     });
     if (typeDraft) await setType({ id, type: typeDraft });
     if (lat != null && lng != null) await setContactCoords({ id, lat, lng });
+    if (bnText.trim() || bnGeography.length || bnPropertyTypes.length || bnSubtypes.length) {
+      await upsertBuyerNeed({
+        contactId: id,
+        buyerNeedText: bnText || undefined,
+        geography: bnGeography,
+        propertyTypes: bnPropertyTypes,
+        subtypes: bnSubtypes,
+        status: bnStatus,
+      });
+    }
     autoPin("contact", id);
     setAddOpen(false);
     router.push(`/contacts/${id}`);
@@ -482,6 +511,10 @@ export default function ContactsPage() {
             </div>
           </div>
           <div>
+            <label className="field-label">Contact LinkedIn</label>
+            <input className="input" value={linkedin} onChange={(e) => setLinkedin(e.target.value)} placeholder="e.g. linkedin.com/in/janedoe" />
+          </div>
+          <div>
             <div className="flex items-center justify-between">
               <label className="field-label">Address</label>
               <button
@@ -517,6 +550,44 @@ export default function ContactsPage() {
             <label className="field-label">Contact Summary</label>
             <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
+
+          {tags.includes("Developer") && (
+            <div className="pt-2" style={{ borderTop: "1px solid var(--border)" }}>
+              <label className="field-label">Tenants This Developer Builds For</label>
+              <InlineMultiSelect values={developerTenants} options={tenantOptions} onCommit={setDeveloperTenants} renderLabel="No tenants selected — click to add" />
+            </div>
+          )}
+
+          <div className="pt-2" style={{ borderTop: "1px solid var(--border)" }}>
+            <label className="field-label">
+              Buyer Need <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(what are they looking to buy? fill this in now while it's fresh)</span>
+            </label>
+            <textarea
+              className="input mb-2" rows={2}
+              placeholder='e.g. Likes blend and extends, vacant buildings, and low cap ground leases.'
+              value={bnText}
+              onChange={(e) => setBnText(e.target.value)}
+            />
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="field-label">Geography</label>
+                <InlineMultiSelect values={bnGeography} options={GEOGRAPHY_OPTIONS} onCommit={setBnGeography} />
+              </div>
+              <div>
+                <label className="field-label">Property Type</label>
+                <InlineMultiSelect values={bnPropertyTypes} options={BUYER_NEED_TYPES} onCommit={setBnPropertyTypes} />
+              </div>
+              <div>
+                <label className="field-label">Subtype</label>
+                <InlineMultiSelect values={bnSubtypes} options={subtypeOptions} onCommit={setBnSubtypes} />
+              </div>
+            </div>
+            <label className="field-label mt-2">Status</label>
+            <select className="input" value={bnStatus} onChange={(e) => setBnStatus(e.target.value)}>
+              {BN_STATUSES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+
           {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button className="btn-secondary" onClick={() => setAddOpen(false)}>
@@ -575,6 +646,10 @@ export default function ContactsPage() {
               <label className="field-label">Website</label>
               <input className="input" value={quickCompanyWebsite} onChange={(e) => setQuickCompanyWebsite(e.target.value)} />
             </div>
+          </div>
+          <div>
+            <label className="field-label">Company LinkedIn</label>
+            <input className="input" value={quickCompanyLinkedin} onChange={(e) => setQuickCompanyLinkedin(e.target.value)} placeholder="e.g. linkedin.com/company/..." />
           </div>
           <div>
             <label className="field-label">Address</label>
