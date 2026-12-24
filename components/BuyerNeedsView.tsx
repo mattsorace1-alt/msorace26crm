@@ -72,6 +72,15 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const contactsById = new Map((contacts ?? []).map((c) => [c._id, c]));
   const isDeveloper = (contactId?: Id<"contacts">) =>
     !!contactId && (contactsById.get(contactId)?.tags ?? []).includes("Developer");
+  // A contact whose ONLY Contact Group is Developer belongs on the
+  // Developer Buyer Needs page and nowhere else — showing them on the
+  // plain Buyer Needs page too would just be clutter. A contact tagged
+  // Developer alongside something else (e.g. an institutional owner who
+  // also develops) still belongs on both.
+  const isDeveloperOnly = (contactId?: Id<"contacts">) => {
+    const tags = contactId ? contactsById.get(contactId)?.tags ?? [] : [];
+    return tags.length === 1 && tags[0] === "Developer";
+  };
   const tenantsFor = (contactId?: Id<"contacts">) =>
     contactId ? (contactsById.get(contactId)?.developerTenants ?? []) : [];
   // Only tenants an actual developer contact has been assigned — never
@@ -107,7 +116,9 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   // What the map shades — intentionally NOT narrowed by the state click-
   // filter below, so clicking one state doesn't fade the others and make
   // a second state hard to find and click.
-  const mapItems = developerOnly ? byTenant.filter((b) => isDeveloper(b.buyerContactId)) : byTenant;
+  const mapItems = developerOnly
+    ? byTenant.filter((b) => isDeveloper(b.buyerContactId))
+    : byTenant.filter((b) => !isDeveloperOnly(b.buyerContactId));
   // A buyer need matches the state filter if ANY of its geography entries
   // (expanded — a region or "National" covers every state it contains)
   // overlaps ANY selected state — so a "National" need always matches,
