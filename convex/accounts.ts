@@ -69,6 +69,7 @@ export const update = mutation({
     name: v.optional(v.string()),
     phone: v.optional(v.string()),
     website: v.optional(v.string()),
+    linkedin: v.optional(v.string()),
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),

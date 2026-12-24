@@ -67,6 +67,7 @@ export default defineSchema({
     type: v.optional(v.string()), // read-only in UI, set from Contact side
     phone: v.optional(v.string()),
     website: v.optional(v.string()),
+    linkedin: v.optional(v.string()), // company LinkedIn page URL
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),

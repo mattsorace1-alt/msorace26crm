@@ -90,6 +90,9 @@ export default function CompanyDetailView() {
           <Field label="Website">
             <InlineText value={account.website ?? ""} onCommit={(website) => update({ id, website })} placeholder="—" />
           </Field>
+          <Field label="LinkedIn">
+            <InlineText value={account.linkedin ?? ""} onCommit={(linkedin) => update({ id, linkedin })} placeholder="—" />
+          </Field>
           <Field label="Address">
             <AddressAutocomplete
               value={addressDraft}
@@ -127,7 +130,7 @@ export default function CompanyDetailView() {
         <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-dim)" }}>
           AI Summary
           <span className="text-xs font-normal ml-2" style={{ color: "var(--text-dimmer)" }}>
-            Synthesized from the Account Summary, notes, its contacts' Buyer Needs, and this account's website — ask Claude to refresh it
+            Synthesized from the Account Summary, notes, its contacts' Buyer Needs, and this account's website/LinkedIn — ask Claude to refresh it
           </span>
         </h2>
         <textarea
