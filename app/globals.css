@@ -422,8 +422,8 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
   /* Vendor-prefixed first, standard last — the production build's CSS
      minifier was dropping the unprefixed declaration when it came first,
      silently leaving Chrome with no backdrop-filter at all. */
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: flex-start;
   justify-content: center;
