@@ -65,7 +65,7 @@ export default function BuyerNeedsMap({
           )}
         </div>
       </div>
-      <ComposableMap projection="geoAlbersUsa" style={{ width: "100%", height: "220px" }}>
+      <ComposableMap projection="geoAlbersUsa" style={{ width: "100%", height: "380px" }}>
         <Geographies geography={GEO_URL}>
           {({ geographies }) =>
             geographies.map((geo) => {
