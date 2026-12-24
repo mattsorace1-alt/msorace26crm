@@ -6,6 +6,7 @@ import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
 import Link from "next/link";
 import Modal from "@/components/Modal";
+import BuyerNeedsMap from "@/components/BuyerNeedsMap";
 import EntityCombobox from "@/components/EntityCombobox";
 import FullContactForm from "@/components/FullContactForm";
 import FullAccountForm from "@/components/FullAccountForm";
@@ -114,6 +115,11 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
           </button>
         </div>
       </div>
+
+      <BuyerNeedsMap
+        items={filtered}
+        label={developerOnly ? "Where developers are building" : "Where buyers are buying"}
+      />
 
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
