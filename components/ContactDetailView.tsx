@@ -12,7 +12,7 @@ import DatePresets from "@/components/DatePresets";
 import BackLink, { withBack } from "@/components/BackLink";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import EntityCombobox from "@/components/EntityCombobox";
-import { InlineText, InlineSelect, InlineMultiSelect } from "@/components/InlineEdit";
+import { InlineText, InlineLink, InlineSelect, InlineMultiSelect } from "@/components/InlineEdit";
 import {
   ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, BN_STATUSES,
   EXCHANGE_STATUSES, UPX_STATUSES, TASK_PRIORITIES, LISTING_INTEREST_LEVELS, DEAL_STAGES, US_STATES,
@@ -244,14 +244,14 @@ export default function ContactDetailView() {
           <InlineText value={contact.email2 ?? ""} onCommit={(email2) => updateContact({ id, email2 })} placeholder="Click to add" />
         </DetailField>
         <DetailField label="Website">
-          <InlineText value={contact.website ?? ""} onCommit={(website) => updateContact({ id, website })} placeholder="Click to add" />
+          <InlineLink value={contact.website ?? ""} onCommit={(website) => updateContact({ id, website })} placeholder="Click to add" />
         </DetailField>
         <DetailField label="Contact LinkedIn">
-          <InlineText value={contact.linkedin ?? ""} onCommit={(linkedin) => updateContact({ id, linkedin })} placeholder="Click to add" />
+          <InlineLink value={contact.linkedin ?? ""} onCommit={(linkedin) => updateContact({ id, linkedin })} placeholder="Click to add" />
         </DetailField>
         <DetailField label="Company LinkedIn">
           {linkedAccount ? (
-            <InlineText
+            <InlineLink
               value={linkedAccount.linkedin ?? ""}
               onCommit={(linkedin) => updateCompany({ id: linkedAccount._id, linkedin })}
               placeholder="Click to add"

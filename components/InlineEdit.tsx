@@ -67,6 +67,99 @@ export function InlineText({
   );
 }
 
+function toHref(value: string): string {
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+// Same click-to-edit storage as InlineText, but for URL fields (Website,
+// LinkedIn) where the at-rest value doubles as a link: a single click
+// opens it in a new tab, a double click edits it instead. A real <a> can't
+// do this — the browser navigates on the first click of a double click,
+// before a dblclick event ever fires — so a single click is held for a
+// beat to see whether a second one arrives and turns it into an edit.
+export function InlineLink({
+  value,
+  onCommit,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!editing) setDraft(value);
+  }, [value, editing]);
+  useEffect(() => () => { if (clickTimer.current) clearTimeout(clickTimer.current); }, []);
+
+  function commit() {
+    setEditing(false);
+    if (draft !== value) onCommit(draft);
+  }
+
+  function handleClick() {
+    // The browser fires `click` once per press, so a double click runs
+    // this twice before `dblclick` fires — clear the first click's pending
+    // timer here, or it survives (orphaned) past the ref being overwritten
+    // and still opens the link.
+    if (clickTimer.current) clearTimeout(clickTimer.current);
+    clickTimer.current = setTimeout(() => {
+      clickTimer.current = null;
+      window.open(toHref(value), "_blank", "noopener,noreferrer");
+    }, 220);
+  }
+
+  function handleDoubleClick() {
+    if (clickTimer.current) { clearTimeout(clickTimer.current); clickTimer.current = null; }
+    setEditing(true);
+  }
+
+  if (!editing) {
+    if (!value) {
+      return (
+        <div
+          className={`inline-cell inline-cell-empty ${className ?? ""}`}
+          tabIndex={0}
+          onClick={() => setEditing(true)}
+          onFocus={() => setEditing(true)}
+        >
+          {placeholder || "—"}
+        </div>
+      );
+    }
+    return (
+      <div
+        className={`inline-cell inline-link ${className ?? ""}`}
+        tabIndex={0}
+        onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
+        title="Click to open the link, double-click to edit"
+      >
+        {value}
+      </div>
+    );
+  }
+
+  return (
+    <input
+      autoFocus
+      className={`inline-cell ${className ?? ""}`}
+      value={draft}
+      placeholder={placeholder}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") { setDraft(value); setEditing(false); }
+      }}
+    />
+  );
+}
+
 // Long free-text in a narrow column (e.g. Contact Summary). InlineText's
 // single-line <input> would show only a sliver of a paragraph-length value
 // while editing; this opens a roomy anchored panel instead, so the whole

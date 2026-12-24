@@ -147,6 +147,7 @@ body {
   cursor: auto;
 }
 .inline-cell-empty { color: var(--text-dimmer); font-style: italic; }
+.inline-link { color: var(--accent); text-decoration: underline; cursor: pointer; }
 
 /* In dense table rows, inline-cell stays subtle (bordered only on
    hover/focus) so a grid of them doesn't turn into a wall of boxes. But
