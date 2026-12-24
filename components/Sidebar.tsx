@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown, Check, Sun, Moon, LayoutDashboard, Building2, ClipboardList, FileText, Landmark,
-  Users, Building, Repeat, Clock, Target, CheckSquare, Calendar, Activity, LayoutGrid, ListChecks,
+  Users, Building, Repeat, Clock, Target, CheckSquare, Calendar, Activity, LayoutGrid, ListChecks, HardHat,
 } from "lucide-react";
 import SidebarGlobalSearch from "./SidebarGlobalSearch";
 import SidebarContactGroups from "./SidebarContactGroups";
@@ -84,6 +84,7 @@ export default function Sidebar() {
     { href: "/exchanges", label: "Active 1031 Exchanges", icon: Repeat },
     { href: "/upcoming-exchanges", label: "Upcoming 1031 Exchanges", icon: Clock },
     { href: "/buyer-needs", label: "Buyer Needs", icon: Target },
+    { href: "/developer-buyer-needs", label: "Developer Buyer Needs", icon: HardHat },
     { href: "/tasks", label: "Tasks", count: openTaskCount, icon: CheckSquare },
     { href: "/calendar", label: "Calendar", icon: Calendar },
     { href: "/daily-activity", label: "Daily Activity", icon: Activity },
