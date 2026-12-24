@@ -12,7 +12,6 @@ export default function Modal({
   children,
   wide = false,
   xl = false,
-  blurBackdrop = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -20,20 +19,12 @@ export default function Modal({
   children: ReactNode;
   wide?: boolean;
   xl?: boolean;
-  // Opt-in only — used for the Properties detail view, where the list
-  // behind it is meant to stay visible (softly blurred), not hidden behind
-  // a flat tint like every other modal in the app.
-  blurBackdrop?: boolean;
 }) {
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 flex items-center justify-center z-50 p-4"
-      style={
-        blurBackdrop
-          ? { background: "rgba(15,33,53,0.3)", backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)" }
-          : { background: "rgba(15,33,53,0.45)" }
-      }
+      style={{ background: "rgba(15,33,53,0.3)", backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)" }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
