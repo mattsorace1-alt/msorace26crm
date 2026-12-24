@@ -27,10 +27,10 @@ import { downloadCSV } from "@/lib/csvExport";
 // column — the floating hover-overlay used elsewhere would sit on top of
 // the select's own dropdown arrow. This one keeps a small reserved width
 // instead of floating, so the select stays fully clickable.
-const BN_COL_DEFAULTS = [156, 130, 260, 190, 190, 340, 130, 70];
+const BN_COL_DEFAULTS = [156, 130, 260, 190, 190, 340, 200, 130, 70];
 // Developer view inserts a "Tenants" column right after Contact, so it's
 // the first thing you see — that's the whole point of this view.
-const DEV_BN_COL_DEFAULTS = [156, 220, 130, 260, 190, 190, 340, 130, 70];
+const DEV_BN_COL_DEFAULTS = [156, 220, 130, 260, 190, 190, 340, 200, 130, 70];
 
 // Shared by both /buyer-needs (everyone) and /developer-buyer-needs
 // (Developer-tagged contacts only, plus a Tenants column) — same table,
@@ -154,6 +154,7 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
                 { header: "Type", value: (b) => (b.propertyTypes ?? []).join("; ") },
                 { header: "Subtype", value: (b) => (b.subtypes ?? []).join("; ") },
                 { header: "Buyer Need", value: (b) => b.buyerNeedText ?? "" },
+                { header: "Notes", value: (b) => b.notes ?? "" },
                 { header: "Status", value: (b) => b.status },
               ])
             }
@@ -187,7 +188,8 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
               <ResizableTh index={developerOnly ? 4 : 3} onResizeStart={startResize}>Type</ResizableTh>
               <ResizableTh index={developerOnly ? 5 : 4} onResizeStart={startResize}>Subtype</ResizableTh>
               <ResizableTh index={developerOnly ? 6 : 5} onResizeStart={startResize}>Buyer Need</ResizableTh>
-              <ResizableTh index={developerOnly ? 7 : 6} onResizeStart={startResize}>Status</ResizableTh>
+              <ResizableTh index={developerOnly ? 7 : 6} onResizeStart={startResize}>Notes</ResizableTh>
+              <ResizableTh index={developerOnly ? 8 : 7} onResizeStart={startResize}>Status</ResizableTh>
               <ResizableTh index={-1}></ResizableTh>
             </tr>
           </thead>
@@ -239,6 +241,9 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
                   <InlineText value={b.buyerNeedText ?? ""} onCommit={(buyerNeedText) => update({ id: b._id, buyerNeedText })} placeholder="—" />
                 </td>
                 <td>
+                  <InlineText value={b.notes ?? ""} onCommit={(notes) => update({ id: b._id, notes })} placeholder="—" />
+                </td>
+                <td>
                   <select className="inline-cell" value={b.status} onChange={(e) => update({ id: b._id, status: e.target.value })}>
                     {BN_STATUSES.map((s) => <option key={s}>{s}</option>)}
                   </select>
@@ -249,7 +254,7 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={developerOnly ? 9 : 8}><EmptyState icon={Target} message={developerOnly ? "No developer buyer needs logged yet." : "No buyer needs logged yet."} /></td></tr>
+              <tr><td colSpan={developerOnly ? 10 : 9}><EmptyState icon={Target} message={developerOnly ? "No developer buyer needs logged yet." : "No buyer needs logged yet."} /></td></tr>
             )}
           </tbody>
         </table>
