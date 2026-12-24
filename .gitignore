@@ -36,8 +36,6 @@ yarn-error.log*
 # vercel
 .vercel
 
-# convex (regenerated locally by `npx convex dev`)
-convex/_generated
 
 # local Claude Code session/tool state, not project source
 .claude/
