@@ -80,16 +80,17 @@ export const update = mutation({
   handler: async (ctx, { id, ...rest }) => {
     await ctx.db.patch(id, rest);
     // Renaming an account cascade-updates every linked contact's cached
-    // company label (rule 8). Website syncs down the same way.
-    if (rest.name || rest.website !== undefined) {
+    // company label (rule 8). Website and LinkedIn sync down the same way.
+    if (rest.name || rest.website !== undefined || rest.linkedin !== undefined) {
       const contacts = await ctx.db
         .query("contacts")
         .withIndex("by_company", (q) => q.eq("companyId", id))
         .collect();
       for (const c of contacts) {
-        const patch: { company?: string; website?: string } = {};
+        const patch: { company?: string; website?: string; linkedin?: string } = {};
         if (rest.name) patch.company = rest.name;
         if (rest.website !== undefined) patch.website = rest.website;
+        if (rest.linkedin !== undefined) patch.linkedin = rest.linkedin;
         await ctx.db.patch(c._id, patch);
       }
     }

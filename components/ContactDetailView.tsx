@@ -243,6 +243,9 @@ export default function ContactDetailView() {
         <DetailField label="Website">
           <InlineText value={contact.website ?? ""} onCommit={(website) => updateContact({ id, website })} placeholder="Click to add" />
         </DetailField>
+        <DetailField label="LinkedIn">
+          <InlineText value={contact.linkedin ?? ""} onCommit={(linkedin) => updateContact({ id, linkedin })} placeholder="Click to add" />
+        </DetailField>
       </div>
 
       <div className="detail-section">

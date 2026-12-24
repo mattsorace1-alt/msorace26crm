@@ -89,6 +89,7 @@ export const update = mutation({
     phone: v.optional(v.string()),
     officePhone: v.optional(v.string()),
     website: v.optional(v.string()),
+    linkedin: v.optional(v.string()),
     address: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),
@@ -107,11 +108,16 @@ export const update = mutation({
       await ctx.db.patch(id, rest);
     }
 
-    // Website syncs bidirectionally with the linked account, same pattern
-    // as type/setType — push this edit up to the account.
-    if (rest.website !== undefined) {
+    // Website and LinkedIn sync bidirectionally with the linked account,
+    // same pattern as type/setType — push this edit up to the account.
+    if (rest.website !== undefined || rest.linkedin !== undefined) {
       const contact = await ctx.db.get(id);
-      if (contact?.companyId) await ctx.db.patch(contact.companyId, { website: rest.website });
+      if (contact?.companyId) {
+        const patch: { website?: string; linkedin?: string } = {};
+        if (rest.website !== undefined) patch.website = rest.website;
+        if (rest.linkedin !== undefined) patch.linkedin = rest.linkedin;
+        await ctx.db.patch(contact.companyId, patch);
+      }
     }
   },
 });
