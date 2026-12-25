@@ -49,6 +49,15 @@ async function inUseFor(ctx: { db: any }, name: ListName): Promise<string[]> {
   const field = name === "tenants" ? "tenant" : name === "propertyTypes" ? "propertyType" : "subtype";
   const set = new Set<string>();
   for (const d of deals) if (d[field]) set.add(d[field]);
+  // A tenant is also "in use" when some developer contact is building for
+  // it (contacts.developerTenants), not just when it's an actual
+  // property's tenant on a deal — missing this made the Tenants list show
+  // stale/incorrect "not used on any records" impact for tenants that were
+  // very much tied to a developer's buyer need.
+  if (name === "tenants") {
+    const contacts = await ctx.db.query("contacts").collect();
+    for (const c of contacts) for (const t of c.developerTenants ?? []) set.add(t);
+  }
   return Array.from(set);
 }
 
@@ -109,7 +118,15 @@ export const listValueImpact = query({
     }
     const field = listName === "tenants" ? "tenant" : listName === "propertyTypes" ? "propertyType" : "subtype";
     const deals = await ctx.db.query("deals").collect();
-    return deals.filter((d: any) => d[field] === value).length;
+    let count = deals.filter((d: any) => d[field] === value).length;
+    // Tenants are also tied to a developer contact via developerTenants
+    // ("Tenants This Developer Builds For") — a tenant can show 0 deals
+    // but still be fully in use there, so it has to count too.
+    if (listName === "tenants") {
+      const contacts = await ctx.db.query("contacts").collect();
+      count += contacts.filter((c) => (c.developerTenants ?? []).includes(value)).length;
+    }
+    return count;
   },
 });
 
@@ -160,6 +177,17 @@ export const renameListValue = mutation({
           await ctx.db.patch(d._id, { [field]: next });
         }
       }
+      if (listName === "tenants") {
+        const contacts = await ctx.db.query("contacts").collect();
+        for (const c of contacts) {
+          if ((c.developerTenants ?? []).includes(oldValue)) {
+            const developerTenants = Array.from(
+              new Set(c.developerTenants!.map((t: string) => (t === oldValue ? next : t)))
+            );
+            await ctx.db.patch(c._id, { developerTenants });
+          }
+        }
+      }
     }
   },
 });
@@ -199,6 +227,14 @@ export const deleteListValue = mutation({
       for (const d of deals) {
         if ((d as any)[field] === value) {
           await ctx.db.patch(d._id, { [field]: undefined });
+        }
+      }
+      if (listName === "tenants") {
+        const contacts = await ctx.db.query("contacts").collect();
+        for (const c of contacts) {
+          if ((c.developerTenants ?? []).includes(value)) {
+            await ctx.db.patch(c._id, { developerTenants: c.developerTenants!.filter((t: string) => t !== value) });
+          }
         }
       }
     }

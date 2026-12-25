@@ -19,7 +19,13 @@ export default function DropdownPortal({
   children: React.ReactNode;
   minWidth?: number;
 }) {
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; openUpward: boolean } | null>(null);
+
+  // Every dropdown-panel is capped at max-height: 240px (app/globals.css),
+  // plus room for an optional search/header row above the option list —
+  // this is a deliberately generous upper bound on how tall a panel can
+  // ever render, used only to decide which way to open it.
+  const PANEL_ESTIMATE = 290;
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -41,7 +47,22 @@ export default function DropdownPortal({
       // Keep the panel on-screen horizontally if the anchor sits near the
       // right edge (e.g. last column of a wide table).
       const left = Math.min(rect.left, window.innerWidth - width - 8);
-      setPos({ top: rect.bottom + 4, left: Math.max(8, left), width });
+      // For a row near the bottom of the viewport (the last row of a
+      // table especially), opening downward as always used to render the
+      // panel mostly or entirely past window.innerHeight — a `position:
+      // fixed` element isn't part of the scrollable page, so there was no
+      // way to scroll it into view. Flip upward whenever there isn't
+      // reasonably enough room below AND there's more room above than
+      // below, the standard "smart" dropdown placement rule.
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const openUpward = spaceBelow < PANEL_ESTIMATE && spaceAbove > spaceBelow;
+      setPos({
+        top: openUpward ? rect.top - 4 : rect.bottom + 4,
+        left: Math.max(8, left),
+        width,
+        openUpward,
+      });
     }
     update();
     window.addEventListener("scroll", update, true);
@@ -63,7 +84,18 @@ export default function DropdownPortal({
     <div
       ref={panelRef}
       onClick={(e) => e.stopPropagation()}
-      style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width, zIndex: 1000 }}
+      style={{
+        position: "fixed",
+        top: pos.top,
+        left: pos.left,
+        width: pos.width,
+        zIndex: 1000,
+        // Grows upward from the anchor's top edge instead of downward from
+        // its bottom — translateY(-100%) shifts it by its own (actual,
+        // unknown-in-advance) rendered height, so this works regardless of
+        // how many options the panel ends up showing.
+        transform: pos.openUpward ? "translateY(-100%)" : undefined,
+      }}
     >
       {children}
     </div>,
