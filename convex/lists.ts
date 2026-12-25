@@ -125,6 +125,16 @@ export const listValueImpact = query({
     if (listName === "tenants") {
       const contacts = await ctx.db.query("contacts").collect();
       count += contacts.filter((c) => (c.developerTenants ?? []).includes(value)).length;
+      // A workspace's tenantMatch is a free-text search phrase (lib/
+      // workspaceMatch.ts), not a structured reference, so it's counted
+      // here (for the delete-confirmation warning) but deliberately left
+      // out of inUseFor (which drives actual dropdown option visibility —
+      // a stray substring hit in unrelated free text shouldn't make a word
+      // selectable as a tenant) and out of the rename/delete cascades
+      // below (mangling a free-text phrase automatically would do more
+      // harm than leaving it as-is).
+      const workspaces = await ctx.db.query("workspaces").collect();
+      count += workspaces.filter((w) => (w.tenantMatch ?? "").toLowerCase().includes(value.toLowerCase())).length;
     }
     return count;
   },
