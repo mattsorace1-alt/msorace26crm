@@ -56,6 +56,7 @@ export default function PropertiesPage() {
   const subtypeOptions = useMasterList("subtypes", []);
 
   const [search, setSearch] = useState("");
+  const [tenantFilter, setTenantFilter] = useState<string[]>([]);
   const [stageFilter, setStageFilter] = useState<string[]>([]);
   const [subtypeFilter, setSubtypeFilter] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
@@ -75,6 +76,7 @@ export default function PropertiesPage() {
   const filtered = (deals ?? []).filter((d) => {
     const matchesSearch = [d.property, d.tenant, d.address, d.city, d.state]
       .filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
+    const matchesTenant = tenantFilter.length === 0 || tenantFilter.includes(d.tenant ?? "");
     const matchesStage = stageFilter.length === 0 || stageFilter.includes(d.stage);
     const matchesSubtype = subtypeFilter.length === 0 || subtypeFilter.includes(d.subtype ?? "");
     // Strictly pinned-only while a workspace is active — see contacts/page.tsx.
@@ -83,7 +85,7 @@ export default function PropertiesPage() {
       matchesWorkspace = (activeWorkspace.pinnedDealIds ?? []).includes(d._id);
       if (matchesWorkspace) wsReasonByDeal.set(d._id, "Pinned");
     }
-    return matchesSearch && matchesStage && matchesSubtype && matchesWorkspace;
+    return matchesSearch && matchesTenant && matchesStage && matchesSubtype && matchesWorkspace;
   });
 
   return (
@@ -117,6 +119,7 @@ export default function PropertiesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <FilterMultiSelect label="Tenant" values={tenantFilter} options={tenantOptions} onChange={setTenantFilter} />
           <FilterMultiSelect label="Stage" values={stageFilter} options={DEAL_STAGES} onChange={setStageFilter} />
           <FilterMultiSelect label="Subtype" values={subtypeFilter} options={subtypeOptions} onChange={setSubtypeFilter} />
           <button
