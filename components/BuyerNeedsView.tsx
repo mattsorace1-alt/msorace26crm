@@ -24,6 +24,7 @@ import { InlineMultiSelect, InlineText } from "@/components/InlineEdit";
 import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES, DEFAULT_TENANTS } from "@/lib/constants";
 import { expandGeographyEntry } from "@/lib/usStateGeo";
 import { withBrandGroupExpansion } from "@/lib/tenantBrandGroups";
+import { impliedTypesForTenants, impliedSubtypesForTenants, impliedTypesFromText, impliedSubtypesFromText } from "@/lib/tenantTypes";
 import EmptyState from "@/components/EmptyState";
 import { Target } from "lucide-react";
 import { useColumnWidths } from "@/lib/useColumnWidths";
@@ -107,11 +108,35 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const bySearch = (items ?? []).filter((b) =>
     !search.trim() || (b.buyerNeedText ?? "").toLowerCase().includes(search.trim().toLowerCase())
   );
+  // A buyer need's own propertyTypes/subtypes fields are often left blank
+  // even when the tenant implies an obvious category — a developer who
+  // builds for Chick-fil-A should still turn up under a "QSR" filter even
+  // if nobody filled in Subtype by hand. Implied values come from whatever
+  // tenant signal this buyer need has: the developer's assigned tenant
+  // list (developerTenants), and/or any known brand named in the free-text
+  // buyerNeedText — the only tenant signal a plain (non-developer) buyer
+  // need has.
+  const impliedTypesForBN = (b: { buyerContactId?: Id<"contacts">; buyerNeedText?: string }) =>
+    Array.from(new Set([
+      ...impliedTypesForTenants(tenantsFor(b.buyerContactId)),
+      ...impliedTypesFromText(b.buyerNeedText ?? ""),
+    ]));
+  const impliedSubtypesForBN = (b: { buyerContactId?: Id<"contacts">; buyerNeedText?: string }) =>
+    Array.from(new Set([
+      ...impliedSubtypesForTenants(tenantsFor(b.buyerContactId)),
+      ...impliedSubtypesFromText(b.buyerNeedText ?? ""),
+    ]));
   const byType = bySearch.filter(
-    (b) => typeFilter.length === 0 || (b.propertyTypes ?? []).some((t) => typeFilter.includes(t))
+    (b) =>
+      typeFilter.length === 0 ||
+      (b.propertyTypes ?? []).some((t) => typeFilter.includes(t)) ||
+      impliedTypesForBN(b).some((t) => typeFilter.includes(t))
   );
   const bySubtype = byType.filter(
-    (b) => subtypeFilter.length === 0 || (b.subtypes ?? []).some((s) => subtypeFilter.includes(s))
+    (b) =>
+      subtypeFilter.length === 0 ||
+      (b.subtypes ?? []).some((s) => subtypeFilter.includes(s)) ||
+      impliedSubtypesForBN(b).some((s) => subtypeFilter.includes(s))
   );
   // Developer-ness is independent of the Tenant filter, so this stays the
   // logo wall's candidate pool even once some tenants are selected — the

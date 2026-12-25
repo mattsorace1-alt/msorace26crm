@@ -30,6 +30,7 @@ import { recordVisit } from "@/lib/recentlyViewed";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
+import { subtypeForTenant } from "@/lib/tenantTypes";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import DuplicateBadge from "@/components/DuplicateBadge";
 import { useDuplicateDealIds } from "@/lib/useDuplicateIds";
@@ -78,7 +79,12 @@ export default function PropertiesPage() {
       .filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase());
     const matchesTenant = tenantFilter.length === 0 || tenantFilter.includes(d.tenant ?? "");
     const matchesStage = stageFilter.length === 0 || stageFilter.includes(d.stage);
-    const matchesSubtype = subtypeFilter.length === 0 || subtypeFilter.includes(d.subtype ?? "");
+    // Fall back to the tenant's implied Subtype only when the property's
+    // own Subtype field is blank — an explicitly set Subtype always wins,
+    // this just fills the gap when nobody has set one by hand yet.
+    const matchesSubtype = subtypeFilter.length === 0
+      || subtypeFilter.includes(d.subtype ?? "")
+      || (!d.subtype && !!subtypeForTenant(d.tenant) && subtypeFilter.includes(subtypeForTenant(d.tenant)!));
     // Strictly pinned-only while a workspace is active — see contacts/page.tsx.
     let matchesWorkspace = true;
     if (activeWorkspace) {
