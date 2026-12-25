@@ -211,27 +211,15 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
         </div>
       </div>
 
-      {developerOnly ? (
-        <div className="flex gap-4 items-stretch mb-6">
-          <div className="flex-1 min-w-0">
-            <BuyerNeedsMap
-              items={mapItems}
-              label="Where developers are building"
-              selectedStates={selectedStates}
-              onToggleState={toggleState}
-              noMargin
-            />
-          </div>
-          <TenantLogos tenants={logoTenants} selected={tenantFilter} onToggle={toggleTenant} />
-        </div>
-      ) : (
-        <BuyerNeedsMap
-          items={mapItems}
-          label="Where buyers are buying"
-          selectedStates={selectedStates}
-          onToggleState={toggleState}
-        />
+      {developerOnly && (
+        <TenantLogos tenants={logoTenants} selected={tenantFilter} onToggle={toggleTenant} />
       )}
+      <BuyerNeedsMap
+        items={mapItems}
+        label={developerOnly ? "Where developers are building" : "Where buyers are buying"}
+        selectedStates={selectedStates}
+        onToggleState={toggleState}
+      />
 
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
