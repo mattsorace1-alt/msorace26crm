@@ -19,7 +19,7 @@ import { FileText } from "lucide-react";
 const BOVS_COL_DEFAULTS = [208, 182, 104, 104, 143, 117, 143, 143, 182, 1];
 
 export default function BovsPage() {
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("bovs", BOVS_COL_DEFAULTS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("bovs", BOVS_COL_DEFAULTS, { 5: 110 });
   const bovs = useQuery(api.bovs.list);
   const deals = useQuery(api.deals.list);
   const update = useMutation(api.bovs.update);
@@ -65,7 +65,7 @@ export default function BovsPage() {
               <ResizableTh index={2} onResizeStart={startResize}>Type</ResizableTh>
               <ResizableTh index={3} onResizeStart={startResize}>Subtype</ResizableTh>
               <ResizableTh index={4} onResizeStart={startResize}>Contact</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>Last Contacted</ResizableTh>
               <ResizableTh index={6} onResizeStart={startResize}>Account</ResizableTh>
               <ResizableTh index={7} onResizeStart={startResize}>Date Presented</ResizableTh>
               <ResizableTh index={8} onResizeStart={startResize}>Notes</ResizableTh>

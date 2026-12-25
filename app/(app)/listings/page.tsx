@@ -31,7 +31,7 @@ export default function ListingsPage() {
   const update = useMutation(api.deals.update);
   const tenantOptions = useMasterList("tenants", []);
   const [addOpen, setAddOpen] = useState(false);
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("listings", LISTINGS_COL_DEFAULTS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("listings", LISTINGS_COL_DEFAULTS, { 5: 110 });
 
   const listings = (deals ?? []).filter((d) => d.isListing);
 
@@ -190,7 +190,7 @@ function WorkspaceContactsSection({ workspaceId }: { workspaceId: Id<"workspaces
               <ResizableTh index={2} onResizeStart={startResize}>Type</ResizableTh>
               <ResizableTh index={3} onResizeStart={startResize}>Account</ResizableTh>
               <ResizableTh index={4} onResizeStart={startResize}>Contact Summary</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>Last Contacted</ResizableTh>
               <ResizableTh index={6} onResizeStart={startResize}>Email</ResizableTh>
               <ResizableTh index={7} onResizeStart={startResize}>Mobile Phone</ResizableTh>
               <ResizableTh index={-1}>City / State</ResizableTh>
@@ -379,7 +379,7 @@ function BuyerActivitySection({ dealId }: { dealId: Id<"deals"> }) {
   const setType = useMutation(api.contacts.setType);
   const allContacts = useQuery(api.contacts.list);
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("listings-activity", LISTINGS_ACTIVITY_COL_DEFAULTS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("listings-activity", LISTINGS_ACTIVITY_COL_DEFAULTS, { 5: 110 });
 
   const [addSearch, setAddSearch] = useState("");
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
@@ -427,7 +427,7 @@ function BuyerActivitySection({ dealId }: { dealId: Id<"deals"> }) {
                   <ResizableTh index={2} onResizeStart={startResize}>Type</ResizableTh>
                   <ResizableTh index={3} onResizeStart={startResize}>Account</ResizableTh>
                   <ResizableTh index={4} onResizeStart={startResize}>Contact Summary</ResizableTh>
-                  <ResizableTh index={5} onResizeStart={startResize}>Last Contacted</ResizableTh>
+                  <ResizableTh index={-1}>Last Contacted</ResizableTh>
                   <ResizableTh index={6} onResizeStart={startResize}>Email</ResizableTh>
                   <ResizableTh index={7} onResizeStart={startResize}>Mobile Phone</ResizableTh>
                   <ResizableTh index={8} onResizeStart={startResize}>City / State</ResizableTh>

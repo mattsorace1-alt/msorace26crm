@@ -42,7 +42,7 @@ import { Building2, MapPin } from "lucide-react";
 const PROPERTIES_COL_DEFAULTS = [20, 40, 234, 130, 130, 208, 130, 130, 130, 150, 130, 1];
 
 export default function PropertiesPage() {
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("properties", PROPERTIES_COL_DEFAULTS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("properties", PROPERTIES_COL_DEFAULTS, { 10: 110 });
   const deals = useQuery(api.deals.list);
   const contacts = useQuery(api.contacts.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
@@ -178,7 +178,7 @@ export default function PropertiesPage() {
               <ResizableTh index={7} onResizeStart={startResize}>Subtype</ResizableTh>
               <ResizableTh index={8} onResizeStart={startResize}>Contact</ResizableTh>
               <ResizableTh index={9} onResizeStart={startResize}>Workspaces</ResizableTh>
-              <ResizableTh index={10} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>Last Contacted</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>

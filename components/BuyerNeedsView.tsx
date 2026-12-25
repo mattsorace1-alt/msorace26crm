@@ -48,7 +48,7 @@ const DEV_BN_COL_DEFAULTS = [156, 220, 130, 260, 190, 190, 340, 200, 130, 70];
 export default function BuyerNeedsView({ developerOnly = false }: { developerOnly?: boolean }) {
   const storageKey = developerOnly ? "developer-buyer-needs" : "buyer-needs";
   const colDefaults = developerOnly ? DEV_BN_COL_DEFAULTS : BN_COL_DEFAULTS;
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(storageKey, colDefaults);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(storageKey, colDefaults, { [developerOnly ? 2 : 1]: 110 });
   const items = useQuery(api.buyerNeeds.list);
   const contacts = useQuery(api.contacts.list);
   const update = useMutation(api.buyerNeeds.update);
@@ -230,7 +230,7 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
             <tr>
               <ResizableTh index={0} onResizeStart={startResize}>Contact</ResizableTh>
               {developerOnly && <ResizableTh index={1} onResizeStart={startResize}>Tenants This Developer Builds For</ResizableTh>}
-              <ResizableTh index={developerOnly ? 2 : 1} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>Last Contacted</ResizableTh>
               <ResizableTh index={developerOnly ? 3 : 2} onResizeStart={startResize}>Geography</ResizableTh>
               <ResizableTh index={developerOnly ? 4 : 3} onResizeStart={startResize}>Type</ResizableTh>
               <ResizableTh index={developerOnly ? 5 : 4} onResizeStart={startResize}>Subtype</ResizableTh>

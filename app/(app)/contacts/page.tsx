@@ -61,7 +61,7 @@ export default function ContactsPage() {
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const subtypeOptions = useMasterList("subtypes", PROPERTY_SUBTYPES);
 
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("contacts", CONTACTS_COL_DEFAULTS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("contacts", CONTACTS_COL_DEFAULTS, { 6: 110 });
   const [search, setSearch] = useState("");
   // Persisted in sessionStorage (not just component state) so navigating
   // into a contact's detail page and back doesn't lose the selection —
@@ -367,7 +367,7 @@ export default function ContactsPage() {
               <ResizableTh index={3} onResizeStart={startResize}>Type</ResizableTh>
               <ResizableTh index={4} onResizeStart={startResize}>Account</ResizableTh>
               <ResizableTh index={5} onResizeStart={startResize}>Contact Summary</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>Last Contacted</ResizableTh>
               <ResizableTh index={7} onResizeStart={startResize}>Email</ResizableTh>
               <ResizableTh index={8} onResizeStart={startResize}>Mobile Phone</ResizableTh>
               <ResizableTh index={9} onResizeStart={startResize}>Workspaces</ResizableTh>

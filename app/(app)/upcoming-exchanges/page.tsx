@@ -45,7 +45,7 @@ export default function UpcomingExchangesPage() {
   const remove = useMutation(api.upcomingExchanges.remove);
   const convert = useMutation(api.upcomingExchanges.convertToActive);
   const router = useRouter();
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("upcoming-exchanges", UPX_COL_DEFAULTS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("upcoming-exchanges", UPX_COL_DEFAULTS, { 1: 110 });
   const [addOpen, setAddOpen] = useState(false);
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const statusOptions = Array.from(new Set([...UPX_STATUSES, ...(rows ?? []).map((r) => r.status)]));
@@ -68,7 +68,7 @@ export default function UpcomingExchangesPage() {
           <thead>
             <tr>
               <ResizableTh index={0} onResizeStart={startResize}>Contact</ResizableTh>
-              <ResizableTh index={1} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>Last Contacted</ResizableTh>
               <ResizableTh index={2} onResizeStart={startResize}>Property They Own</ResizableTh>
               <ResizableTh index={3} onResizeStart={startResize}>Est. Value</ResizableTh>
               <ResizableTh index={4} onResizeStart={startResize}>Debt</ResizableTh>

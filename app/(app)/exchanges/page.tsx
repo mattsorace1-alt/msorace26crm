@@ -20,7 +20,7 @@ import { Repeat } from "lucide-react";
 const EXCHANGES_COL_DEFAULTS = [143, 117, 169, 169, 220, 117, 117, 182, 208, 1];
 
 export default function ExchangesPage() {
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("exchanges", EXCHANGES_COL_DEFAULTS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("exchanges", EXCHANGES_COL_DEFAULTS, { 1: 110 });
   const exchanges = useQuery(api.exchanges.list);
   const contacts = useQuery(api.contacts.list);
   const update = useMutation(api.exchanges.update);
@@ -46,7 +46,7 @@ export default function ExchangesPage() {
           <thead>
             <tr>
               <ResizableTh index={0} onResizeStart={startResize}>Contact</ResizableTh>
-              <ResizableTh index={1} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>Last Contacted</ResizableTh>
               <ResizableTh index={2} onResizeStart={startResize}>Relinquished Property</ResizableTh>
               <ResizableTh index={3} onResizeStart={startResize}>Replacement Property</ResizableTh>
               <ResizableTh index={4} onResizeStart={startResize}>Est. Value</ResizableTh>

@@ -27,7 +27,7 @@ const COMPANIES_COL_DEFAULTS = [20, 208, 143, 182, 286, 117, 130, 156, 104, 150,
 
 export default function CompaniesPage() {
   const router = useRouter();
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("companies", COMPANIES_COL_DEFAULTS);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("companies", COMPANIES_COL_DEFAULTS, { 5: 110 });
   const companies = useQuery(api.accounts.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const duplicateAccountIds = useDuplicateAccountIds();
@@ -142,7 +142,7 @@ export default function CompaniesPage() {
               <ResizableTh index={2} onResizeStart={startResize}>Type</ResizableTh>
               <ResizableTh index={3} onResizeStart={startResize}>Contacts</ResizableTh>
               <ResizableTh index={4} onResizeStart={startResize}>Account Summary</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>Last Contacted</ResizableTh>
+              <ResizableTh index={-1}>Last Contacted</ResizableTh>
               <ResizableTh index={6} onResizeStart={startResize}>Phone</ResizableTh>
               <ResizableTh index={7} onResizeStart={startResize}>Website</ResizableTh>
               <ResizableTh index={8} onResizeStart={startResize}>City</ResizableTh>

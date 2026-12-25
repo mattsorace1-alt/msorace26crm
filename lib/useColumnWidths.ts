@@ -13,13 +13,29 @@ import type { CSSProperties } from "react";
 // the result is immediately re-normalized to percentages of that same
 // total — so widening one column proportionally narrows the others
 // instead of ever pushing the table wider than its wrapper.
-export function useColumnWidths(key: string, weights: number[]) {
+//
+// `fixedPx` (optional) carves specific column indices out of that whole
+// system — a column like "Last Contacted" whose content (a short date, or
+// "—") is always roughly the same size shouldn't stretch, shrink, or be
+// draggable at all; it should just sit at one constant pixel width no
+// matter the window size or what's happened to every other column. Each
+// fixed column's pixel width is converted live to a percentage of the
+// table's actual rendered width (via ResizeObserver, since the table
+// itself is always 100% of its wrapper) so it still renders as an exact,
+// unchanging pixel size; every other column then splits whatever
+// percentage is left over, in the same relative proportions the weights
+// (or a user's drags) already gave them.
+export function useColumnWidths(key: string, weights: number[], fixedPx?: Record<number, number>) {
   const storageKey = `netLeaseCrm:colWidths:${key}`;
-  const total = weights.reduce((a, b) => a + b, 0) || 1;
-  const defaultPercents = weights.map((w) => (w / total) * 100);
+  const fixed = fixedPx ?? {};
+  const fixedIndices = Object.keys(fixed).map(Number);
 
   const [customPx, setCustomPx] = useState<number[] | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  // A reasonable guess before the first real measurement — avoids a
+  // flash of an oversized fixed column on first paint. Immediately
+  // corrected once the wrapper actually renders.
+  const [tableWidth, setTableWidth] = useState(1000);
 
   useEffect(() => {
     try {
@@ -29,7 +45,18 @@ export function useColumnWidths(key: string, weights: number[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || fixedIndices.length === 0) return;
+    const measure = () => setTableWidth(el.getBoundingClientRect().width || 1000);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fixedIndices.length]);
+
   function startResize(index: number, startX: number, allWidths: number[]) {
+    if (fixed[index] != null) return; // fixed columns never participate in dragging
     const base = customPx ?? allWidths;
     function onMove(e: MouseEvent) {
       const next = [...base];
@@ -48,8 +75,27 @@ export function useColumnWidths(key: string, weights: number[]) {
     window.addEventListener("mouseup", onUp);
   }
 
-  const customSum = customPx ? customPx.reduce((a, b) => a + b, 0) || 1 : 0;
-  const colWidths = customPx ? customPx.map((w) => (w / customSum) * 100) : defaultPercents;
+  // Each fixed column's exact-px share of the table, as a live percentage.
+  let fixedPercentSum = 0;
+  const fixedPercents: Record<number, number> = {};
+  for (const i of fixedIndices) {
+    const pct = (fixed[i] / tableWidth) * 100;
+    fixedPercents[i] = pct;
+    fixedPercentSum += pct;
+  }
+  const remainingPercent = Math.max(0, 100 - fixedPercentSum);
+
+  // Either the user's dragged widths or the default weights — whichever
+  // is driving the non-fixed columns' relative proportions — with any
+  // fixed-column entry zeroed out so it can't skew that split (its own
+  // width always comes from fixedPercents instead, never from here).
+  const base = customPx ?? weights;
+  const nonFixedBase = base.map((w, i) => (fixed[i] != null ? 0 : w));
+  const nonFixedTotal = nonFixedBase.reduce((a, b) => a + b, 0) || 1;
+
+  const colWidths = weights.map((_, i) =>
+    fixed[i] != null ? fixedPercents[i] : (nonFixedBase[i] / nonFixedTotal) * remainingPercent
+  );
   const widthUnit = "%";
   const tableWidthStyle: CSSProperties = { width: "100%" };
 
