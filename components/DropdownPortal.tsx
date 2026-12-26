@@ -26,6 +26,10 @@ export default function DropdownPortal({
   // whether the caller happened to supply one.
   const internalPanelRef = useRef<HTMLDivElement | null>(null);
   const effectivePanelRef = panelRef ?? internalPanelRef;
+  // Latest `place` so the mount-correction effect below (declared outside
+  // this effect, so it isn't torn down/recreated by it) can always invoke
+  // the current pass's version of it.
+  const placeRef = useRef<() => void>(() => {});
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -89,10 +93,12 @@ export default function DropdownPortal({
       if (!cancelled) setPos({ top, left, width, maxHeight: available });
     }
 
+    placeRef.current = place;
     place();
-    // One measurement-only follow-up pass: by the next animation frame,
-    // React has committed the portal from the call above, so the panel
-    // actually exists and effectivePanelRef has its real rendered height.
+    // Belt-and-suspenders follow-up pass in case the mount-correction
+    // effect below doesn't fire first (e.g. the panel was already mounted
+    // and only its content changed) — by the next animation frame, React
+    // has committed the portal, so effectivePanelRef has its real height.
     raf = requestAnimationFrame(place);
 
     window.addEventListener("scroll", place, true);
@@ -104,6 +110,21 @@ export default function DropdownPortal({
       window.removeEventListener("resize", place);
     };
   }, [open, anchorRef, minWidth, effectivePanelRef]);
+
+  // The very first placement above has to guess the panel's height with
+  // ESTIMATE, since nothing has rendered into effectivePanelRef yet at
+  // that point — there's no DOM node to measure. The instant `pos` flips
+  // from null to non-null, the panel has just mounted with its real
+  // content for the first time (e.g. a one-item "+ New X" list, much
+  // shorter than ESTIMATE) — react to that right away rather than only
+  // the follow-up rAF above, which in practice doesn't reliably land
+  // before the user notices the panel in the wrong spot. Keyed on `pos !==
+  // null` (a stable boolean), not `pos` itself, so this never re-fires on
+  // every later reposition and can't loop.
+  const hasPos = pos !== null;
+  useLayoutEffect(() => {
+    if (hasPos) placeRef.current();
+  }, [hasPos]);
 
   if (!open || !pos || typeof document === "undefined") return null;
 
