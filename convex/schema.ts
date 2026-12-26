@@ -264,6 +264,17 @@ export default defineSchema({
     deleted: v.array(v.string()),
   }).index("by_name", ["name"]),
 
+  // Per-tenant Type/Subtype assignment, editable from Manage Lists ->
+  // Tenants — lets a new tenant get its Type/Subtype bucket set the moment
+  // it's added, without a code change. One row per tenant name (exact
+  // casing as it appears in the tenants master list); a tenant with no row
+  // here falls back to the built-in default in lib/tenantTypes.ts.
+  tenantTypeAssignments: defineTable({
+    tenant: v.string(),
+    type: v.optional(v.string()),
+    subtype: v.optional(v.string()),
+  }).index("by_tenant", ["tenant"]),
+
   // A dismissed duplicate-detection group — "key" is that exact group's
   // member record ids, sorted and joined, so the group only stays hidden
   // as long as its membership doesn't change (a later record added to it

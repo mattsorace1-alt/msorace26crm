@@ -30,6 +30,7 @@ import type * as oauthStore from "../oauthStore.js";
 import type * as peFirms from "../peFirms.js";
 import type * as search from "../search.js";
 import type * as tasks from "../tasks.js";
+import type * as tenantTypeAssignments from "../tenantTypeAssignments.js";
 import type * as upcomingExchanges from "../upcomingExchanges.js";
 import type * as workspaces from "../workspaces.js";
 
@@ -62,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   peFirms: typeof peFirms;
   search: typeof search;
   tasks: typeof tasks;
+  tenantTypeAssignments: typeof tenantTypeAssignments;
   upcomingExchanges: typeof upcomingExchanges;
   workspaces: typeof workspaces;
 }>;

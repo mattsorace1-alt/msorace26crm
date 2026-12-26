@@ -1,5 +1,12 @@
-// Brand -> implied Property Type/Subtype, hand-reviewed entry-by-entry
-// against the production master tenant list (see Tenant Classifier tool).
+// Brand -> implied Property Type/Subtype. This is the built-in seed, hand-
+// reviewed entry-by-entry against the production master tenant list (see
+// Tenant Classifier tool) — the live, editable source of truth is the
+// tenantTypeAssignments Convex table (Manage Lists -> Tenants), which
+// overrides/extends this seed per tenant. Every helper below takes the
+// merged map (convex/tenantTypeAssignments.ts's `getMap` query) as its
+// first argument rather than reading this constant directly, so callers
+// always see whatever's actually configured, not just the seed.
+//
 // Lets Type/Subtype filters on Developer Buyer Needs, Buyer Needs, and
 // Properties find records whose own Type/Subtype fields are blank but
 // whose tenant makes the category obvious (e.g. a buyer need with no
@@ -7,7 +14,9 @@
 // up under a "QSR" filter). Industrial tenants are deliberately left
 // with subtype: "" — net lease industrial doesn't subdivide the way
 // retail does, and forcing a subtype there would be a guess, not data.
-export const TENANT_TYPES: Record<string, { type: string; subtype: string }> = {
+export type TenantTypeMap = Record<string, { type: string; subtype: string }>;
+
+export const DEFAULT_TENANT_TYPES: TenantTypeMap = {
   "7 brew": { type: "Retail", subtype: "QSR" },
   "7-eleven": { type: "Retail", subtype: "Convenience Store" },
   "76": { type: "Retail", subtype: "Gas Station" },
@@ -358,40 +367,51 @@ export const TENANT_TYPES: Record<string, { type: string; subtype: string }> = {
   "zoe's kitchen": { type: "Retail", subtype: "Fast Casual" },
 };
 
-export function typeForTenant(tenant?: string): string | undefined {
+export function typeForTenant(map: TenantTypeMap, tenant?: string): string | undefined {
   if (!tenant) return undefined;
-  return TENANT_TYPES[tenant.trim().toLowerCase()]?.type || undefined;
+  return map[tenant.trim().toLowerCase()]?.type || undefined;
 }
 
-export function subtypeForTenant(tenant?: string): string | undefined {
+export function subtypeForTenant(map: TenantTypeMap, tenant?: string): string | undefined {
   if (!tenant) return undefined;
-  return TENANT_TYPES[tenant.trim().toLowerCase()]?.subtype || undefined;
+  return map[tenant.trim().toLowerCase()]?.subtype || undefined;
 }
 
-export function impliedTypesForTenants(tenants: string[]): string[] {
-  return Array.from(new Set(tenants.map(typeForTenant).filter((t): t is string => !!t)));
+export function impliedTypesForTenants(map: TenantTypeMap, tenants: string[]): string[] {
+  return Array.from(new Set(tenants.map((t) => typeForTenant(map, t)).filter((t): t is string => !!t)));
 }
 
-export function impliedSubtypesForTenants(tenants: string[]): string[] {
-  return Array.from(new Set(tenants.map(subtypeForTenant).filter((s): s is string => !!s)));
+export function impliedSubtypesForTenants(map: TenantTypeMap, tenants: string[]): string[] {
+  return Array.from(new Set(tenants.map((t) => subtypeForTenant(map, t)).filter((s): s is string => !!s)));
 }
 
 // Longest names first so e.g. "tj maxx" isn't shadowed by a shorter
-// accidental substring hit before it gets a chance to match.
-const TENANT_NAMES = Object.keys(TENANT_TYPES).sort((a, b) => b.length - a.length);
+// accidental substring hit before it gets a chance to match. Cached per
+// map reference (Convex's useQuery keeps the same object identity across
+// renders until the underlying data actually changes), so this sort only
+// redoes the work when the tenant list itself changes, not on every row.
+const sortedNamesCache = new WeakMap<TenantTypeMap, string[]>();
+function sortedTenantNames(map: TenantTypeMap): string[] {
+  let names = sortedNamesCache.get(map);
+  if (!names) {
+    names = Object.keys(map).sort((a, b) => b.length - a.length);
+    sortedNamesCache.set(map, names);
+  }
+  return names;
+}
 
 // Finds which known tenants are mentioned by name inside free text (e.g. a
 // plain Buyer Need's buyerNeedText, which has no structured tenant field).
-export function impliedTenantsFromText(text: string): string[] {
+export function impliedTenantsFromText(map: TenantTypeMap, text: string): string[] {
   if (!text) return [];
   const haystack = text.toLowerCase();
-  return TENANT_NAMES.filter((name) => haystack.includes(name));
+  return sortedTenantNames(map).filter((name) => haystack.includes(name));
 }
 
-export function impliedTypesFromText(text: string): string[] {
-  return impliedTypesForTenants(impliedTenantsFromText(text));
+export function impliedTypesFromText(map: TenantTypeMap, text: string): string[] {
+  return impliedTypesForTenants(map, impliedTenantsFromText(map, text));
 }
 
-export function impliedSubtypesFromText(text: string): string[] {
-  return impliedSubtypesForTenants(impliedTenantsFromText(text));
+export function impliedSubtypesFromText(map: TenantTypeMap, text: string): string[] {
+  return impliedSubtypesForTenants(map, impliedTenantsFromText(map, text));
 }

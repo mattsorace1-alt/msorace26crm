@@ -8,6 +8,7 @@ import Modal from "@/components/Modal";
 import type { ListName } from "@/lib/useMasterList";
 import EmptyState from "@/components/EmptyState";
 import { ListChecks } from "lucide-react";
+import { InlineSelect } from "@/components/InlineEdit";
 
 const TABS: Array<{ key: ListName; label: string }> = [
   { key: "tags", label: "Contact Groups" },
@@ -22,9 +23,21 @@ export default function ManageListsPage() {
   const addValue = useMutation(api.lists.addListValue);
   const deleteValue = useMutation(api.lists.deleteListValue);
   const renameValue = useMutation(api.lists.renameListValue);
+  // Per-tenant Type/Subtype assignment (Tenants tab only) — lets a new
+  // tenant get bucketed the moment it's added, without a code change. See
+  // lib/tenantTypes.ts for how this map feeds Type/Subtype filtering
+  // elsewhere in the app.
+  const tenantTypeMap = useQuery(api.tenantTypeAssignments.getMap);
+  const setTenantType = useMutation(api.tenantTypeAssignments.setTenantType);
 
   const [newValue, setNewValue] = useState("");
   const [addError, setAddError] = useState("");
+  // After adding a brand-new tenant, offer to set its Type/Subtype right
+  // away — optional, not required, so Skip leaves it unclassified exactly
+  // like it would've been before this existed.
+  const [newTenantPrompt, setNewTenantPrompt] = useState<string | null>(null);
+  const [promptType, setPromptType] = useState("");
+  const [promptSubtype, setPromptSubtype] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const impact = useQuery(api.lists.listValueImpact, pendingDelete ? { name: tab, value: pendingDelete } : "skip");
   const [editingValue, setEditingValue] = useState<string | null>(null);
@@ -43,7 +56,11 @@ export default function ManageListsPage() {
     <div>
       <div className="mb-6">
         <h1 className="page-title">Manage Lists</h1>
-        <p className="page-subtitle">Editable master lists used across dropdowns — deleting clears the value off every record using it.</p>
+        <p className="page-subtitle">
+          {tab === "tenants"
+            ? "Editable master lists used across dropdowns — deleting clears the value off every record using it. Click a tenant's Type or Subtype to set what it should imply when Type/Subtype filters run elsewhere in the app."
+            : "Editable master lists used across dropdowns — deleting clears the value off every record using it."}
+        </p>
       </div>
 
       <div className="flex gap-1.5 mb-5">
@@ -85,6 +102,11 @@ export default function ManageListsPage() {
               setAddError("");
               await addValue({ name: tab, value: trimmed });
               setNewValue("");
+              if (tab === "tenants") {
+                setPromptType("");
+                setPromptSubtype("");
+                setNewTenantPrompt(trimmed);
+              }
             }}
           >
             Add
@@ -96,12 +118,42 @@ export default function ManageListsPage() {
       <div className="crm-table-wrap">
         <table className="crm-table">
           <thead>
-            <tr><th>Value</th><th></th></tr>
+            {tab === "tenants" ? (
+              <tr><th>Tenant</th><th style={{ width: 160 }}>Type</th><th style={{ width: 180 }}>Subtype</th><th></th></tr>
+            ) : (
+              <tr><th>Value</th><th></th></tr>
+            )}
           </thead>
           <tbody>
             {filteredValues.map((v) => (
               <tr key={v} className="group">
                 <td>{v}</td>
+                {tab === "tenants" && (
+                  <>
+                    <td>
+                      <InlineSelect
+                        value={tenantTypeMap?.[v.toLowerCase()]?.type ?? ""}
+                        options={lists?.propertyTypes ?? []}
+                        createLabel="type"
+                        placeholder="—"
+                        onCommit={(type) =>
+                          setTenantType({ tenant: v, type, subtype: tenantTypeMap?.[v.toLowerCase()]?.subtype ?? "" })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <InlineSelect
+                        value={tenantTypeMap?.[v.toLowerCase()]?.subtype ?? ""}
+                        options={lists?.subtypes ?? []}
+                        createLabel="subtype"
+                        placeholder="—"
+                        onCommit={(subtype) =>
+                          setTenantType({ tenant: v, type: tenantTypeMap?.[v.toLowerCase()]?.type ?? "", subtype })
+                        }
+                      />
+                    </td>
+                  </>
+                )}
                 <td className="text-right whitespace-nowrap">
                   <button
                     className="btn-text opacity-0 group-hover:opacity-100 transition-opacity mr-3"
@@ -114,7 +166,7 @@ export default function ManageListsPage() {
               </tr>
             ))}
             {filteredValues.length === 0 && (
-              <tr><td colSpan={2}><EmptyState icon={ListChecks} message={values.length === 0 ? "No values yet." : "No matching values."} /></td></tr>
+              <tr><td colSpan={tab === "tenants" ? 4 : 2}><EmptyState icon={ListChecks} message={values.length === 0 ? "No values yet." : "No matching values."} /></td></tr>
             )}
           </tbody>
         </table>
@@ -169,6 +221,36 @@ export default function ManageListsPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={newTenantPrompt !== null} onClose={() => setNewTenantPrompt(null)} title={`Set Type & Subtype for "${newTenantPrompt}"`}>
+        <div className="space-y-3">
+          <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+            Optional — this is what Type/Subtype filters elsewhere in the app will imply for this tenant when a record doesn&apos;t set its own. Skip it and set it later if you&apos;re not sure yet.
+          </p>
+          <div>
+            <label className="field-label">Type</label>
+            <InlineSelect value={promptType} options={lists?.propertyTypes ?? []} onCommit={setPromptType} createLabel="type" placeholder="—" />
+          </div>
+          <div>
+            <label className="field-label">Subtype</label>
+            <InlineSelect value={promptSubtype} options={lists?.subtypes ?? []} onCommit={setPromptSubtype} createLabel="subtype" placeholder="—" />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setNewTenantPrompt(null)}>Skip for now</button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={async () => {
+                if (!newTenantPrompt) return;
+                await setTenantType({ tenant: newTenantPrompt, type: promptType, subtype: promptSubtype });
+                setNewTenantPrompt(null);
+              }}
+            >
+              Save
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

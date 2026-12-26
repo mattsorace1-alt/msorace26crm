@@ -58,6 +58,14 @@ async function inUseFor(ctx: { db: any }, name: ListName): Promise<string[]> {
     const contacts = await ctx.db.query("contacts").collect();
     for (const c of contacts) for (const t of c.developerTenants ?? []) set.add(t);
   }
+  // A Type/Subtype typed fresh into a tenant's Manage Lists -> Tenants
+  // assignment (not yet used on any actual deal) should still register as
+  // a real option in the Property Types/Subtypes lists right away.
+  if (name === "propertyTypes" || name === "subtypes") {
+    const assignments = await ctx.db.query("tenantTypeAssignments").collect();
+    const field = name === "propertyTypes" ? "type" : "subtype";
+    for (const a of assignments) if (a[field]) set.add(a[field]!);
+  }
   return Array.from(set);
 }
 
@@ -135,6 +143,16 @@ export const listValueImpact = query({
       // harm than leaving it as-is).
       const workspaces = await ctx.db.query("workspaces").collect();
       count += workspaces.filter((w) => (w.tenantMatch ?? "").toLowerCase().includes(value.toLowerCase())).length;
+      const assignment = await ctx.db
+        .query("tenantTypeAssignments")
+        .withIndex("by_tenant", (q) => q.eq("tenant", value))
+        .unique();
+      if (assignment) count += 1;
+    }
+    if (listName === "propertyTypes" || listName === "subtypes") {
+      const assignField = listName === "propertyTypes" ? "type" : "subtype";
+      const assignments = await ctx.db.query("tenantTypeAssignments").collect();
+      count += assignments.filter((a) => a[assignField] === value).length;
     }
     return count;
   },
@@ -197,6 +215,31 @@ export const renameListValue = mutation({
             await ctx.db.patch(c._id, { developerTenants });
           }
         }
+        // The Type/Subtype assignment is keyed by the tenant's own name
+        // (convex/tenantTypeAssignments.ts), so a rename has to follow it
+        // or the assignment silently orphans under the old name.
+        const oldAssignment = await ctx.db
+          .query("tenantTypeAssignments")
+          .withIndex("by_tenant", (q) => q.eq("tenant", oldValue))
+          .unique();
+        if (oldAssignment) {
+          const nextAssignment = await ctx.db
+            .query("tenantTypeAssignments")
+            .withIndex("by_tenant", (q) => q.eq("tenant", next))
+            .unique();
+          // Renaming onto an existing tenant is a merge (same as the
+          // Modal's "saving will merge the two" warning) — the surviving
+          // row's own assignment wins, so just drop the old one rather
+          // than risk two rows keyed to the same tenant name.
+          if (nextAssignment) await ctx.db.delete(oldAssignment._id);
+          else await ctx.db.patch(oldAssignment._id, { tenant: next });
+        }
+      } else if (listName === "propertyTypes" || listName === "subtypes") {
+        const assignField = listName === "propertyTypes" ? "type" : "subtype";
+        const assignments = await ctx.db.query("tenantTypeAssignments").collect();
+        for (const a of assignments) {
+          if (a[assignField] === oldValue) await ctx.db.patch(a._id, { [assignField]: next });
+        }
       }
     }
   },
@@ -245,6 +288,20 @@ export const deleteListValue = mutation({
           if ((c.developerTenants ?? []).includes(value)) {
             await ctx.db.patch(c._id, { developerTenants: c.developerTenants!.filter((t: string) => t !== value) });
           }
+        }
+        // The tenant is gone entirely — its Type/Subtype assignment has
+        // nothing left to describe, so drop it rather than leave an
+        // orphaned row keyed to a tenant name that no longer exists.
+        const assignment = await ctx.db
+          .query("tenantTypeAssignments")
+          .withIndex("by_tenant", (q) => q.eq("tenant", value))
+          .unique();
+        if (assignment) await ctx.db.delete(assignment._id);
+      } else if (listName === "propertyTypes" || listName === "subtypes") {
+        const assignField = listName === "propertyTypes" ? "type" : "subtype";
+        const assignments = await ctx.db.query("tenantTypeAssignments").collect();
+        for (const a of assignments) {
+          if (a[assignField] === value) await ctx.db.patch(a._id, { [assignField]: undefined });
         }
       }
     }

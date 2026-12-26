@@ -24,7 +24,7 @@ import { InlineMultiSelect, InlineText } from "@/components/InlineEdit";
 import { BN_STATUSES, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, PROPERTY_SUBTYPES, DEFAULT_TENANTS } from "@/lib/constants";
 import { expandGeographyEntry } from "@/lib/usStateGeo";
 import { withBrandGroupExpansion } from "@/lib/tenantBrandGroups";
-import { impliedTypesForTenants, impliedSubtypesForTenants, impliedTypesFromText, impliedSubtypesFromText } from "@/lib/tenantTypes";
+import { impliedTypesForTenants, impliedSubtypesForTenants, impliedTypesFromText, impliedSubtypesFromText, DEFAULT_TENANT_TYPES } from "@/lib/tenantTypes";
 import EmptyState from "@/components/EmptyState";
 import { Target } from "lucide-react";
 import { useColumnWidths } from "@/lib/useColumnWidths";
@@ -52,6 +52,10 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(storageKey, colDefaults, { [developerOnly ? 2 : 1]: 110 });
   const items = useQuery(api.buyerNeeds.list);
   const contacts = useQuery(api.contacts.list);
+  // Falls back to the built-in seed while the live, Manage-Lists-editable
+  // map is still loading, so filtering works on first render instead of
+  // briefly treating every tenant as unclassified.
+  const tenantTypeMap = useQuery(api.tenantTypeAssignments.getMap) ?? DEFAULT_TENANT_TYPES;
   const update = useMutation(api.buyerNeeds.update);
   const remove = useMutation(api.buyerNeeds.remove);
   const upsertForContact = useMutation(api.buyerNeeds.upsertForContact);
@@ -118,13 +122,13 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   // need has.
   const impliedTypesForBN = (b: { buyerContactId?: Id<"contacts">; buyerNeedText?: string }) =>
     Array.from(new Set([
-      ...impliedTypesForTenants(tenantsFor(b.buyerContactId)),
-      ...impliedTypesFromText(b.buyerNeedText ?? ""),
+      ...impliedTypesForTenants(tenantTypeMap, tenantsFor(b.buyerContactId)),
+      ...impliedTypesFromText(tenantTypeMap, b.buyerNeedText ?? ""),
     ]));
   const impliedSubtypesForBN = (b: { buyerContactId?: Id<"contacts">; buyerNeedText?: string }) =>
     Array.from(new Set([
-      ...impliedSubtypesForTenants(tenantsFor(b.buyerContactId)),
-      ...impliedSubtypesFromText(b.buyerNeedText ?? ""),
+      ...impliedSubtypesForTenants(tenantTypeMap, tenantsFor(b.buyerContactId)),
+      ...impliedSubtypesFromText(tenantTypeMap, b.buyerNeedText ?? ""),
     ]));
   const byType = bySearch.filter(
     (b) =>

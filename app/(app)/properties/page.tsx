@@ -30,7 +30,7 @@ import { recordVisit } from "@/lib/recentlyViewed";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
-import { subtypeForTenant } from "@/lib/tenantTypes";
+import { subtypeForTenant, DEFAULT_TENANT_TYPES } from "@/lib/tenantTypes";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import DuplicateBadge from "@/components/DuplicateBadge";
 import { useDuplicateDealIds } from "@/lib/useDuplicateIds";
@@ -47,6 +47,10 @@ export default function PropertiesPage() {
   const deals = useQuery(api.deals.list);
   const contacts = useQuery(api.contacts.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
+  // Falls back to the built-in seed while the live, Manage-Lists-editable
+  // map is still loading, so filtering works on first render instead of
+  // briefly treating every tenant as unclassified.
+  const tenantTypeMap = useQuery(api.tenantTypeAssignments.getMap) ?? DEFAULT_TENANT_TYPES;
   const duplicateDealIds = useDuplicateDealIds();
   const updateDeal = useMutation(api.deals.update);
   const removeDeal = useMutation(api.deals.remove);
@@ -84,7 +88,7 @@ export default function PropertiesPage() {
     // this just fills the gap when nobody has set one by hand yet.
     const matchesSubtype = subtypeFilter.length === 0
       || subtypeFilter.includes(d.subtype ?? "")
-      || (!d.subtype && !!subtypeForTenant(d.tenant) && subtypeFilter.includes(subtypeForTenant(d.tenant)!));
+      || (!d.subtype && !!subtypeForTenant(tenantTypeMap, d.tenant) && subtypeFilter.includes(subtypeForTenant(tenantTypeMap, d.tenant)!));
     // Strictly pinned-only while a workspace is active — see contacts/page.tsx.
     let matchesWorkspace = true;
     if (activeWorkspace) {
