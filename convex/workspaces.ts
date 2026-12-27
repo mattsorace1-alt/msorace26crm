@@ -68,6 +68,7 @@ export const create = mutation({
     tenantMatch: v.optional(v.string()),
     states: v.optional(v.array(v.string())),
     minCapRate: v.optional(v.number()),
+    linkedDealId: v.optional(v.id("deals")),
   },
   handler: async (ctx, args) =>
     await ctx.db.insert("workspaces", {
@@ -92,10 +93,12 @@ export const update = mutation({
     // server, so there's no other way to tell "clear the cap rate" apart
     // from "didn't touch the cap rate" once the field's already set.
     minCapRate: v.optional(v.union(v.number(), v.null())),
+    linkedDealId: v.optional(v.union(v.id("deals"), v.null())),
   },
   handler: async (ctx, { id, ...rest }) => {
     const patch: Record<string, unknown> = { ...rest };
     if ("minCapRate" in patch && patch.minCapRate === null) patch.minCapRate = undefined;
+    if ("linkedDealId" in patch && patch.linkedDealId === null) patch.linkedDealId = undefined;
     await ctx.db.patch(id, patch);
   },
 });

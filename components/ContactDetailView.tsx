@@ -26,6 +26,7 @@ import { recordVisit } from "@/lib/recentlyViewed";
 import { CalendarClock, StickyNote, Phone, Mail, ChevronDown, ChevronUp } from "lucide-react";
 import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
+import ListingActivityMultiSelect from "@/components/ListingActivityMultiSelect";
 import EditTaskModal from "@/components/EditTaskModal";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import { withBrandGroupExpansion } from "@/lib/tenantBrandGroups";
@@ -167,6 +168,9 @@ export default function ContactDetailView({
           <div className="mt-2 flex items-center gap-2">
             <PinToWorkspace kind="contact" recordId={id} />
             <WorkspaceMultiSelect kind="contact" recordId={id} />
+          </div>
+          <div className="mt-2">
+            <ListingActivityMultiSelect contactId={id} />
           </div>
         </div>
         <div className="flex gap-2 flex-shrink-0">

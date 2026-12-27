@@ -7,6 +7,7 @@ import { Id } from "@/convex/_generated/dataModel";
 import AddressAutocomplete from "./AddressAutocomplete";
 import EntityCombobox from "./EntityCombobox";
 import ConfirmDialog from "./ConfirmDialog";
+import ListingTiePicker from "./ListingTiePicker";
 import { InlineMultiSelect } from "./InlineEdit";
 import {
   ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, US_STATES, DEFAULT_TENANTS,
@@ -45,6 +46,8 @@ export default function FullContactForm({
   const setType = useMutation(api.contacts.setType);
   const setContactCoords = useMutation(api.contacts.setCoords);
   const upsertBuyerNeed = useMutation(api.buyerNeeds.upsertForContact);
+  const createListingActivity = useMutation(api.listingActivity.create);
+  const activeWorkspace = useQuery(api.workspaces.getActive);
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const subtypeOptions = useMasterList("subtypes", PROPERTY_SUBTYPES);
@@ -72,8 +75,26 @@ export default function FullContactForm({
   const [bnPropertyTypes, setBnPropertyTypes] = useState<string[]>([]);
   const [bnSubtypes, setBnSubtypes] = useState<string[]>([]);
   const [bnStatus, setBnStatus] = useState(BN_STATUSES[0]);
+  const [listingIds, setListingIds] = useState<Id<"deals">[]>([]);
+  const [listingAutoSuggested, setListingAutoSuggested] = useState(false);
   const [error, setError] = useState("");
   const [dupConfirm, setDupConfirm] = useState(false);
+
+  // Suggest tying the new contact to whatever listing the active workspace
+  // is for — same pre-fill as the Contacts page's own Add Contact modal,
+  // just only firing once (not clobbering a manual pick) since this form
+  // doesn't have a separate "open" reset point to hook into.
+  useEffect(() => {
+    if (activeWorkspace?.linkedDealId && listingIds.length === 0 && !listingAutoSuggested) {
+      // One-time seed from an async query result, same shape as the
+      // pendingAccountId effect below — not a derived value React can
+      // render from data already available this render.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setListingIds([activeWorkspace.linkedDealId]);
+      setListingAutoSuggested(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeWorkspace?.linkedDealId]);
 
   const isDuplicate = useQuery(
     api.contacts.checkDuplicateName,
@@ -132,6 +153,7 @@ export default function FullContactForm({
         status: bnStatus,
       });
     }
+    for (const dealId of listingIds) await createListingActivity({ dealId, contactId: id });
     autoPin("contact", id);
     onCreate(id);
   }
@@ -278,6 +300,10 @@ export default function FullContactForm({
         <select className="input" value={bnStatus} onChange={(e) => setBnStatus(e.target.value)}>
           {BN_STATUSES.map((s) => <option key={s}>{s}</option>)}
         </select>
+      </div>
+
+      <div className="pt-2" style={{ borderTop: "1px solid var(--border)" }}>
+        <ListingTiePicker dealIds={listingIds} onChange={setListingIds} autoSuggested={listingAutoSuggested} />
       </div>
 
       {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}

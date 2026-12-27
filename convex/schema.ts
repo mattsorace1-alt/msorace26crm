@@ -345,6 +345,14 @@ export default defineSchema({
     // workspace rows already existed in production — every read site falls
     // back to an empty array for rows written before this field existed.
     pinnedTaskIds: v.optional(v.array(v.id("tasks"))),
+    // The one listing this workspace exists to work ("I created a workspace
+    // for the listing" — the prospecting-campaign pattern this app is built
+    // around). Optional and explicit rather than inferred from pinnedDealIds
+    // — a workspace's pins are often the *contacts* that came out of calling
+    // on the listing, not the listing's own deal record. Powers the "tie to
+    // listing" suggestion offered when adding a contact while this
+    // workspace is active (see ListingTiePicker).
+    linkedDealId: v.optional(v.id("deals")),
     createdAt: v.string(),
   }),
 

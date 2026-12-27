@@ -23,6 +23,8 @@ import { downloadCSV } from "@/lib/csvExport";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
+import ListingActivityMultiSelect from "@/components/ListingActivityMultiSelect";
+import ListingTiePicker from "@/components/ListingTiePicker";
 import BulkPinBar from "@/components/BulkPinBar";
 import EmptyState from "@/components/EmptyState";
 import { Users } from "lucide-react";
@@ -30,7 +32,7 @@ import MatchReasonTag from "@/components/MatchReasonTag";
 import DuplicateBadge from "@/components/DuplicateBadge";
 import { useDuplicateContactIds } from "@/lib/useDuplicateIds";
 
-const CONTACTS_COL_DEFAULTS = [20, 143, 156, 104, 130, 247, 104, 143, 104, 150, 91, 1];
+const CONTACTS_COL_DEFAULTS = [20, 143, 156, 104, 130, 247, 104, 143, 104, 150, 150, 91, 1];
 
 // Same "gone quiet" threshold used by the Dashboard's morning digest
 // (dashboard.ts) — no logged Call/Email in 60+ days, or never contacted.
@@ -54,6 +56,7 @@ export default function ContactsPage() {
   const removeContact = useMutation(api.contacts.remove);
   const addListValue = useMutation(api.lists.addListValue);
   const upsertBuyerNeed = useMutation(api.buyerNeeds.upsertForContact);
+  const createListingActivity = useMutation(api.listingActivity.create);
   const autoPin = useAutoPinOnCreate();
 
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
@@ -121,6 +124,8 @@ export default function ContactsPage() {
   const [bnPropertyTypes, setBnPropertyTypes] = useState<string[]>([]);
   const [bnSubtypes, setBnSubtypes] = useState<string[]>([]);
   const [bnStatus, setBnStatus] = useState(BN_STATUSES[0]);
+  const [listingIds, setListingIds] = useState<Id<"deals">[]>([]);
+  const [listingAutoSuggested, setListingAutoSuggested] = useState(false);
   const [error, setError] = useState("");
   const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
   const [quickCompanyName, setQuickCompanyName] = useState("");
@@ -148,6 +153,18 @@ export default function ContactsPage() {
     setNotes("");
     setDeveloperTenants([]);
     setBnText(""); setBnGeography([]); setBnPropertyTypes([]); setBnSubtypes([]); setBnStatus(BN_STATUSES[0]);
+    // Suggest tying the new contact to whatever listing the active
+    // workspace is for (e.g. the Dollar General - Cando, ND workspace while
+    // you're calling neighbors on that listing) — still just a pre-filled
+    // pick, not a requirement, so it's a no-op to remove if this contact
+    // turned into something unrelated.
+    if (activeWorkspace?.linkedDealId) {
+      setListingIds([activeWorkspace.linkedDealId]);
+      setListingAutoSuggested(true);
+    } else {
+      setListingIds([]);
+      setListingAutoSuggested(false);
+    }
     setError("");
     setAddOpen(true);
   }
@@ -232,6 +249,7 @@ export default function ContactsPage() {
         status: bnStatus,
       });
     }
+    for (const dealId of listingIds) await createListingActivity({ dealId, contactId: id });
     autoPin("contact", id);
     setAddOpen(false);
     router.push(`/contacts/${id}`);
@@ -371,7 +389,8 @@ export default function ContactsPage() {
               <ResizableTh index={7} onResizeStart={startResize}>Email</ResizableTh>
               <ResizableTh index={8} onResizeStart={startResize}>Mobile Phone</ResizableTh>
               <ResizableTh index={9} onResizeStart={startResize}>Workspaces</ResizableTh>
-              <ResizableTh index={10} onResizeStart={startResize}>City / State</ResizableTh>
+              <ResizableTh index={10} onResizeStart={startResize}>Listing Activity</ResizableTh>
+              <ResizableTh index={11} onResizeStart={startResize}>City / State</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
@@ -437,6 +456,9 @@ export default function ContactsPage() {
                 <td>
                   <WorkspaceMultiSelect kind="contact" recordId={c._id} />
                 </td>
+                <td>
+                  <ListingActivityMultiSelect contactId={c._id} />
+                </td>
                 <td className="text-slate-500">
                   {[c.city, c.state].filter(Boolean).join(", ") || "—"}
                 </td>
@@ -450,7 +472,7 @@ export default function ContactsPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={12}>
+                <td colSpan={13}>
                   <EmptyState icon={Users} message="No contacts yet." />
                 </td>
               </tr>
@@ -592,6 +614,10 @@ export default function ContactsPage() {
             <select className="input" value={bnStatus} onChange={(e) => setBnStatus(e.target.value)}>
               {BN_STATUSES.map((s) => <option key={s}>{s}</option>)}
             </select>
+          </div>
+
+          <div className="pt-2" style={{ borderTop: "1px solid var(--border)" }}>
+            <ListingTiePicker dealIds={listingIds} onChange={setListingIds} autoSuggested={listingAutoSuggested} />
           </div>
 
           {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { lastContactedForContact } from "./helpers";
+import { dealTitle } from "../lib/dealDisplay";
 
 export const byDeal = query({
   args: { dealId: v.id("deals") },
@@ -24,10 +25,20 @@ export const byDeal = query({
   },
 });
 
+// Used by ListingActivityMultiSelect (the Contacts-list/detail-view
+// counterpart to WorkspaceMultiSelect) — joins each row to its deal so the
+// UI has a display label without a second round-trip per row.
 export const byContact = query({
   args: { contactId: v.id("contacts") },
-  handler: async (ctx, { contactId }) =>
-    await ctx.db.query("listingActivity").withIndex("by_contact", (q) => q.eq("contactId", contactId)).collect(),
+  handler: async (ctx, { contactId }) => {
+    const rows = await ctx.db.query("listingActivity").withIndex("by_contact", (q) => q.eq("contactId", contactId)).collect();
+    return await Promise.all(
+      rows.map(async (r) => {
+        const deal = await ctx.db.get(r.dealId);
+        return { ...r, deal: deal ? { _id: deal._id, title: dealTitle(deal), address: deal.address ?? "" } : null };
+      })
+    );
+  },
 });
 
 export const create = mutation({

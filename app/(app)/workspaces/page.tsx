@@ -38,6 +38,7 @@ const PRESET_COLORS = [
 export default function WorkspacesPage() {
   const workspaces = useQuery(api.workspaces.list);
   const active = useQuery(api.workspaces.getActive);
+  const deals = useQuery(api.deals.list);
   const createWorkspace = useMutation(api.workspaces.create);
   const setActive = useMutation(api.workspaces.setActive);
   const removeWorkspace = useMutation(api.workspaces.remove);
@@ -45,14 +46,24 @@ export default function WorkspacesPage() {
   const [newOpen, setNewOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState(PRESET_COLORS[0]);
+  const [newLinkedDealId, setNewLinkedDealId] = useState<string | null>(null);
   const [delId, setDelId] = useState<Id<"workspaces"> | null>(null);
+
+  const listingItems = (deals ?? [])
+    .filter((d) => d.isListing)
+    .map((d) => ({ id: d._id, name: `${dealTitle(d)} - ${d.address || ""}` }));
 
   async function handleCreate() {
     if (!newName.trim()) return;
-    const id = await createWorkspace({ name: newName.trim(), color: newColor });
+    const id = await createWorkspace({
+      name: newName.trim(),
+      color: newColor,
+      linkedDealId: (newLinkedDealId as Id<"deals"> | null) ?? undefined,
+    });
     await setActive({ workspaceId: id });
     setNewName("");
     setNewColor(PRESET_COLORS[0]);
+    setNewLinkedDealId(null);
     setNewOpen(false);
   }
 
@@ -130,6 +141,22 @@ export default function WorkspacesPage() {
               ))}
             </div>
           </div>
+          <div>
+            <label className="field-label">
+              Listing this workspace is for <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(optional)</span>
+            </label>
+            <EntityCombobox
+              items={listingItems}
+              value={newLinkedDealId}
+              onSelect={setNewLinkedDealId}
+              allowCreate={false}
+              placeholder="Search your listings..."
+            />
+            <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>
+              If you are calling on a listing, pick it here — adding a new contact while this workspace is
+              active will suggest tying them to that listing&apos;s activity too.
+            </p>
+          </div>
           <p className="text-xs" style={{ color: "var(--text-dimmer)" }}>
             You can set a match phrase, states, and pin specific records after creating it.
           </p>
@@ -193,6 +220,9 @@ function WorkspaceCard({
   const pinnedAccounts = (companies ?? []).filter((a) => (ws.pinnedAccountIds as string[]).includes(a._id));
   const pinnedDeals = (deals ?? []).filter((d) => (ws.pinnedDealIds as string[]).includes(d._id));
 
+  const linkedDeal = (deals ?? []).find((d) => d._id === ws.linkedDealId);
+  const listingOptions = (deals ?? []).filter((d) => d.isListing && d._id !== ws.linkedDealId);
+
   const contactItems = (contacts ?? [])
     .filter((c) => !(ws.pinnedContactIds as string[]).includes(c._id))
     .map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
@@ -208,6 +238,11 @@ function WorkspaceCard({
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0 flex items-center gap-4">
           <InlineText value={ws.name} onCommit={(name) => update({ id: ws._id, name })} className="font-semibold" />
+          {linkedDeal && (
+            <span className="text-xs truncate" style={{ color: "var(--text-dimmer)" }}>
+              for {dealTitle(linkedDeal)} - {linkedDeal.address || ""}
+            </span>
+          )}
           {ws.tenantMatch && (
             <span className="text-xs truncate" style={{ color: "var(--text-dimmer)" }}>
               matches &ldquo;{ws.tenantMatch}&rdquo;
@@ -275,6 +310,29 @@ function WorkspaceCard({
             <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>
               A precise alternative to typing "high cap rate" above — matches any property at or above this
               cap rate, regardless of tenant or state. Leave blank to skip this rule.
+            </p>
+          </div>
+
+          <div>
+            <label className="field-label">Listing this workspace is for</label>
+            {linkedDeal ? (
+              <div className="flex items-center justify-between text-sm bg-white rounded-md px-2 py-1 border" style={{ borderColor: "var(--border)" }}>
+                <span className="truncate">{dealTitle(linkedDeal)} - {linkedDeal.address || ""}</span>
+                <button className="btn-danger-text text-xs shrink-0 ml-2" onClick={() => update({ id: ws._id, linkedDealId: null })}>Clear</button>
+              </div>
+            ) : (
+              <select
+                className="input"
+                value=""
+                onChange={(e) => { if (e.target.value) update({ id: ws._id, linkedDealId: e.target.value as Id<"deals"> }); }}
+              >
+                <option value="">— not tied to a listing —</option>
+                {listingOptions.map((d) => <option key={d._id} value={d._id}>{dealTitle(d)} - {d.address || ""}</option>)}
+              </select>
+            )}
+            <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>
+              Powers the &ldquo;tie to listing&rdquo; suggestion offered when adding a new contact while this
+              workspace is active.
             </p>
           </div>
 
