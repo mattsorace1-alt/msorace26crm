@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "convex/react";
+import { usePathname } from "next/navigation";
 import { api } from "@/convex/_generated/api";
 import ConvexClientProvider from "../ConvexClientProvider";
 import Sidebar from "@/components/Sidebar";
@@ -18,6 +19,42 @@ import { hexToHue, hslToHex, hexToRgbString } from "@/lib/color";
 function ThemedShell({ children }: { children: React.ReactNode }) {
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const [isDark, setIsDark] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const pathname = usePathname();
+
+  // <main> is a single persistent element shared across every route in
+  // this layout group — it never unmounts on navigation, so its scrollTop
+  // just carries over unchanged from whatever page you were on before
+  // (Next's built-in scroll-to-top-on-navigate only targets native window
+  // scrolling, which this app doesn't use). Without this, scrolling deep
+  // into one page and then navigating anywhere else lands you wherever
+  // that leftover scrollTop happens to clip the new, differently-sized
+  // content — in practice, often near its very bottom. Keyed by pathname
+  // (not search params — a popup's ?edit=/back= query shouldn't reset
+  // this, only a genuine page change should) so each page remembers its
+  // own position independently and restores it when you come back,
+  // defaulting to the top for a page visited fresh.
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const storageKey = `scrollPos:page:${pathname}`;
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      el.scrollTop = saved ? Number(saved) : 0;
+    } catch {
+      el.scrollTop = 0;
+    }
+    const persist = () => {
+      try {
+        sessionStorage.setItem(storageKey, String(el.scrollTop));
+      } catch {}
+    };
+    el.addEventListener("scroll", persist, { passive: true });
+    return () => {
+      persist();
+      el.removeEventListener("scroll", persist);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     const stored = localStorage.getItem("netLeaseCrm:theme");
@@ -77,7 +114,7 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen">
       <Sidebar />
-      <main className="flex-1 p-8 overflow-y-auto overflow-x-hidden min-h-0">{children}</main>
+      <main ref={mainRef} className="flex-1 p-8 overflow-y-auto overflow-x-hidden min-h-0">{children}</main>
     </div>
   );
 }
