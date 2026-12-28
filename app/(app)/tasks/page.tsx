@@ -4,13 +4,14 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import Modal from "@/components/Modal";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
 import { InlineDate } from "@/components/InlineEdit";
 import EditTaskModal from "@/components/EditTaskModal";
+import ContactDetailView from "@/components/ContactDetailView";
+import CompanyDetailView from "@/components/CompanyDetailView";
 import { TASK_PRIORITIES } from "@/lib/constants";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
@@ -86,6 +87,13 @@ export default function TasksPage() {
   const [contactId, setContactId] = useState<string | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
+  // Embedded, not a route navigation (see ContactDetailView/
+  // CompanyDetailView) — opening a task's linked contact/account used to
+  // jump to /contacts/[id] or /companies/[id], a real page change, so the
+  // dimmed background behind it showed that unrelated list instead of
+  // this Tasks page.
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  const [openAccountId, setOpenAccountId] = useState<Id<"accounts"> | null>(null);
 
   const dealItems = (deals ?? []).map((d) => ({ id: d._id, name: `${dealTitle(d)} - ${d.address || ""}` }));
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
@@ -97,10 +105,10 @@ export default function TasksPage() {
   function linkedFor(t: { contactId?: string; accountId?: string }) {
     const contact = t.contactId ? (contacts ?? []).find((c) => c._id === t.contactId) : undefined;
     if (contact) {
-      return { name: contact.name, sub: contact.companyName, href: `/contacts/${contact._id}` };
+      return { name: contact.name, sub: contact.companyName, kind: "contact" as const, id: contact._id };
     }
     const account = t.accountId ? (companies ?? []).find((a) => a._id === t.accountId) : undefined;
-    if (account) return { name: account.name, sub: undefined, href: `/companies/${account._id}` };
+    if (account) return { name: account.name, sub: undefined, kind: "account" as const, id: account._id };
     return null;
   }
 
@@ -327,10 +335,15 @@ export default function TasksPage() {
                       </div>
                       <div className="shrink-0 min-w-0" style={{ width: "11rem" }}>
                         {linked ? (
-                          <Link href={linked.href} className="block min-w-0 hover:underline" style={{ color: "var(--accent-ring)" }}>
+                          <button
+                            type="button"
+                            className="block min-w-0 hover:underline text-left"
+                            style={{ color: "var(--accent-ring)" }}
+                            onClick={() => (linked.kind === "contact" ? setOpenContactId(linked.id) : setOpenAccountId(linked.id))}
+                          >
                             <span className="block text-sm truncate">{linked.name}</span>
                             {linked.sub && <span className="block text-xs truncate" style={{ color: "var(--text-dimmer)" }}>{linked.sub}</span>}
-                          </Link>
+                          </button>
                         ) : (
                           <span className="text-sm" style={{ color: "var(--text-dimmer)" }}>—</span>
                         )}
@@ -490,6 +503,8 @@ export default function TasksPage() {
         contactItems={contactItems}
         companyItems={companyItems}
       />
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+      {openAccountId && <CompanyDetailView id={openAccountId} onClose={() => setOpenAccountId(null)} />}
     </div>
   );
 }

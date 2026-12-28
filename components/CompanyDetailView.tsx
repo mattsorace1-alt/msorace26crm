@@ -24,11 +24,20 @@ import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 
-export default function CompanyDetailView() {
+// Embeddable like ContactDetailView/EditPropertyPanel: pass `id`+`onClose`
+// to render this in place (no navigation at all, e.g. from Tasks) so the
+// dimmed background behind it stays exactly whatever page you were
+// actually looking at, instead of always navigating to /companies/[id]
+// and showing the Companies list behind it. With no props (the Companies
+// page's own usage), falls back to the route param + router.back().
+export default function CompanyDetailView({
+  id: propId, onClose,
+}: { id?: Id<"accounts">; onClose?: () => void } = {}) {
   const params = useParams();
   const router = useRouter();
-  const id = params.id as Id<"accounts">;
+  const id = propId ?? (params.id as Id<"accounts">);
   const here = `/companies/${id}`;
+  const close = onClose ?? (() => router.back());
   const mainRef = useScrollRestoration<HTMLDivElement>(`company-main:${id}`);
 
   const account = useQuery(api.accounts.get, { id });
@@ -59,7 +68,7 @@ export default function CompanyDetailView() {
   if (account === null) return <div className="text-slate-400">Account not found.</div>;
 
   return (
-    <div className="detail-overlay" onClick={(e) => { if (e.target === e.currentTarget) router.back(); }}>
+    <div className="detail-overlay" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="detail-card detail-card-tall">
       <Suspense fallback={null}>
         <BackLink />
@@ -74,7 +83,7 @@ export default function CompanyDetailView() {
         </div>
         <div className="flex gap-2">
           <button className="btn-secondary" style={{ color: "#C0392B" }} onClick={() => setDelOpen(true)}>Delete account</button>
-          <button className="btn-primary" onClick={() => router.back()}>Close</button>
+          <button className="btn-primary" onClick={() => close()}>Close</button>
         </div>
       </div>
 
