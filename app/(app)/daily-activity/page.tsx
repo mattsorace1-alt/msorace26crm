@@ -2,9 +2,11 @@
 
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
-import Link from "next/link";
-import { withBack } from "@/components/BackLink";
+import ContactDetailView from "@/components/ContactDetailView";
+import CompanyDetailView from "@/components/CompanyDetailView";
+import { EditPropertyPanel } from "@/app/(app)/properties/page";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -31,29 +33,43 @@ function fmtDateTime(iso: string) {
   });
 }
 
-type ActivityItem = { time: string; type: string; desc: string; href?: string };
+type ActivityItem = {
+  time: string;
+  type: string;
+  desc: string;
+  kind?: "deal" | "contact" | "account";
+  id?: string;
+};
 
 export default function DailyActivityPage() {
   const [date, setDate] = useState(today());
   const { startISO, endISO } = localDayRange(date);
   const data = useQuery(api.dailyActivity.forDate, { startISO, endISO });
 
+  // Embedded, not route navigations (see EditPropertyPanel/ContactDetailView/
+  // CompanyDetailView) — these used to jump to other pages, real page changes,
+  // so the dimmed background behind them showed the wrong list instead of
+  // Daily Activity.
+  const [openDealId, setOpenDealId] = useState<Id<"deals"> | null>(null);
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  const [openAccountId, setOpenAccountId] = useState<Id<"accounts"> | null>(null);
+
   const items: ActivityItem[] = !data ? [] : [
-    ...data.newDeals.map((d) => ({ time: d.createdAt, type: "New Property", desc: d.label, href: withBack(`/properties?edit=${d.id}`, "/daily-activity") })),
-    ...data.newContacts.map((c) => ({ time: c.createdAt, type: "New Contact", desc: c.name, href: withBack(`/contacts/${c.id}`, "/daily-activity") })),
-    ...data.newAccounts.map((a) => ({ time: a.createdAt, type: "New Account", desc: a.name, href: withBack(`/companies/${a.id}`, "/daily-activity") })),
+    ...data.newDeals.map((d) => ({ time: d.createdAt, type: "New Property", desc: d.label, kind: "deal" as const, id: d.id })),
+    ...data.newContacts.map((c) => ({ time: c.createdAt, type: "New Contact", desc: c.name, kind: "contact" as const, id: c.id })),
+    ...data.newAccounts.map((a) => ({ time: a.createdAt, type: "New Account", desc: a.name, kind: "account" as const, id: a.id })),
     ...data.newTasks.map((t) => ({ time: t.createdAt, type: "Task", desc: t.desc })),
     ...data.contactNotes.map((n) => ({
       time: n.date, type: n.source ? `Note (${n.source})` : "Note", desc: `${n.contactName}: ${n.text}`,
-      href: withBack(`/contacts/${n.contactId}`, "/daily-activity"),
+      kind: "contact" as const, id: n.contactId,
     })),
     ...data.contactActivity.map((a) => ({
       time: a.date, type: a.type, desc: `${a.contactName}: ${a.note}`,
-      href: withBack(`/contacts/${a.contactId}`, "/daily-activity"),
+      kind: "contact" as const, id: a.contactId,
     })),
     ...data.accountNotes.map((n) => ({
       time: n.date, type: "Account Note", desc: `${n.accountName}: ${n.text}`,
-      href: withBack(`/companies/${n.accountId}`, "/daily-activity"),
+      kind: "account" as const, id: n.accountId,
     })),
   ].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
@@ -84,14 +100,29 @@ export default function DailyActivityPage() {
                 <div className="text-sm">{it.desc}</div>
               </div>
             );
-            return it.href ? (
-              <Link key={i} href={it.href} className="block hover:bg-slate-50">{content}</Link>
+            return it.kind && it.id ? (
+              <button
+                key={i}
+                type="button"
+                onClick={() => {
+                  if (it.kind === "deal") setOpenDealId(it.id as Id<"deals">);
+                  else if (it.kind === "contact") setOpenContactId(it.id as Id<"contacts">);
+                  else if (it.kind === "account") setOpenAccountId(it.id as Id<"accounts">);
+                }}
+                className="block w-full text-left hover:bg-slate-50"
+              >
+                {content}
+              </button>
             ) : (
               <div key={i}>{content}</div>
             );
           })}
         </div>
       )}
+
+      {openDealId && <EditPropertyPanel id={openDealId} onClose={() => setOpenDealId(null)} />}
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+      {openAccountId && <CompanyDetailView id={openAccountId} onClose={() => setOpenAccountId(null)} />}
     </div>
   );
 }

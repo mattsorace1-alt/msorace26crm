@@ -4,12 +4,12 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Fragment, useState } from "react";
-import Link from "next/link";
 import Modal from "@/components/Modal";
 import DatePresets from "@/components/DatePresets";
 import EntityCombobox from "@/components/EntityCombobox";
 import FullContactForm from "@/components/FullContactForm";
 import FullAccountForm from "@/components/FullAccountForm";
+import ContactDetailView from "@/components/ContactDetailView";
 import { TASK_PRIORITIES } from "@/lib/constants";
 import { dealTitle } from "@/lib/dealDisplay";
 import { fmtTime } from "@/lib/time";
@@ -44,6 +44,10 @@ export default function CalendarPage() {
   const [priority, setPriority] = useState(TASK_PRIORITIES[1]);
   const [dealId, setDealId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
+  // Embedded, not a route navigation (see ContactDetailView) — this used
+  // to jump to /contacts/[id], a real page change, so the dimmed
+  // background behind it showed the Contacts list instead of Calendar.
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [quickContactOpen, setQuickContactOpen] = useState(false);
@@ -221,9 +225,14 @@ export default function CalendarPage() {
               <div className="flex items-center justify-between">
                 <label className="field-label">Related contact</label>
                 {contactId && (
-                  <Link href={`/contacts/${contactId}`} className="text-xs font-semibold" style={{ color: "var(--accent-ring)" }}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenContactId(contactId as Id<"contacts">)}
+                    className="text-xs font-semibold"
+                    style={{ color: "var(--accent-ring)" }}
+                  >
                     View contact &rarr;
-                  </Link>
+                  </button>
                 )}
               </div>
               <EntityCombobox
@@ -290,6 +299,7 @@ export default function CalendarPage() {
           }}
         />
       </Modal>
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </div>
   );
 }
