@@ -18,7 +18,7 @@ import FullAccountForm from "@/components/FullAccountForm";
 import ResizableTh from "@/components/ResizableTh";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { InlineText, InlineSelect, InlineCurrency } from "@/components/InlineEdit";
-import { withBack } from "@/components/BackLink";
+import BackLink, { withBack } from "@/components/BackLink";
 import {
   DEAL_STAGES, LEASE_TYPES, DEFAULT_TENANTS, US_STATES, LISTING_INTEREST_LEVELS,
 } from "@/lib/constants";
@@ -613,14 +613,23 @@ function EditPropertyPanel() {
   if (deal === undefined) return null;
   if (deal === null) return null;
 
+  // Matches ContactDetailView/CompanyDetailView's close behavior (rule 11):
+  // router.back() rather than a hardcoded router.push("/properties"), so
+  // closing this — by clicking the backdrop, the X, or Close — returns to
+  // wherever it was actually opened from (the Properties list, or a linked
+  // Contact/Company detail that pushed this on top of it via withBack()),
+  // not always the bare list.
   function close() {
-    router.push("/properties");
+    router.back();
   }
 
   return (
     <>
     <Modal open={true} onClose={close} title={`${dealTitle(deal)} - ${deal.address}`} xl>
       <div className="space-y-4 form-fields">
+        <Suspense fallback={null}>
+          <BackLink />
+        </Suspense>
         <div className="flex items-center gap-2">
           <PinToWorkspace kind="deal" recordId={editId} />
           <WorkspaceMultiSelect kind="deal" recordId={editId} />
