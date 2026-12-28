@@ -8,6 +8,7 @@ import Link from "next/link";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ContactDetailView from "@/components/ContactDetailView";
+import { EditPropertyPanel } from "@/app/(app)/properties/page";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineDate, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
@@ -27,6 +28,11 @@ export default function BovsPage() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  // Embedded, not a route navigation (see EditPropertyPanel) — opening a
+  // property used to jump to /properties?edit=X, a real page change, so
+  // the dimmed background behind it showed the unrelated Properties list
+  // instead of this BOVs table.
+  const [openDealId, setOpenDealId] = useState<Id<"deals"> | null>(null);
   const [search, setSearch] = useState("");
 
   const filtered = (bovs ?? []).filter((b) => {
@@ -77,9 +83,14 @@ export default function BovsPage() {
               <tr key={b._id} className="group">
                 <td className="font-medium">
                   {b.deal ? (
-                    <Link href={withBack(`/properties?edit=${b.deal._id}`, "/bovs")} className="hover:underline" style={{ color: "var(--text)" }}>
+                    <button
+                      type="button"
+                      className="hover:underline text-left"
+                      style={{ color: "var(--text)" }}
+                      onClick={() => setOpenDealId(b.deal!._id)}
+                    >
                       {dealTitle(b.deal)} - {b.deal.address}
-                    </Link>
+                    </button>
                   ) : "—"}
                 </td>
                 <td className="text-slate-500">{b.deal?.property || "—"}</td>
@@ -122,6 +133,7 @@ export default function BovsPage() {
 
       <AddBovModal open={addOpen} onClose={() => setAddOpen(false)} deals={deals ?? []} />
       {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+      {openDealId && <EditPropertyPanel id={openDealId} onClose={() => setOpenDealId(null)} />}
     </div>
   );
 }
