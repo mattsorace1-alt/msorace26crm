@@ -50,10 +50,15 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
       } catch {}
     };
     el.addEventListener("scroll", persist, { passive: true });
-    return () => {
-      persist();
-      el.removeEventListener("scroll", persist);
-    };
+    // Deliberately NOT also persisting in this cleanup (unlike
+    // useScrollRestoration's popup-content fix) — Next's own navigation
+    // handling scrolls <main> to an unrelated, large value of its own
+    // right as a route change begins (observed directly: moving to a
+    // contact's detail view changed this page's saved position from a
+    // genuine 1500 to a bogus ~25700, well before this effect's own
+    // cleanup runs). Persisting there would capture that corrupted value
+    // instead of the real one the live listener above already saved.
+    return () => el.removeEventListener("scroll", persist);
   }, [pathname]);
 
   useEffect(() => {
