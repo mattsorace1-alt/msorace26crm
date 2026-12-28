@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "convex/react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { api } from "@/convex/_generated/api";
@@ -133,7 +133,12 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <ConvexClientProvider>
-      <ThemedShell>{children}</ThemedShell>
+      {/* ThemedShell reads useSearchParams() (for the <main> scroll fix) —
+          Next.js requires a Suspense boundary around that for pages it can
+          still statically prerender, or the production build fails outright. */}
+      <Suspense fallback={null}>
+        <ThemedShell>{children}</ThemedShell>
+      </Suspense>
     </ConvexClientProvider>
   );
 }
