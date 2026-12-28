@@ -8,6 +8,7 @@ import Link from "next/link";
 import Modal from "@/components/Modal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ContactDetailView from "@/components/ContactDetailView";
+import { EditPropertyPanel } from "@/app/(app)/properties/page";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineCurrency, InlineDate, InlineMultiSelect, InlineSelect, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
@@ -31,6 +32,11 @@ export default function ListingsPage() {
   const update = useMutation(api.deals.update);
   const tenantOptions = useMasterList("tenants", []);
   const [addOpen, setAddOpen] = useState(false);
+  // Embedded, not a route navigation (see EditPropertyPanel) — opening a
+  // listing used to jump to /properties?edit=X, a real page change, so the
+  // dimmed background behind it showed the unrelated Properties list
+  // instead of this Listings table.
+  const [openDealId, setOpenDealId] = useState<Id<"deals"> | null>(null);
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("listings", LISTINGS_COL_DEFAULTS, { 5: 110 });
 
   const listings = (deals ?? []).filter((d) => d.isListing);
@@ -67,9 +73,14 @@ export default function ListingsPage() {
             {listings.map((d) => (
               <tr key={d._id}>
                 <td className="font-medium">
-                  <Link href={withBack(`/properties?edit=${d._id}`, "/listings")} className="hover:underline" style={{ color: "var(--text)" }}>
+                  <button
+                    type="button"
+                    className="hover:underline text-left"
+                    style={{ color: "var(--text)" }}
+                    onClick={() => setOpenDealId(d._id)}
+                  >
                     {dealTitle(d)} - {d.address}
-                  </Link>
+                  </button>
                 </td>
                 <td><InlineSelect value={d.tenant ?? ""} options={tenantOptions} onCommit={(tenant) => update({ id: d._id, tenant })} createLabel="tenant" /></td>
                 <td><InlineDate value={d.listingExpiration} onCommit={(listingExpiration) => update({ id: d._id, listingExpiration })} /></td>
@@ -95,6 +106,7 @@ export default function ListingsPage() {
       <ListingDetailSection deals={deals ?? []} />
 
       <AddListingModal open={addOpen} onClose={() => setAddOpen(false)} deals={(deals ?? []).filter((d) => !d.isListing)} />
+      {openDealId && <EditPropertyPanel id={openDealId} onClose={() => setOpenDealId(null)} />}
     </div>
   );
 }

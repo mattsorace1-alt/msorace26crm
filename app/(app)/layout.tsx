@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "convex/react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { api } from "@/convex/_generated/api";
 import ConvexClientProvider from "../ConvexClientProvider";
 import Sidebar from "@/components/Sidebar";
@@ -21,6 +21,7 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
   const [isDark, setIsDark] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
+  const searchParamsString = useSearchParams().toString();
 
   // <main> is a single persistent element shared across every route in
   // this layout group — it never unmounts on navigation, so its scrollTop
@@ -29,11 +30,16 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
   // scrolling, which this app doesn't use). Without this, scrolling deep
   // into one page and then navigating anywhere else lands you wherever
   // that leftover scrollTop happens to clip the new, differently-sized
-  // content — in practice, often near its very bottom. Keyed by pathname
-  // (not search params — a popup's ?edit=/back= query shouldn't reset
-  // this, only a genuine page change should) so each page remembers its
-  // own position independently and restores it when you come back,
-  // defaulting to the top for a page visited fresh.
+  // content — in practice, often near its very bottom.
+  //
+  // Re-syncs on EVERY navigation, including search-param-only ones (a
+  // Properties/Listings-style ?edit=/back= popup never changes the
+  // pathname) — Next's own navigation handling nudges <main>'s scrollTop
+  // on those too, which otherwise left the dimmed background behind an
+  // opening popup showing the wrong part of the list for a moment. The
+  // sessionStorage key itself stays pathname-only (not search params) so
+  // every ?edit= variant of a page still shares the same remembered
+  // position, restored fresh each time this fires.
   useEffect(() => {
     const el = mainRef.current;
     if (!el) return;
@@ -59,7 +65,7 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
     // cleanup runs). Persisting there would capture that corrupted value
     // instead of the real one the live listener above already saved.
     return () => el.removeEventListener("scroll", persist);
-  }, [pathname]);
+  }, [pathname, searchParamsString]);
 
   useEffect(() => {
     const stored = localStorage.getItem("netLeaseCrm:theme");

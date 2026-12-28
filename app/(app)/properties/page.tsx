@@ -566,10 +566,18 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
 }
 
 // ---------- Edit property (wide panel) ----------
-function EditPropertyPanel() {
+// Embeddable like ContactDetailView/CompanyDetailView: pass `id`+`onClose`
+// to render this in place (no navigation at all, e.g. from the Listings
+// page) so the dimmed background behind it stays exactly whatever page you
+// were actually looking at — opening a listing used to always navigate to
+// /properties?edit=X, which is a real route change, so the blur showed the
+// unrelated Properties list instead of the Listings table you'd been on.
+// With no props (the Properties page's own usage), falls back to the
+// ?edit= query param + router.back(), unchanged from before.
+export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; onClose?: () => void } = {}) {
   const params = useSearchParams();
   const router = useRouter();
-  const editId = params.get("edit") as Id<"deals"> | null;
+  const editId = propId ?? (params.get("edit") as Id<"deals"> | null);
 
   const deal = useQuery(api.deals.get, editId ? { id: editId } : "skip");
   const update = useMutation(api.deals.update);
@@ -613,15 +621,13 @@ function EditPropertyPanel() {
   if (deal === undefined) return null;
   if (deal === null) return null;
 
-  // Matches ContactDetailView/CompanyDetailView's close behavior (rule 11):
-  // router.back() rather than a hardcoded router.push("/properties"), so
-  // closing this — by clicking the backdrop, the X, or Close — returns to
-  // wherever it was actually opened from (the Properties list, or a linked
-  // Contact/Company detail that pushed this on top of it via withBack()),
-  // not always the bare list.
-  function close() {
-    router.back();
-  }
+  // Embedded callers (e.g. Listings) pass onClose and render this with no
+  // navigation at all — closing just unmounts the overlay, leaving the
+  // caller's own page/URL/scroll untouched. Otherwise (the Properties
+  // page's own ?edit= usage) falls back to router.back() — rule 11's
+  // behavior — so closing returns to wherever this was actually opened
+  // from, not a hardcoded router.push("/properties").
+  const close = onClose ?? (() => router.back());
 
   return (
     <>
