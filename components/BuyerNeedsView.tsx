@@ -38,9 +38,10 @@ import { downloadCSV } from "@/lib/csvExport";
 // the select's own dropdown arrow. This one keeps a small reserved width
 // instead of floating, so the select stays fully clickable.
 const BN_COL_DEFAULTS = [156, 130, 260, 190, 190, 340, 200, 130, 70];
-// Developer view inserts a "Tenants" column right after Contact, so it's
-// the first thing you see — that's the whole point of this view.
-const DEV_BN_COL_DEFAULTS = [156, 220, 130, 260, 190, 190, 340, 200, 130, 70];
+// Developer view inserts "Contact Location" and "Tenants" right after
+// Contact, so the where-are-they-based and what-do-they-build info is the
+// first thing you see — that's the whole point of this view.
+const DEV_BN_COL_DEFAULTS = [156, 140, 220, 130, 260, 190, 190, 340, 200, 130, 70];
 
 // Shared by both /buyer-needs (everyone) and /developer-buyer-needs
 // (Developer-tagged contacts only, plus a Tenants column) — same table,
@@ -50,7 +51,7 @@ const DEV_BN_COL_DEFAULTS = [156, 220, 130, 260, 190, 190, 340, 200, 130, 70];
 export default function BuyerNeedsView({ developerOnly = false }: { developerOnly?: boolean }) {
   const storageKey = developerOnly ? "developer-buyer-needs" : "buyer-needs";
   const colDefaults = developerOnly ? DEV_BN_COL_DEFAULTS : BN_COL_DEFAULTS;
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(storageKey, colDefaults, { [developerOnly ? 2 : 1]: 110 });
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(storageKey, colDefaults, { [developerOnly ? 3 : 1]: 110 });
   const items = useQuery(api.buyerNeeds.list);
   const contacts = useQuery(api.contacts.list);
   // Falls back to the built-in seed while the live, Manage-Lists-editable
@@ -95,6 +96,14 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
   };
   const tenantsFor = (contactId?: Id<"contacts">) =>
     contactId ? (contactsById.get(contactId)?.developerTenants ?? []) : [];
+  // Where the developer contact is based — city/state off their own
+  // contact record, not the account/property being discussed.
+  const locationFor = (contactId?: Id<"contacts">) => {
+    const c = contactId ? contactsById.get(contactId) : undefined;
+    if (!c) return "—";
+    if (c.city && c.state) return `${c.city}, ${c.state}`;
+    return c.city || c.state || "—";
+  };
   // Only tenants an actual developer contact has been assigned — never
   // the full master tenant list (lib/constants' DEFAULT_TENANTS plus
   // anything added via "Manage Lists"), most of which no developer builds
@@ -259,14 +268,15 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
           <thead>
             <tr>
               <ResizableTh index={0} onResizeStart={startResize}>Contact</ResizableTh>
-              {developerOnly && <ResizableTh index={1} onResizeStart={startResize}>Tenants This Developer Builds For</ResizableTh>}
+              {developerOnly && <ResizableTh index={1} onResizeStart={startResize}>Contact Location</ResizableTh>}
+              {developerOnly && <ResizableTh index={2} onResizeStart={startResize}>Tenants This Developer Builds For</ResizableTh>}
               <ResizableTh index={-1}>Last Contacted</ResizableTh>
-              <ResizableTh index={developerOnly ? 3 : 2} onResizeStart={startResize}>Geography</ResizableTh>
-              <ResizableTh index={developerOnly ? 4 : 3} onResizeStart={startResize}>Type</ResizableTh>
-              <ResizableTh index={developerOnly ? 5 : 4} onResizeStart={startResize}>Subtype</ResizableTh>
-              <ResizableTh index={developerOnly ? 6 : 5} onResizeStart={startResize}>Buyer Need</ResizableTh>
-              <ResizableTh index={developerOnly ? 7 : 6} onResizeStart={startResize}>Notes</ResizableTh>
-              <ResizableTh index={developerOnly ? 8 : 7} onResizeStart={startResize}>Status</ResizableTh>
+              <ResizableTh index={developerOnly ? 4 : 2} onResizeStart={startResize}>Geography</ResizableTh>
+              <ResizableTh index={developerOnly ? 5 : 3} onResizeStart={startResize}>Type</ResizableTh>
+              <ResizableTh index={developerOnly ? 6 : 4} onResizeStart={startResize}>Subtype</ResizableTh>
+              <ResizableTh index={developerOnly ? 7 : 5} onResizeStart={startResize}>Buyer Need</ResizableTh>
+              <ResizableTh index={developerOnly ? 8 : 6} onResizeStart={startResize}>Notes</ResizableTh>
+              <ResizableTh index={developerOnly ? 9 : 7} onResizeStart={startResize}>Status</ResizableTh>
               <ResizableTh index={-1}></ResizableTh>
             </tr>
           </thead>
@@ -285,6 +295,9 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
                     </button>
                   ) : "—"}
                 </td>
+                {developerOnly && (
+                  <td className="text-slate-500">{locationFor(b.buyerContactId)}</td>
+                )}
                 {developerOnly && (
                   <td>
                     <InlineMultiSelect
@@ -357,7 +370,7 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={developerOnly ? 10 : 9}><EmptyState icon={Target} message={developerOnly ? "No developer buyer needs logged yet." : "No buyer needs logged yet."} /></td></tr>
+              <tr><td colSpan={developerOnly ? 11 : 9}><EmptyState icon={Target} message={developerOnly ? "No developer buyer needs logged yet." : "No buyer needs logged yet."} /></td></tr>
             )}
           </tbody>
         </table>
