@@ -55,6 +55,36 @@ export function useColumnWidths(key: string, weights: number[], fixedPx?: Record
     return () => ro.disconnect();
   }, [fixedIndices.length]);
 
+  // Remembers this list's own scroll position across a remount — e.g.
+  // opening a row's detail view (an intercepted route, per rule 11)
+  // unmounts this whole list page behind it, so coming back via
+  // router.back() mounts a brand-new wrapper that would otherwise always
+  // reopen scrolled to the top (or, observed in practice, wherever the
+  // browser's own post-navigation focus/scroll handling happens to land —
+  // which can be the very bottom of a long table). Safe as a plain
+  // useEffect (not a callback ref, unlike useScrollRestoration) because
+  // this wrapper renders unconditionally from the page's first paint, with
+  // no loading-state gate hiding it the way a detail popup has.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const scrollKey = `scrollPos:list:${key}`;
+    try {
+      const saved = sessionStorage.getItem(scrollKey);
+      if (saved) el.scrollTop = Number(saved);
+    } catch {}
+    const persist = () => {
+      try {
+        sessionStorage.setItem(scrollKey, String(el.scrollTop));
+      } catch {}
+    };
+    el.addEventListener("scroll", persist, { passive: true });
+    return () => {
+      persist();
+      el.removeEventListener("scroll", persist);
+    };
+  }, [key]);
+
   function startResize(index: number, startX: number, allWidths: number[]) {
     if (fixed[index] != null) return; // fixed columns never participate in dragging
     const base = customPx ?? allWidths;
