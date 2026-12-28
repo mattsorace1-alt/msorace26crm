@@ -9,7 +9,7 @@ import ContactDetailView from "@/components/ContactDetailView";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
 import ResizableTh from "@/components/ResizableTh";
-import { InlineDate, InlineText } from "@/components/InlineEdit";
+import { InlineDate, InlineText, InlineCurrency } from "@/components/InlineEdit";
 import EstValueRangeCell from "@/components/EstValueRangeCell";
 import { EXCHANGE_STATUSES } from "@/lib/constants";
 import { useColumnWidths } from "@/lib/useColumnWidths";
@@ -17,7 +17,22 @@ import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import EmptyState from "@/components/EmptyState";
 import { Repeat } from "lucide-react";
 
-const EXCHANGES_COL_DEFAULTS = [143, 117, 169, 169, 220, 117, 117, 182, 208, 1];
+const EXCHANGES_COL_DEFAULTS = [143, 117, 169, 169, 220, 120, 120, 117, 117, 182, 208, 1];
+
+function ltv(debtAmount: number | undefined, value: number | undefined) {
+  if (!debtAmount || !value) return undefined;
+  return Math.round((debtAmount / value) * 100 * 10) / 10;
+}
+
+// Same range logic as Upcoming Exchanges: a smaller estimated value means
+// more leverage, so min value -> the high end of the LTV range and vice versa.
+function ltvRangeText(debtAmount: number | undefined, min: number | undefined, max: number | undefined) {
+  const hi = ltv(debtAmount, min);
+  const lo = ltv(debtAmount, max);
+  if (lo === undefined && hi === undefined) return "—";
+  if (lo === undefined || hi === undefined || lo === hi) return `${lo ?? hi}%`;
+  return `${lo}%–${hi}%`;
+}
 
 export default function ExchangesPage() {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("exchanges", EXCHANGES_COL_DEFAULTS, { 1: 110 });
@@ -50,10 +65,12 @@ export default function ExchangesPage() {
               <ResizableTh index={2} onResizeStart={startResize}>Relinquished Property</ResizableTh>
               <ResizableTh index={3} onResizeStart={startResize}>Replacement Property</ResizableTh>
               <ResizableTh index={4} onResizeStart={startResize}>Est. Value</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>45-Day ID Period</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>180-Day Deadline</ResizableTh>
-              <ResizableTh index={7} onResizeStart={startResize}>Status</ResizableTh>
-              <ResizableTh index={8} onResizeStart={startResize}>Notes</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Debt</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>LTV</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>45-Day ID Period</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>180-Day Deadline</ResizableTh>
+              <ResizableTh index={9} onResizeStart={startResize}>Status</ResizableTh>
+              <ResizableTh index={10} onResizeStart={startResize}>Notes</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
             </tr>
           </thead>
@@ -83,6 +100,10 @@ export default function ExchangesPage() {
                     onCommitMax={(estValueMax) => update({ id: e._id, estValueMax })}
                   />
                 </td>
+                <td>
+                  <InlineCurrency value={e.debtAmount} onCommit={(debtAmount) => update({ id: e._id, debtAmount })} placeholder="—" />
+                </td>
+                <td className="text-slate-500">{ltvRangeText(e.debtAmount, e.estValueMin, e.estValueMax)}</td>
                 <td><InlineDate value={e.deadline45} onCommit={(deadline45) => update({ id: e._id, deadline45 })} /></td>
                 <td className="text-slate-500">{e.deadline180 ? new Date(e.deadline180 + "T00:00:00").toLocaleDateString() : "—"}</td>
                 <td>
@@ -99,7 +120,7 @@ export default function ExchangesPage() {
               </tr>
             ))}
             {(exchanges ?? []).length === 0 && (
-              <tr><td colSpan={10}><EmptyState icon={Repeat} message="No active exchanges yet." /></td></tr>
+              <tr><td colSpan={12}><EmptyState icon={Repeat} message="No active exchanges yet." /></td></tr>
             )}
           </tbody>
         </table>
