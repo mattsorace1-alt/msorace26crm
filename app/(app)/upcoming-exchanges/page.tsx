@@ -73,7 +73,7 @@ export default function UpcomingExchangesPage() {
               <ResizableTh index={3} onResizeStart={startResize}>Est. Value</ResizableTh>
               <ResizableTh index={4} onResizeStart={startResize}>Debt</ResizableTh>
               <ResizableTh index={5} onResizeStart={startResize}>LTV</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>Expected Timing</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>Expected Timing of Downleg Sale</ResizableTh>
               <ResizableTh index={7} onResizeStart={startResize}>Status</ResizableTh>
               <ResizableTh index={8} onResizeStart={startResize}>Notes</ResizableTh>
               <ResizableTh index={-1} className="row-actions"></ResizableTh>
