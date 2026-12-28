@@ -45,6 +45,11 @@ export default function ManageListsPage() {
   const editImpact = useQuery(api.lists.listValueImpact, editingValue ? { name: tab, value: editingValue } : "skip");
 
   const values = lists?.[tab] ?? [];
+  // Surfaced as a banner on the Tenants tab so the gap isn't something you
+  // have to remember to check for — mirrors the sidebar badge computed the
+  // same way in components/Sidebar.tsx.
+  const unclassifiedTenantCount =
+    tab === "tenants" ? values.filter((v) => !tenantTypeMap?.[v.toLowerCase()]?.type).length : 0;
   // Narrows the list below live as you type in the Add box — lets you
   // see at a glance whether the value you're about to add is already
   // there, before you ever hit Add.
@@ -81,6 +86,15 @@ export default function ManageListsPage() {
           </button>
         ))}
       </div>
+
+      {tab === "tenants" && unclassifiedTenantCount > 0 && (
+        <div
+          className="mb-5 text-sm px-3 py-2 rounded"
+          style={{ background: "var(--panel-2)", border: "1px solid var(--border)", color: "var(--text-dim)" }}
+        >
+          {unclassifiedTenantCount} tenant{unclassifiedTenantCount === 1 ? "" : "s"} need{unclassifiedTenantCount === 1 ? "s" : ""} a Type/Subtype — click a blank Type or Subtype cell below to set one.
+        </div>
+      )}
 
       <div className="mb-5 max-w-md">
         <div className="flex gap-2">

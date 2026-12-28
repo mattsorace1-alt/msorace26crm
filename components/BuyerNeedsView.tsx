@@ -26,6 +26,7 @@ import { expandGeographyEntry } from "@/lib/usStateGeo";
 import { withBrandGroupExpansion } from "@/lib/tenantBrandGroups";
 import { impliedTypesForTenants, impliedSubtypesForTenants, impliedTypesFromText, impliedSubtypesFromText, DEFAULT_TENANT_TYPES } from "@/lib/tenantTypes";
 import EmptyState from "@/components/EmptyState";
+import SuggestedChip from "@/components/SuggestedChip";
 import { Target } from "lucide-react";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { useMasterList } from "@/lib/useMasterList";
@@ -313,6 +314,15 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
                     options={BUYER_NEED_TYPES}
                     onCommit={(propertyTypes) => update({ id: b._id, propertyTypes })}
                   />
+                  {(() => {
+                    const missing = impliedTypesForBN(b).filter((t) => !(b.propertyTypes ?? []).includes(t));
+                    return missing.length > 0 && (
+                      <SuggestedChip
+                        label={missing.join(", ")}
+                        onApply={() => update({ id: b._id, propertyTypes: [...(b.propertyTypes ?? []), ...missing] })}
+                      />
+                    );
+                  })()}
                 </td>
                 <td>
                   <InlineMultiSelect
@@ -320,6 +330,15 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
                     options={subtypeOptions}
                     onCommit={(subtypes) => update({ id: b._id, subtypes })}
                   />
+                  {(() => {
+                    const missing = impliedSubtypesForBN(b).filter((s) => !(b.subtypes ?? []).includes(s));
+                    return missing.length > 0 && (
+                      <SuggestedChip
+                        label={missing.join(", ")}
+                        onApply={() => update({ id: b._id, subtypes: [...(b.subtypes ?? []), ...missing] })}
+                      />
+                    );
+                  })()}
                 </td>
                 <td>
                   <InlineText value={b.buyerNeedText ?? ""} onCommit={(buyerNeedText) => update({ id: b._id, buyerNeedText })} placeholder="—" />

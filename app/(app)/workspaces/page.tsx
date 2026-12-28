@@ -13,6 +13,7 @@ import {
   dealMatchesWorkspace, contactMatchesWorkspace, accountMatchesWorkspace, taskMatchesWorkspace, WorkspaceRule,
 } from "@/lib/workspaceMatch";
 import { dealTitle } from "@/lib/dealDisplay";
+import { DEFAULT_TENANT_TYPES } from "@/lib/tenantTypes";
 
 // Treats blank, negative, or unparseable input as "no rule" rather than
 // risking a stored NaN/negative cap rate that would silently match nothing
@@ -193,6 +194,10 @@ function WorkspaceCard({
   const deals = useQuery(api.deals.list);
   const buyerNeeds = useQuery(api.buyerNeeds.list);
   const tasks = useQuery(api.tasks.list);
+  // Live, Manage-Lists-editable Type/Subtype classification — lets a typed
+  // phrase like "QSR" also catch tenants classified that way there, not
+  // just the smaller hardcoded brand list in lib/tenantCategories.ts.
+  const tenantTypeMap = useQuery(api.tenantTypeAssignments.getMap) ?? DEFAULT_TENANT_TYPES;
   const [expanded, setExpanded] = useState(false);
 
   // Local draft state for the two free-typed fields, so the preview count
@@ -210,10 +215,10 @@ function WorkspaceCard({
     minCapRate: parseCapRate(draftCapRate),
   };
   const previewCounts = {
-    properties: (deals ?? []).filter((d) => dealMatchesWorkspace(d, draftRule).matched).length,
-    contacts: (contacts ?? []).filter((c) => contactMatchesWorkspace(c, draftRule, deals ?? [], buyerNeeds ?? []).matched).length,
-    accounts: (companies ?? []).filter((a) => accountMatchesWorkspace(a, draftRule, deals ?? []).matched).length,
-    tasks: (tasks ?? []).filter((t) => taskMatchesWorkspace(t, draftRule, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? []).matched).length,
+    properties: (deals ?? []).filter((d) => dealMatchesWorkspace(d, draftRule, tenantTypeMap).matched).length,
+    contacts: (contacts ?? []).filter((c) => contactMatchesWorkspace(c, draftRule, deals ?? [], buyerNeeds ?? [], tenantTypeMap).matched).length,
+    accounts: (companies ?? []).filter((a) => accountMatchesWorkspace(a, draftRule, deals ?? [], tenantTypeMap).matched).length,
+    tasks: (tasks ?? []).filter((t) => taskMatchesWorkspace(t, draftRule, deals ?? [], contacts ?? [], companies ?? [], buyerNeeds ?? [], tenantTypeMap).matched).length,
   };
 
   const pinnedContacts = (contacts ?? []).filter((c) => (ws.pinnedContactIds as string[]).includes(c._id));

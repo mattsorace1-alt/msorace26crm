@@ -30,7 +30,9 @@ import { recordVisit } from "@/lib/recentlyViewed";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
 import { dealTitle } from "@/lib/dealDisplay";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
-import { subtypeForTenant, DEFAULT_TENANT_TYPES } from "@/lib/tenantTypes";
+import { subtypeForTenant, typeForTenant, DEFAULT_TENANT_TYPES } from "@/lib/tenantTypes";
+import SuggestedChip from "@/components/SuggestedChip";
+import ImportListingsModal from "@/components/ImportListingsModal";
 import MatchReasonTag from "@/components/MatchReasonTag";
 import DuplicateBadge from "@/components/DuplicateBadge";
 import { useDuplicateDealIds } from "@/lib/useDuplicateIds";
@@ -65,6 +67,7 @@ export default function PropertiesPage() {
   const [stageFilter, setStageFilter] = useState<string[]>([]);
   const [subtypeFilter, setSubtypeFilter] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [delId, setDelId] = useState<Id<"deals"> | null>(null);
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
   const [view, setView] = useState<"table" | "board">("table");
@@ -150,6 +153,9 @@ export default function PropertiesPage() {
             }
           >
             Export CSV
+          </button>
+          <button className="btn-secondary whitespace-nowrap" onClick={() => setImportOpen(true)}>
+            Import CSV
           </button>
           <button onClick={() => setAddOpen(true)} className="btn-primary whitespace-nowrap">
             + Add property
@@ -241,9 +247,21 @@ export default function PropertiesPage() {
                 </td>
                 <td>
                   <InlineSelect value={d.propertyType ?? ""} options={typeOptions} onCommit={(propertyType) => updateDeal({ id: d._id, propertyType })} createLabel="type" placeholder="—" />
+                  {!d.propertyType && typeForTenant(tenantTypeMap, d.tenant) && (
+                    <SuggestedChip
+                      label={typeForTenant(tenantTypeMap, d.tenant)!}
+                      onApply={() => updateDeal({ id: d._id, propertyType: typeForTenant(tenantTypeMap, d.tenant)! })}
+                    />
+                  )}
                 </td>
                 <td>
                   <InlineSelect value={d.subtype ?? ""} options={subtypeOptions} onCommit={(subtype) => updateDeal({ id: d._id, subtype })} createLabel="subtype" placeholder="—" />
+                  {!d.subtype && subtypeForTenant(tenantTypeMap, d.tenant) && (
+                    <SuggestedChip
+                      label={subtypeForTenant(tenantTypeMap, d.tenant)!}
+                      onApply={() => updateDeal({ id: d._id, subtype: subtypeForTenant(tenantTypeMap, d.tenant)! })}
+                    />
+                  )}
                 </td>
                 <td>
                   {d.contactId ? (
@@ -274,6 +292,7 @@ export default function PropertiesPage() {
       )}
 
       <AddPropertyModal open={addOpen} onClose={() => setAddOpen(false)} />
+      <ImportListingsModal open={importOpen} onClose={() => setImportOpen(false)} />
 
       <Suspense fallback={null}>
         <EditPropertyPanel />
@@ -312,6 +331,7 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const typeOptions = useMasterList("propertyTypes", []);
   const subtypeOptions = useMasterList("subtypes", []);
+  const tenantTypeMap = useQuery(api.tenantTypeAssignments.getMap) ?? DEFAULT_TENANT_TYPES;
 
   const [property, setProperty] = useState("");
   const [stage, setStage] = useState("");
@@ -425,10 +445,16 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
           <div>
             <label className="field-label">Property Type</label>
             <InlineSelect value={propertyType} options={typeOptions} onCommit={setPropertyType} createLabel="type" placeholder="—" />
+            {!propertyType && typeForTenant(tenantTypeMap, tenant) && (
+              <SuggestedChip label={typeForTenant(tenantTypeMap, tenant)!} onApply={() => setPropertyType(typeForTenant(tenantTypeMap, tenant)!)} />
+            )}
           </div>
           <div>
             <label className="field-label">Subtype</label>
             <InlineSelect value={subtype} options={subtypeOptions} onCommit={setSubtype} createLabel="subtype" placeholder="—" />
+            {!subtype && subtypeForTenant(tenantTypeMap, tenant) && (
+              <SuggestedChip label={subtypeForTenant(tenantTypeMap, tenant)!} onApply={() => setSubtype(subtypeForTenant(tenantTypeMap, tenant)!)} />
+            )}
           </div>
         </div>
         <div>
@@ -561,6 +587,7 @@ function EditPropertyPanel() {
   const tenantOptions = useMasterList("tenants", DEFAULT_TENANTS);
   const typeOptions = useMasterList("propertyTypes", []);
   const subtypeOptions = useMasterList("subtypes", []);
+  const tenantTypeMap = useQuery(api.tenantTypeAssignments.getMap) ?? DEFAULT_TENANT_TYPES;
 
   const [newNote, setNewNote] = useState("");
   const [listingOpen, setListingOpen] = useState(false);
@@ -613,9 +640,21 @@ function EditPropertyPanel() {
           </FieldR>
           <FieldR label="Property Type">
             <InlineSelect value={deal.propertyType ?? ""} options={typeOptions} onCommit={(propertyType) => update({ id: editId, propertyType })} createLabel="type" />
+            {!deal.propertyType && typeForTenant(tenantTypeMap, deal.tenant) && (
+              <SuggestedChip
+                label={typeForTenant(tenantTypeMap, deal.tenant)!}
+                onApply={() => update({ id: editId, propertyType: typeForTenant(tenantTypeMap, deal.tenant)! })}
+              />
+            )}
           </FieldR>
           <FieldR label="Subtype">
             <InlineSelect value={deal.subtype ?? ""} options={subtypeOptions} onCommit={(subtype) => update({ id: editId, subtype })} createLabel="subtype" />
+            {!deal.subtype && subtypeForTenant(tenantTypeMap, deal.tenant) && (
+              <SuggestedChip
+                label={subtypeForTenant(tenantTypeMap, deal.tenant)!}
+                onApply={() => update({ id: editId, subtype: subtypeForTenant(tenantTypeMap, deal.tenant)! })}
+              />
+            )}
           </FieldR>
         </div>
 

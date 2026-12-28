@@ -175,6 +175,82 @@ export const remove = mutation({
   },
 });
 
+// Bulk CSV import (e.g. a Crexi "My Listings" export) — one contact/account
+// picked at import time gets applied to every row (every deal requires both,
+// rule 6), and every row lands pre-flagged isListing + "Listed - On Market"
+// since the whole point of this path is pulling in already-active listings.
+// Duplicate addresses (against existing deals, and within the same CSV) are
+// silently skipped rather than erroring the whole batch.
+export const bulkImport = mutation({
+  args: {
+    contactId: v.id("contacts"),
+    accountId: v.id("accounts"),
+    rows: v.array(
+      v.object({
+        address: v.string(),
+        property: v.optional(v.string()),
+        city: v.optional(v.string()),
+        state: v.optional(v.string()),
+        zip: v.optional(v.string()),
+        tenant: v.optional(v.string()),
+        propertyType: v.optional(v.string()),
+        subtype: v.optional(v.string()),
+        yearBuilt: v.optional(v.number()),
+        lotSize: v.optional(v.number()),
+        buildingSize: v.optional(v.number()),
+        leaseType: v.optional(v.string()),
+        leaseExpiration: v.optional(v.string()),
+        price: v.optional(v.number()),
+        noi: v.optional(v.number()),
+        listingExpiration: v.optional(v.string()),
+      })
+    ),
+  },
+  handler: async (ctx, { contactId, accountId, rows }) => {
+    const existing = await ctx.db.query("deals").collect();
+    const seenAddresses = new Set(existing.map((d) => (d.address ?? "").trim().toLowerCase()).filter(Boolean));
+
+    let created = 0;
+    const skipped: string[] = [];
+    for (const row of rows) {
+      const address = row.address.trim();
+      const key = address.toLowerCase();
+      if (!address || seenAddresses.has(key)) {
+        if (address) skipped.push(address);
+        continue;
+      }
+      seenAddresses.add(key);
+      await ctx.db.insert("deals", {
+        property: row.property,
+        address,
+        city: row.city,
+        state: row.state,
+        zip: row.zip,
+        yearBuilt: row.yearBuilt,
+        lotSize: row.lotSize,
+        buildingSize: row.buildingSize,
+        tenant: row.tenant,
+        propertyType: row.propertyType,
+        subtype: row.subtype,
+        leaseType: row.leaseType,
+        leaseExpiration: row.leaseExpiration,
+        stage: "Listed - On Market",
+        contactId,
+        accountId,
+        isListing: true,
+        price: row.price,
+        noi: row.noi,
+        capRate: deriveCapRate(row.noi, row.price),
+        listingExpiration: row.listingExpiration,
+        notesLog: [],
+        createdAt: new Date().toISOString(),
+      });
+      created++;
+    }
+    return { created, skipped };
+  },
+});
+
 export const setCoords = mutation({
   args: { id: v.id("deals"), lat: v.number(), lng: v.number() },
   handler: async (ctx, { id, lat, lng }) => {

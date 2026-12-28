@@ -195,6 +195,14 @@ export default defineSchema({
     interestLevel: v.optional(v.string()),
     notes: v.optional(v.string()),
     createdAt: v.string(),
+    // Bumped on every update (interestLevel/notes change) — lets the
+    // stuck-interest nudge (convex/listingActivity.ts) measure "how long
+    // has this sat at its CURRENT interest level" rather than just "how
+    // long has this row existed," which would misfire for a row created
+    // long ago but only just moved to Awaiting Feedback. Optional since
+    // rows written before this field existed don't have it — those fall
+    // back to createdAt (see listingActivity.ts).
+    updatedAt: v.optional(v.string()),
   })
     .index("by_deal", ["dealId"])
     .index("by_contact", ["contactId"]),

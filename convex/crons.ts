@@ -10,4 +10,12 @@ crons.daily(
   internal.matching.checkForNewMatches
 );
 
+// Same slot — a listing-activity row stuck at "Awaiting Feedback" for 14+
+// days gets its own follow-up task.
+crons.daily(
+  "check for stuck listing interest",
+  { hourUTC: 13, minuteUTC: 5 },
+  internal.listingActivity.checkForStuckInterest
+);
+
 export default crons;

@@ -21,6 +21,8 @@ export default function Sidebar() {
   const pathname = usePathname();
   const deals = useQuery(api.deals.list);
   const tasks = useQuery(api.tasks.list);
+  const lists = useQuery(api.lists.getMasterLists);
+  const tenantTypeMap = useQuery(api.tenantTypeAssignments.getMap);
   const workspaces = useQuery(api.workspaces.list);
   const activeWorkspace = useQuery(api.workspaces.getActive);
   const setActiveWorkspace = useMutation(api.workspaces.setActive);
@@ -72,6 +74,10 @@ export default function Sidebar() {
 
   const activePropertyCount = (deals ?? []).filter((d) => d.stage !== "Closed" && d.stage !== "Dead").length;
   const openTaskCount = (tasks ?? []).filter((t) => !t.done).length;
+  // Surfaces the gap proactively instead of relying on remembering to go
+  // check Manage Lists -> Tenants yourself — a brand-new tenant typed
+  // somewhere else in the app has no Type/Subtype until someone sets one.
+  const unclassifiedTenantCount = (lists?.tenants ?? []).filter((t) => !tenantTypeMap?.[t.toLowerCase()]?.type).length;
 
   const NAV = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -89,7 +95,7 @@ export default function Sidebar() {
     { href: "/calendar", label: "Calendar", icon: Calendar },
     { href: "/daily-activity", label: "Daily Activity", icon: Activity },
     { href: "/workspaces", label: "Workspaces", icon: LayoutGrid },
-    { href: "/manage-lists", label: "Manage Lists", icon: ListChecks },
+    { href: "/manage-lists", label: "Manage Lists", count: unclassifiedTenantCount, icon: ListChecks },
   ];
 
   const [order, setOrder] = useState<string[]>(NAV.map((n) => n.href));

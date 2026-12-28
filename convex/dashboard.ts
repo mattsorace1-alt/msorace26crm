@@ -69,13 +69,42 @@ export const digest = query({
     // someone never contacted at all isn't "gone quiet", they just haven't
     // started, so they're deliberately excluded here (unlike the old
     // behavior, which lumped both cases together).
-    const quietContacts = contacts
+    const quietContactRows = contacts
       .map((c) => ({ _id: c._id, name: c.name, daysSinceContact: daysAgo(lastContactedOf(c.activityLog)) }))
-      .filter((c): c is { _id: typeof c._id; name: string; daysSinceContact: number } => c.daysSinceContact !== null && c.daysSinceContact >= 60)
-      .sort((a, b) => b.daysSinceContact - a.daysSinceContact)
-      .slice(0, 10);
+      .filter((c): c is { _id: typeof c._id; name: string; daysSinceContact: number } => c.daysSinceContact !== null && c.daysSinceContact >= 60);
+    const quietContacts = [...quietContactRows].sort((a, b) => b.daysSinceContact - a.daysSinceContact).slice(0, 10);
 
     const deals = await ctx.db.query("deals").collect();
+
+    // A sharper cut of "gone quiet" — someone who's actually tied to a
+    // listing you're trying to sell right now (via listingActivity), not
+    // just quiet in general. These are the highest-cost people to let go
+    // cold, since every day without a follow-up is a day that listing's
+    // buyer pool isn't moving.
+    const activeListingIds = new Set(
+      deals.filter((d) => d.isListing && d.stage !== "Closed" && d.stage !== "Dead").map((d) => d._id)
+    );
+    const quietListingContacts: { _id: string; name: string; daysSinceContact: number; dealId: string; dealLabel: string }[] = [];
+    if (quietContactRows.length > 0 && activeListingIds.size > 0) {
+      const quietById = new Map(quietContactRows.map((c) => [c._id, c]));
+      const activity = await ctx.db.query("listingActivity").collect();
+      for (const a of activity) {
+        if (!activeListingIds.has(a.dealId)) continue;
+        const quiet = quietById.get(a.contactId);
+        if (!quiet) continue;
+        const deal = deals.find((d) => d._id === a.dealId);
+        if (!deal) continue;
+        quietListingContacts.push({
+          _id: quiet._id,
+          name: quiet.name,
+          daysSinceContact: quiet.daysSinceContact,
+          dealId: a.dealId,
+          dealLabel: `${dealTitle(deal)} - ${deal.address ?? ""}`,
+        });
+      }
+      quietListingContacts.sort((a, b) => b.daysSinceContact - a.daysSinceContact);
+    }
+
     const soonExpiringListings = deals.filter(
       (d) => d.isListing && d.listingExpiration && d.listingExpiration >= today && d.listingExpiration <= fortyFiveDaysAhead
     );
@@ -106,6 +135,7 @@ export const digest = query({
       overdueCount: openTasks.filter((t) => t.due && t.due <= today).length,
       dueThisWeek,
       quietContacts,
+      quietListingContacts: quietListingContacts.slice(0, 10),
       atRiskListings,
       atRiskExchanges,
     };

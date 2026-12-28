@@ -500,19 +500,31 @@ function MorningDigest() {
   const digest = useQuery(api.dashboard.digest);
 
   if (!digest) return null;
-  const hasAnything = digest.dueThisWeek.length > 0 || digest.quietContacts.length > 0 || digest.atRiskListings.length > 0 || digest.atRiskExchanges.length > 0;
+  const hasAnything = digest.dueThisWeek.length > 0 || digest.quietContacts.length > 0 || digest.quietListingContacts.length > 0 || digest.atRiskListings.length > 0 || digest.atRiskExchanges.length > 0;
   if (!hasAnything) return null;
 
   return (
     <div className="panel p-4 mb-6">
       <h2 className="font-semibold mb-3">Morning digest</h2>
 
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-5 gap-4">
         <DigestColumn title={`Due this week (${digest.dueThisWeek.length})`} empty="Nothing due in the next 7 days.">
           {digest.dueThisWeek.slice(0, 6).map((t) => (
             <Link key={t._id} href="/tasks" className="flex justify-between text-sm hover:underline">
               <span className="truncate">{t.desc}</span>
               <span className="text-xs shrink-0 ml-2" style={{ color: "var(--text-dim)" }}>{t.due}</span>
+            </Link>
+          ))}
+        </DigestColumn>
+
+        <DigestColumn title={`Quiet on active listings (${digest.quietListingContacts.length})`} empty="No listing contact has gone quiet 60+ days.">
+          {digest.quietListingContacts.slice(0, 6).map((c) => (
+            <Link key={`${c._id}-${c.dealId}`} href={`/contacts/${c._id}`} className="block text-sm hover:underline" title={c.dealLabel}>
+              <div className="flex justify-between">
+                <span className="truncate">{c.name}</span>
+                <span className="text-xs shrink-0 ml-2" style={{ color: "var(--text-dim)" }}>{c.daysSinceContact}d</span>
+              </div>
+              <div className="text-xs truncate" style={{ color: "var(--text-dimmer)" }}>{c.dealLabel}</div>
             </Link>
           ))}
         </DigestColumn>
