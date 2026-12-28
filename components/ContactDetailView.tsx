@@ -23,6 +23,7 @@ import { useMasterList } from "@/lib/useMasterList";
 import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { recordVisit } from "@/lib/recentlyViewed";
+import { useScrollRestoration } from "@/lib/useScrollRestoration";
 import { CalendarClock, StickyNote, Phone, Mail, ChevronDown, ChevronUp } from "lucide-react";
 import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
@@ -44,6 +45,8 @@ export default function ContactDetailView({
   // the caller's own page/URL untouched, instead of router.back() landing
   // wherever history happens to have been.
   const close = onClose ?? (() => router.back());
+  const mainRef = useScrollRestoration<HTMLDivElement>(`contact-main:${id}`);
+  const sideRef = useScrollRestoration<HTMLDivElement>(`contact-side:${id}`);
 
   const contact = useQuery(api.contacts.get, { id });
   const tagOptions = useMasterList("tags", DEFAULT_TAGS);
@@ -182,7 +185,7 @@ export default function ContactDetailView({
 
 
       <div className="detail-two-col">
-      <div className="detail-main">
+      <div className="detail-main" ref={mainRef}>
       <div className="detail-grid">
         <DetailField label="Account">
           {accountPickerOpen ? (
@@ -327,7 +330,7 @@ export default function ContactDetailView({
       <UpcomingExchangesSection contactId={id} here={here} rows={upcoming ?? []} />
       </div>
 
-      <div className="detail-side">
+      <div className="detail-side" ref={sideRef}>
         <ActivityFeedSection
           contactId={id}
           contact={contact}

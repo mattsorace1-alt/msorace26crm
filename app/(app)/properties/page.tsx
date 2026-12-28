@@ -625,7 +625,7 @@ function EditPropertyPanel() {
 
   return (
     <>
-    <Modal open={true} onClose={close} title={`${dealTitle(deal)} - ${deal.address}`} xl>
+    <Modal open={true} onClose={close} title={`${dealTitle(deal)} - ${deal.address}`} xl scrollKey={`property-edit:${editId}`}>
       <div className="space-y-4 form-fields">
         <Suspense fallback={null}>
           <BackLink />

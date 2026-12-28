@@ -2,6 +2,7 @@
 
 import { ReactNode } from "react";
 import { X } from "lucide-react";
+import { useScrollRestoration } from "@/lib/useScrollRestoration";
 
 // Header (title + close) is pinned outside the scrolling body — on a tall
 // form/detail modal, closing never requires scrolling to find a button.
@@ -12,6 +13,7 @@ export default function Modal({
   children,
   wide = false,
   xl = false,
+  scrollKey,
 }: {
   open: boolean;
   onClose: () => void;
@@ -19,7 +21,14 @@ export default function Modal({
   children: ReactNode;
   wide?: boolean;
   xl?: boolean;
+  // Pass a stable per-record key (e.g. `property-edit:${id}`) to remember
+  // this modal's scroll position across a remount — e.g. reached via a
+  // real route navigation (rule 11's withBack) that unmounts and remounts
+  // it, which would otherwise always reopen at the top. Omit for modals
+  // that should always start fresh (Add/Create forms).
+  scrollKey?: string;
 }) {
+  const bodyRef = useScrollRestoration<HTMLDivElement>(scrollKey);
   if (!open) return null;
   return (
     <div
@@ -50,7 +59,7 @@ export default function Modal({
             <X size={18} />
           </button>
         </div>
-        <div className="overflow-y-auto overflow-x-hidden px-6 py-4" style={{ flex: 1, minHeight: 0 }}>
+        <div ref={bodyRef} className="overflow-y-auto overflow-x-hidden px-6 py-4" style={{ flex: 1, minHeight: 0 }}>
           {children}
         </div>
       </div>

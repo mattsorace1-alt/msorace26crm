@@ -19,6 +19,7 @@ import { useMasterList } from "@/lib/useMasterList";
 import { geocodeCityState } from "@/lib/geocode";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
 import { recordVisit } from "@/lib/recentlyViewed";
+import { useScrollRestoration } from "@/lib/useScrollRestoration";
 import PinToWorkspace from "@/components/PinToWorkspace";
 import WorkspaceMultiSelect from "@/components/WorkspaceMultiSelect";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
@@ -28,6 +29,7 @@ export default function CompanyDetailView() {
   const router = useRouter();
   const id = params.id as Id<"accounts">;
   const here = `/companies/${id}`;
+  const mainRef = useScrollRestoration<HTMLDivElement>(`company-main:${id}`);
 
   const account = useQuery(api.accounts.get, { id });
   const contacts = useQuery(api.accounts.contactsFor, { accountId: id });
@@ -76,7 +78,7 @@ export default function CompanyDetailView() {
         </div>
       </div>
 
-      <div className="detail-main">
+      <div className="detail-main" ref={mainRef}>
       <div className="grid grid-cols-2 gap-6 mb-6">
         <div className="panel p-5 space-y-3 form-fields">
           <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-dim)" }}>Details</h2>
