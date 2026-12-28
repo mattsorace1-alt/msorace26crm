@@ -118,10 +118,18 @@ export default function BuyerNeedsView({ developerOnly = false }: { developerOnl
     )
   ).sort();
 
-  // Keyword search against buyerNeedText — the primary use case (rule).
-  const bySearch = (items ?? []).filter((b) =>
-    !search.trim() || (b.buyerNeedText ?? "").toLowerCase().includes(search.trim().toLowerCase())
-  );
+  // Keyword search against buyerNeedText (the primary use case) plus, on
+  // the developer view, the tenants this developer builds for — typing a
+  // brand name should surface both a buyer need that mentions it in free
+  // text AND a developer whose assigned tenant list includes it, even if
+  // that brand is never typed into their buyerNeedText.
+  const bySearch = (items ?? []).filter((b) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    if ((b.buyerNeedText ?? "").toLowerCase().includes(q)) return true;
+    if (developerOnly && tenantsFor(b.buyerContactId).some((t) => t.toLowerCase().includes(q))) return true;
+    return false;
+  });
   // A buyer need's own propertyTypes/subtypes fields are often left blank
   // even when the tenant implies an obvious category — a developer who
   // builds for Chick-fil-A should still turn up under a "QSR" filter even
