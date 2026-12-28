@@ -157,8 +157,6 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
   const [relinquishedPrice, setRelinquishedPrice] = useState("");
   const [relinquishedCloseDate, setRelinquishedCloseDate] = useState("");
   const [replacementProperty, setReplacementProperty] = useState("");
-  const [replacementPrice, setReplacementPrice] = useState("");
-  const [replacementCloseDate, setReplacementCloseDate] = useState("");
   const [deadline45, setDeadline45] = useState("");
   const [status, setStatus] = useState(EXCHANGE_STATUSES[0]);
   const [notes, setNotes] = useState("");
@@ -180,7 +178,7 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
     setClientContactId(null);
     setDebtAmount(""); setEstValueMin(""); setEstValueMax("");
     setRelinquishedProperty(""); setRelinquishedPrice(""); setRelinquishedCloseDate("");
-    setReplacementProperty(""); setReplacementPrice(""); setReplacementCloseDate("");
+    setReplacementProperty("");
     setDeadline45(""); setStatus(EXCHANGE_STATUSES[0]); setNotes("");
     onClose();
   }
@@ -237,16 +235,6 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
           <label className="field-label">LTV <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(calculated)</span></label>
           <input type="text" className="input" value={ltvPreview} disabled />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="field-label">Upleg Purchase Price ($)</label>
-            <input type="number" className="input" value={replacementPrice} onChange={(e) => setReplacementPrice(e.target.value)} />
-          </div>
-          <div>
-            <label className="field-label">Upleg Property Close Date</label>
-            <input type="date" className="input" value={replacementCloseDate} onChange={(e) => setReplacementCloseDate(e.target.value)} />
-          </div>
-        </div>
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="field-label">45-Day ID Period Expiration</label>
@@ -281,8 +269,6 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
                 relinquishedPrice: relinquishedPrice ? Number(relinquishedPrice) : undefined,
                 relinquishedCloseDate: relinquishedCloseDate || undefined,
                 replacementProperty: replacementProperty || undefined,
-                replacementPrice: replacementPrice ? Number(replacementPrice) : undefined,
-                replacementCloseDate: replacementCloseDate || undefined,
                 deadline45: deadline45 || undefined,
                 status,
                 notes: notes || undefined,
