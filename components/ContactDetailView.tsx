@@ -1100,6 +1100,8 @@ function ExchangesSection({ contactId, here, rows }: { contactId: Id<"contacts">
   const remove = useMutation(api.exchanges.remove);
   const [open, setOpen] = useState(false);
   const [debtAmount, setDebtAmount] = useState("");
+  const [estValueMin, setEstValueMin] = useState("");
+  const [estValueMax, setEstValueMax] = useState("");
   const [relinquishedProperty, setRelinquishedProperty] = useState("");
   const [relinquishedPrice, setRelinquishedPrice] = useState("");
   const [relinquishedCloseDate, setRelinquishedCloseDate] = useState("");
@@ -1113,9 +1115,24 @@ function ExchangesSection({ contactId, here, rows }: { contactId: Id<"contacts">
   const effectiveDeadline45 = deadline45 || addDaysPreview(relinquishedCloseDate, 45) || "";
   const deadline180Preview = addDaysPreview(effectiveDeadline45, 135);
 
+  // Smaller estimated value -> more leverage, so the low end of the value
+  // range gives the high end of the LTV range and vice versa.
+  const debtNum = debtAmount ? Number(debtAmount) : undefined;
+  const minNum = estValueMin ? Number(estValueMin) : undefined;
+  const maxNum = estValueMax ? Number(estValueMax) : undefined;
+  const ltvHi = debtNum && minNum ? (debtNum / minNum) * 100 : undefined;
+  const ltvLo = debtNum && maxNum ? (debtNum / maxNum) * 100 : undefined;
+  const ltvPreview =
+    ltvLo !== undefined && ltvHi !== undefined && ltvLo !== ltvHi
+      ? `${ltvLo.toFixed(1)}%–${ltvHi.toFixed(1)}%`
+      : ltvLo !== undefined || ltvHi !== undefined
+      ? `${(ltvLo ?? ltvHi)!.toFixed(1)}%`
+      : "";
+
   function close() {
     setOpen(false);
-    setDebtAmount(""); setRelinquishedProperty(""); setRelinquishedPrice(""); setRelinquishedCloseDate("");
+    setDebtAmount(""); setEstValueMin(""); setEstValueMax("");
+    setRelinquishedProperty(""); setRelinquishedPrice(""); setRelinquishedCloseDate("");
     setReplacementProperty(""); setReplacementPrice(""); setReplacementCloseDate("");
     setDeadline45(""); setStatus(EXCHANGE_STATUSES[0]); setNotes("");
   }
@@ -1135,9 +1152,23 @@ function ExchangesSection({ contactId, here, rows }: { contactId: Id<"contacts">
       ))}
       <Modal open={open} onClose={close} title="New Active 1031 Exchange" xl>
         <div className="space-y-2">
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="field-label">Estimated Value ($) <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>while still sourcing</span></label>
+              <input type="number" className="input" value={estValueMin} onChange={(e) => setEstValueMin(e.target.value)} placeholder="4000000" />
+            </div>
+            <div>
+              <label className="field-label">High Range ($)</label>
+              <input type="number" className="input" value={estValueMax} onChange={(e) => setEstValueMax(e.target.value)} placeholder="4500000" />
+            </div>
+            <div>
+              <label className="field-label">Debt to replace ($) <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(0 is fine)</span></label>
+              <input type="number" className="input" value={debtAmount} onChange={(e) => setDebtAmount(e.target.value)} placeholder="0" />
+            </div>
+          </div>
           <div>
-            <label className="field-label">Debt to replace ($) <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(0 is fine)</span></label>
-            <input type="number" className="input" value={debtAmount} onChange={(e) => setDebtAmount(e.target.value)} placeholder="0" />
+            <label className="field-label">LTV <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(calculated)</span></label>
+            <input type="text" className="input" value={ltvPreview} disabled />
           </div>
           <div>
             <label className="field-label">Relinquished Property (Downleg)</label>
@@ -1195,6 +1226,8 @@ function ExchangesSection({ contactId, here, rows }: { contactId: Id<"contacts">
                 await create({
                   clientContactId: contactId,
                   debtAmount: debtAmount ? Number(debtAmount) : undefined,
+                  estValueMin: estValueMin ? Number(estValueMin) : undefined,
+                  estValueMax: estValueMax ? Number(estValueMax) : undefined,
                   relinquishedProperty: relinquishedProperty || undefined,
                   relinquishedPrice: relinquishedPrice ? Number(relinquishedPrice) : undefined,
                   relinquishedCloseDate: relinquishedCloseDate || undefined,

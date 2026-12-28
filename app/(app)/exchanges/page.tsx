@@ -172,6 +172,9 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
 
   const effectiveDeadline45 = deadline45 || addDaysPreview(relinquishedCloseDate, 45) || "";
   const deadline180Preview = addDaysPreview(effectiveDeadline45, 135);
+  const ltvPreview = debtAmount
+    ? ltvRangeText(Number(debtAmount), estValueMin ? Number(estValueMin) : undefined, estValueMax ? Number(estValueMax) : undefined)
+    : "";
 
   function close() {
     setClientContactId(null);
@@ -229,6 +232,10 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
             <label className="field-label">High Range ($)</label>
             <input type="number" className="input" value={estValueMax} onChange={(e) => setEstValueMax(e.target.value)} placeholder="4500000" />
           </div>
+        </div>
+        <div>
+          <label className="field-label">LTV <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(calculated)</span></label>
+          <input type="text" className="input" value={ltvPreview} disabled />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
