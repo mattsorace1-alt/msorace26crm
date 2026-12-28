@@ -13,6 +13,9 @@ import { DEAL_STAGES, DEFAULT_TENANTS, DEFAULT_TAGS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { dealTitle } from "@/lib/dealDisplay";
 import WorkspaceBanner from "@/components/WorkspaceBanner";
+import ContactDetailView from "@/components/ContactDetailView";
+import CompanyDetailView from "@/components/CompanyDetailView";
+import { EditPropertyPanel } from "@/app/(app)/properties/page";
 import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 import { nominatimReverse, formatReverseAddress } from "@/lib/nominatim";
 import { fmtTime } from "@/lib/time";
@@ -84,6 +87,14 @@ export default function DashboardPage() {
   }, [groupFilter]);
   const [showAllDue, setShowAllDue] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<Id<"tasks"> | null>(null);
+  // Embedded, not a route navigation (see ContactDetailView/
+  // CompanyDetailView/EditPropertyPanel) — these links used to jump to
+  // /contacts/[id], /companies/[id], or /properties?edit=X, each a real
+  // page change, so the dimmed background behind them showed that
+  // unrelated list instead of the Dashboard you were on.
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  const [openAccountId, setOpenAccountId] = useState<Id<"accounts"> | null>(null);
+  const [openDealId, setOpenDealId] = useState<Id<"deals"> | null>(null);
 
   // When a workspace is active, every stat/list/map layer below narrows to
   // strictly what's pinned to it — on top of whatever filters the user also
@@ -114,9 +125,9 @@ export default function DashboardPage() {
 
   function linkedFor(t: { contactId?: Id<"contacts">; accountId?: Id<"accounts"> }) {
     const contact = t.contactId ? (contacts ?? []).find((c) => c._id === t.contactId) : undefined;
-    if (contact) return { name: contact.name, sub: contact.companyName, href: `/contacts/${contact._id}` };
+    if (contact) return { name: contact.name, sub: contact.companyName, kind: "contact" as const, id: contact._id };
     const account = t.accountId ? (companies ?? []).find((a) => a._id === t.accountId) : undefined;
-    if (account) return { name: account.name, sub: undefined, href: `/companies/${account._id}` };
+    if (account) return { name: account.name, sub: undefined, kind: "account" as const, id: account._id };
     return null;
   }
 
@@ -228,13 +239,14 @@ export default function DashboardPage() {
           <span className="inline-flex items-baseline gap-2 min-w-0">
             <button type="button" onClick={() => setEditingTaskId(t._id)} className="hover:underline truncate text-left" style={{ color: "#7A4E12" }}>{t.desc}</button>
             {linked && (
-              <Link
-                href={linked.href}
+              <button
+                type="button"
+                onClick={() => (linked.kind === "contact" ? setOpenContactId(linked.id) : setOpenAccountId(linked.id))}
                 className="hover:underline shrink-0 text-xs pl-2"
                 style={{ color: "#96601A", borderLeft: "1px solid #D9B87A" }}
               >
                 {linked.name}
-              </Link>
+              </button>
             )}
           </span>
           {activeWorkspace && wsReasonByTask.get(t._id) && (
@@ -437,14 +449,14 @@ export default function DashboardPage() {
                       <div className="n truncate">{dealTitle(d)} - {d.address || "No address"}</div>
                       <div className="l truncate">{[d.stage, d.property].filter(Boolean).join(" · ")}</div>
                     </div>
-                    <Link
-                      href={`/properties?edit=${d._id}`}
+                    <button
+                      type="button"
                       className="text-xs font-semibold whitespace-nowrap shrink-0"
                       style={{ color: "var(--accent-ring)" }}
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => { e.stopPropagation(); setOpenDealId(d._id); }}
                     >
                       View &rarr;
-                    </Link>
+                    </button>
                   </div>
                 </div>
               ))}
@@ -474,14 +486,14 @@ export default function DashboardPage() {
                       <div className="n truncate">{c.name}</div>
                       <div className="l truncate">{[c.companyName, [c.city, c.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</div>
                     </div>
-                    <Link
-                      href={`/contacts/${c._id}`}
+                    <button
+                      type="button"
                       className="text-xs font-semibold whitespace-nowrap shrink-0"
                       style={{ color: "var(--accent-ring)" }}
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => { e.stopPropagation(); setOpenContactId(c._id); }}
                     >
                       View &rarr;
-                    </Link>
+                    </button>
                   </div>
                 </div>
               ))}
@@ -492,12 +504,19 @@ export default function DashboardPage() {
           </>
         )}
       </div>
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+      {openAccountId && <CompanyDetailView id={openAccountId} onClose={() => setOpenAccountId(null)} />}
+      {openDealId && <EditPropertyPanel id={openDealId} onClose={() => setOpenDealId(null)} />}
     </div>
   );
 }
 
 function MorningDigest() {
   const digest = useQuery(api.dashboard.digest);
+  // Embedded, not a route navigation — see the matching comment on
+  // DashboardPage's own state.
+  const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  const [openDealId, setOpenDealId] = useState<Id<"deals"> | null>(null);
 
   if (!digest) return null;
   const hasAnything = digest.dueThisWeek.length > 0 || digest.quietContacts.length > 0 || digest.quietListingContacts.length > 0 || digest.atRiskListings.length > 0 || digest.atRiskExchanges.length > 0;
@@ -519,33 +538,33 @@ function MorningDigest() {
 
         <DigestColumn title={`Quiet on active listings (${digest.quietListingContacts.length})`} empty="No listing contact has gone quiet 60+ days.">
           {digest.quietListingContacts.slice(0, 6).map((c) => (
-            <Link key={`${c._id}-${c.dealId}`} href={`/contacts/${c._id}`} className="block text-sm hover:underline" title={c.dealLabel}>
+            <button key={`${c._id}-${c.dealId}`} type="button" onClick={() => setOpenContactId(c._id as Id<"contacts">)} className="block w-full text-left text-sm hover:underline" title={c.dealLabel}>
               <div className="flex justify-between">
                 <span className="truncate">{c.name}</span>
                 <span className="text-xs shrink-0 ml-2" style={{ color: "var(--text-dim)" }}>{c.daysSinceContact}d</span>
               </div>
               <div className="text-xs truncate" style={{ color: "var(--text-dimmer)" }}>{c.dealLabel}</div>
-            </Link>
+            </button>
           ))}
         </DigestColumn>
 
         <DigestColumn title={`Gone quiet 60+ days (${digest.quietContacts.length})`} empty="No one you've logged a call/email with has gone quiet.">
           {digest.quietContacts.slice(0, 6).map((c) => (
-            <Link key={c._id} href={`/contacts/${c._id}`} className="flex justify-between text-sm hover:underline">
+            <button key={c._id} type="button" onClick={() => setOpenContactId(c._id)} className="flex justify-between w-full text-left text-sm hover:underline">
               <span className="truncate">{c.name}</span>
               <span className="text-xs shrink-0 ml-2" style={{ color: "var(--text-dim)" }}>
                 {c.daysSinceContact}d
               </span>
-            </Link>
+            </button>
           ))}
         </DigestColumn>
 
         <DigestColumn title={`Listings at risk (${digest.atRiskListings.length})`} empty="No listings expiring soon with zero buyer activity.">
           {digest.atRiskListings.slice(0, 6).map((d) => (
-            <Link key={d._id} href={`/properties?edit=${d._id}`} className="flex justify-between text-sm hover:underline">
+            <button key={d._id} type="button" onClick={() => setOpenDealId(d._id as Id<"deals">)} className="flex justify-between w-full text-left text-sm hover:underline">
               <span className="truncate">{d.label}</span>
               <span className="text-xs shrink-0 ml-2" style={{ color: "var(--text-dim)" }}>{d.listingExpiration}</span>
-            </Link>
+            </button>
           ))}
         </DigestColumn>
 
@@ -558,6 +577,8 @@ function MorningDigest() {
           ))}
         </DigestColumn>
       </div>
+      {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+      {openDealId && <EditPropertyPanel id={openDealId} onClose={() => setOpenDealId(null)} />}
     </div>
   );
 }
@@ -576,6 +597,9 @@ function DigestColumn({ title, empty, children }: { title: string; empty: string
 
 function WeeklyRecap() {
   const recap = useQuery(api.dashboard.weeklyRecap);
+  // Embedded, not a route navigation — see the matching comment on
+  // DashboardPage's own state.
+  const [openDealId, setOpenDealId] = useState<Id<"deals"> | null>(null);
 
   if (!recap) return null;
   const total =
@@ -592,17 +616,17 @@ function WeeklyRecap() {
         <div className="grid grid-cols-4 gap-4">
           <DigestColumn title={`New properties (${recap.newProperties.length})`} empty="None.">
             {recap.newProperties.slice(0, 6).map((d) => (
-              <Link key={d._id} href={`/properties?edit=${d._id}`} className="block text-sm hover:underline truncate">
+              <button key={d._id} type="button" onClick={() => setOpenDealId(d._id)} className="block w-full text-left text-sm hover:underline truncate">
                 {d.label}
-              </Link>
+              </button>
             ))}
           </DigestColumn>
 
           <DigestColumn title={`BOVs sent (${recap.bovsSent.length})`} empty="None.">
             {recap.bovsSent.slice(0, 6).map((b) => (
-              <Link key={b._id} href={`/properties?edit=${b.dealId}`} className="block text-sm hover:underline truncate">
+              <button key={b._id} type="button" onClick={() => setOpenDealId(b.dealId)} className="block w-full text-left text-sm hover:underline truncate">
                 {b.label}
-              </Link>
+              </button>
             ))}
           </DigestColumn>
 
@@ -622,6 +646,7 @@ function WeeklyRecap() {
           </DigestColumn>
         </div>
       )}
+      {openDealId && <EditPropertyPanel id={openDealId} onClose={() => setOpenDealId(null)} />}
     </div>
   );
 }
