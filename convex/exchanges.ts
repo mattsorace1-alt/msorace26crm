@@ -173,10 +173,16 @@ export const update = mutation({
 
     const patch: Record<string, unknown> = { ...rest };
 
-    // Auto-fill deadline45 from close date only if it's currently empty and
-    // this update isn't itself setting deadline45.
+    // The broker fills in whichever date the client actually gave them —
+    // sometimes just the downleg close date, sometimes just the 45-day ID
+    // deadline — and expects everything downstream to recalculate from
+    // that one edit. So: editing the close date (without also setting
+    // deadline45 in this same call) always re-derives deadline45 from it,
+    // even overwriting a previously-set value; editing deadline45 directly
+    // always wins for that field. Either way, deadline180 is always
+    // re-derived from whichever deadline45 this patch ends up with.
     let deadline45 = "deadline45" in rest ? rest.deadline45 : existing.deadline45;
-    if (!deadline45 && !("deadline45" in rest) && rest.relinquishedCloseDate) {
+    if (!("deadline45" in rest) && rest.relinquishedCloseDate) {
       deadline45 = addDays(rest.relinquishedCloseDate, 45);
       patch.deadline45 = deadline45;
     }
