@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation } from "./_generated/server";
+import { mutation, query, internalMutation, internalQuery } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { cascadeOnDealDelete, crossPostNote, newId, lastContactedForContactOrAccount } from "./helpers";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -150,6 +151,10 @@ export const update = mutation({
     noi: v.optional(v.number()),
     leaseTermAtListing: v.optional(v.string()),
     dueDiligenceExpiration: v.optional(v.string()),
+    leaseBaseRent: v.optional(v.number()),
+    leaseEscalations: v.optional(v.string()),
+    leaseRenewalOptions: v.optional(v.string()),
+    aiSummary: v.optional(v.string()),
   },
   handler: async (ctx, { id, ...rest }) => {
     const patch: Record<string, unknown> = { ...rest };
@@ -245,6 +250,47 @@ export const applyPsaExtraction = internalMutation({
       psaExtractionStatus: "done",
       psaExtractionError: undefined,
       psaExtractionNotes: notes,
+    });
+  },
+});
+
+// Called by the Lease-reading action (convex/leaseExtraction.ts) before/
+// around its Anthropic call — same shape as setPsaStatus above.
+export const setLeaseStatus = internalMutation({
+  args: {
+    dealId: v.id("deals"),
+    status: v.string(),
+    fileId: v.optional(v.id("files")),
+    error: v.optional(v.string()),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, { dealId, status, fileId, error, notes }) => {
+    const patch: Record<string, unknown> = { leaseExtractionStatus: status, leaseExtractionError: error, leaseExtractionNotes: notes };
+    if (fileId !== undefined) patch.leaseFileId = fileId;
+    await ctx.db.patch(dealId, patch);
+  },
+});
+
+// Applies a successful Lease read: fills in Lease Expiration, Base Rent,
+// Escalations, and Renewal Options — all stay plain editable fields.
+export const applyLeaseExtraction = internalMutation({
+  args: {
+    dealId: v.id("deals"),
+    leaseExpiration: v.optional(v.string()),
+    leaseBaseRent: v.optional(v.number()),
+    leaseEscalations: v.optional(v.string()),
+    leaseRenewalOptions: v.optional(v.string()),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, { dealId, leaseExpiration, leaseBaseRent, leaseEscalations, leaseRenewalOptions, notes }) => {
+    await ctx.db.patch(dealId, {
+      leaseExpiration,
+      leaseBaseRent,
+      leaseEscalations,
+      leaseRenewalOptions,
+      leaseExtractionStatus: "done",
+      leaseExtractionError: undefined,
+      leaseExtractionNotes: notes,
     });
   },
 });
@@ -369,9 +415,48 @@ export const addNote = mutation({
     const deal = await ctx.db.get(id);
     if (!deal || !text.trim()) return;
     const notesLog = deal.notesLog ?? [];
-    await ctx.db.patch(id, { notesLog: [...notesLog, { id: newId(), date: new Date().toISOString(), text }] });
+    await ctx.db.patch(id, { notesLog: [...notesLog, { id: newId(), date: new Date().toISOString(), text }], aiSummaryPending: true });
     const label = deal.tenant || deal.property || deal.address || "Property";
     await crossPostNote(ctx, deal.contactId, text, `via ${label} (Property)`);
+    await ctx.scheduler.runAfter(0, internal.aiSummaries.refreshDealSummary, { dealId: id });
+  },
+});
+
+// Gathers what the AI Summary should be based on (convex/aiSummaries.ts).
+export const getAiSummaryContext = internalQuery({
+  args: { id: v.id("deals") },
+  handler: async (ctx, { id }) => {
+    const deal = await ctx.db.get(id);
+    if (!deal) return null;
+    return {
+      property: deal.property,
+      tenant: deal.tenant,
+      propertyType: deal.propertyType,
+      subtype: deal.subtype,
+      address: deal.address,
+      city: deal.city,
+      state: deal.state,
+      stage: deal.stage,
+      isListing: deal.isListing,
+      price: deal.price,
+      noi: deal.noi,
+      capRate: deal.capRate,
+      leaseExpiration: deal.leaseExpiration,
+      leaseEscalations: deal.leaseEscalations,
+      leaseRenewalOptions: deal.leaseRenewalOptions,
+      dueDiligenceExpiration: deal.dueDiligenceExpiration,
+      targetClose: deal.targetClose,
+      notesLog: (deal.notesLog ?? []).slice(-3).map((n) => n.text),
+    };
+  },
+});
+
+export const setAiSummary = internalMutation({
+  args: { id: v.id("deals"), summary: v.optional(v.string()) },
+  handler: async (ctx, { id, summary }) => {
+    const patch: Record<string, unknown> = { aiSummaryPending: false };
+    if (summary !== undefined) patch.aiSummary = summary;
+    await ctx.db.patch(id, patch);
   },
 });
 

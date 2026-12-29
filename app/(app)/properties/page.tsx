@@ -640,6 +640,26 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
           <PinToWorkspace kind="deal" recordId={editId} />
           <WorkspaceMultiSelect kind="deal" recordId={editId} />
         </div>
+
+        <div className="panel p-3" style={{ background: "var(--panel-2)" }}>
+          <div className="text-xs font-semibold mb-2" style={{ color: "var(--text-dim)" }}>
+            AI SUMMARY
+            <span className="text-xs font-normal ml-2" style={{ color: "var(--text-dimmer)" }}>
+              Synthesized from the property details, lease/PSA terms, and notes log — auto-refreshes on new notes, or ask Claude to refresh it
+            </span>
+            {deal.aiSummaryPending && (
+              <span className="text-xs font-normal ml-2" style={{ color: "var(--accent-ring)" }}>Updating…</span>
+            )}
+          </div>
+          <textarea
+            className="input"
+            rows={3}
+            defaultValue={deal.aiSummary ?? ""}
+            onBlur={(e) => update({ id: editId, aiSummary: e.target.value })}
+            placeholder="No AI summary yet — ask Claude to generate one"
+          />
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <FieldR label="Property Description">
             <InlineText value={deal.property ?? ""} onCommit={(property) => update({ id: editId, property })} placeholder="—" />
@@ -722,6 +742,19 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
             <div className="inline-cell-empty">{deal.leaseExpiration ? `${yearsRemaining(deal.leaseExpiration)} years` : "—"}</div>
           </FieldR>
         </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <FieldR label="Base Rent ($/yr)">
+            <InlineText value={deal.leaseBaseRent?.toString() ?? ""} onCommit={(v) => update({ id: editId, leaseBaseRent: v ? Number(v) : undefined })} placeholder="—" />
+          </FieldR>
+          <FieldR label="Escalations">
+            <InlineText value={deal.leaseEscalations ?? ""} onCommit={(leaseEscalations) => update({ id: editId, leaseEscalations })} placeholder="—" />
+          </FieldR>
+          <FieldR label="Renewal Options">
+            <InlineText value={deal.leaseRenewalOptions ?? ""} onCommit={(leaseRenewalOptions) => update({ id: editId, leaseRenewalOptions })} placeholder="—" />
+          </FieldR>
+        </div>
+        <UploadLeaseSection dealId={editId} deal={deal} />
 
         <div className="grid grid-cols-2 gap-3">
           <FieldR label="Stage">
@@ -1066,32 +1099,78 @@ function PropertiesBoard({ deals, onMoveStage }: { deals: any[]; onMoveStage: (i
 function MatchingBuyersSection({ dealId }: { dealId: Id<"deals"> }) {
   const matches = useQuery(api.buyerNeeds.matchesForDeal, { dealId });
   const logActivity = useMutation(api.listingActivity.create);
+  const analyzeFit = useAction(api.matchReasoning.analyzeFit);
   const [logged, setLogged] = useState<Set<string>>(new Set());
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const [verdicts, setVerdicts] = useState<Record<string, { verdict: string; reason: string }>>({});
 
   if (matches === undefined) return null;
+
+  const verdictColor = (v: string) =>
+    v === "Good" ? "var(--chip-emerald-text)" : v === "Poor" ? "var(--danger-text)" : "var(--text-dim)";
 
   return (
     <>
     <div className="panel p-3" style={{ background: "var(--panel-2)" }}>
-      <div className="text-xs font-semibold mb-2" style={{ color: "var(--text-dim)" }}>
-        MATCHING BUYER NEEDS
+      <div className="flex items-center justify-between mb-2">
+        <div className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+          MATCHING BUYER NEEDS
+        </div>
+        {matches.length > 0 && (
+          <button
+            type="button"
+            className="btn-text text-xs whitespace-nowrap"
+            disabled={analyzing}
+            onClick={async () => {
+              setAnalyzing(true);
+              setAnalyzeError(null);
+              try {
+                const res = await analyzeFit({ dealId });
+                if (res.error) {
+                  setAnalyzeError(res.error);
+                } else {
+                  const byContact: Record<string, { verdict: string; reason: string }> = {};
+                  for (const r of res.results ?? []) {
+                    if (r?.contactId) byContact[r.contactId] = { verdict: r.verdict, reason: r.reason };
+                  }
+                  setVerdicts(byContact);
+                }
+              } finally {
+                setAnalyzing(false);
+              }
+            }}
+          >
+            {analyzing ? "Analyzing…" : "✨ Analyze fit with AI"}
+          </button>
+        )}
       </div>
+      {analyzeError && <p className="text-xs mb-2" style={{ color: "var(--danger-text)" }}>{analyzeError}</p>}
       {matches.length === 0 && (
         <p className="text-sm text-slate-400">
           No open buyer needs currently match this property&apos;s type and location.
         </p>
       )}
       <div className="space-y-1.5">
-        {matches.map((m) => (
+        {matches.map((m) => {
+          const verdict = m.contactId ? verdicts[m.contactId] : undefined;
+          return (
           <div key={m._id} className="flex items-center justify-between bg-white rounded-md px-3 py-2 border" style={{ borderColor: "var(--border)" }}>
             <div className="min-w-0">
               <button type="button" className="text-sm font-medium hover:underline" style={{ color: "var(--accent-ring)" }} onClick={() => setOpenContactId(m.contactId ?? null)}>
                 {m.contactName || "—"}
               </button>
-              <div className="text-xs text-slate-500 truncate">
-                {(m.propertyTypes ?? []).join(", ")} · {(m.geography ?? []).join(", ")}
-              </div>
+              {verdict ? (
+                <div className="text-xs truncate">
+                  <span className="font-medium" style={{ color: verdictColor(verdict.verdict) }}>{verdict.verdict}</span>
+                  <span className="text-slate-500"> — {verdict.reason}</span>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-500 truncate">
+                  {(m.propertyTypes ?? []).join(", ")} · {(m.geography ?? []).join(", ")}
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-3 shrink-0 ml-3">
               <button
@@ -1107,7 +1186,8 @@ function MatchingBuyersSection({ dealId }: { dealId: Id<"deals"> }) {
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
     </div>
@@ -1256,6 +1336,79 @@ function UploadPsaSection({
           </div>
           {deal.psaExtractionNotes && <p className="text-xs" style={{ color: "var(--text-dimmer)" }}>{deal.psaExtractionNotes}</p>}
         </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Lease upload + AI date/rent extraction ----------
+function UploadLeaseSection({
+  dealId,
+  deal,
+}: {
+  dealId: Id<"deals">;
+  deal: {
+    leaseFileId?: Id<"files">;
+    leaseExtractionStatus?: string;
+    leaseExtractionError?: string;
+    leaseExtractionNotes?: string;
+    leaseExpiration?: string;
+    leaseBaseRent?: number;
+    leaseEscalations?: string;
+    leaseRenewalOptions?: string;
+  };
+}) {
+  const leaseFile = useQuery(api.files.get, deal.leaseFileId ? { id: deal.leaseFileId } : "skip");
+  const generateUploadUrl = useMutation(api.files.generateUploadUrl);
+  const saveFile = useMutation(api.files.saveFile);
+  const extract = useAction(api.leaseExtraction.extractFromLease);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const uploadUrl = await generateUploadUrl();
+      const res = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": file.type }, body: file });
+      const { storageId } = await res.json();
+      const fileId = await saveFile({ storageId, name: file.name, dealId });
+      await extract({ dealId, fileId, storageId });
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  const status = deal.leaseExtractionStatus;
+  const busy = uploading || status === "pending";
+
+  return (
+    <div className="panel p-3" style={{ background: "var(--panel-2)" }}>
+      <div className="text-xs font-semibold mb-2" style={{ color: "var(--text-dim)" }}>LEASE</div>
+      {leaseFile && (
+        <div className="mb-2 text-sm">
+          {leaseFile.url ? (
+            <a href={leaseFile.url} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ color: "var(--accent-ring)" }}>
+              {leaseFile.name}
+            </a>
+          ) : (
+            <span>{leaseFile.name}</span>
+          )}
+        </div>
+      )}
+      <input ref={inputRef} type="file" accept="application/pdf" onChange={handleFileChange} disabled={busy} className="text-sm" />
+      {busy && (
+        <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>
+          {uploading ? "Uploading…" : "Reading the lease for expiration, rent, escalations, and renewal options…"}
+        </p>
+      )}
+      {status === "error" && deal.leaseExtractionError && (
+        <p className="text-xs mt-1" style={{ color: "var(--danger-text)" }}>{deal.leaseExtractionError}</p>
+      )}
+      {status === "done" && deal.leaseExtractionNotes && (
+        <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>{deal.leaseExtractionNotes}</p>
       )}
     </div>
   );

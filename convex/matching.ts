@@ -1,4 +1,5 @@
-import { internalMutation } from "./_generated/server";
+import { v } from "convex/values";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { isBuyerNeedMatch } from "./buyerNeeds";
 import { dealTitle } from "./helpers";
 
@@ -61,5 +62,46 @@ export const checkForNewMatches = internalMutation({
       }
     }
     return { created };
+  },
+});
+
+// Read-side context for the on-demand "Analyze fit with AI" button
+// (convex/matchReasoning.ts) — the same rule-matched candidate pool the
+// Matching Buyer Needs panel already shows, handed to Claude so it can
+// reason about the free-text parts of buyerNeedText the deterministic
+// rule above can't see (exclusions, cap rate floors, etc).
+export const getFitContext = internalQuery({
+  args: { dealId: v.id("deals") },
+  handler: async (ctx, { dealId }) => {
+    const deal = await ctx.db.get(dealId);
+    if (!deal) return null;
+    const rows = await ctx.db.query("buyerNeeds").collect();
+    const matches = rows.filter((r) => isBuyerNeedMatch(deal, r));
+    const candidates = await Promise.all(
+      matches.map(async (r) => {
+        const contact = r.buyerContactId ? await ctx.db.get(r.buyerContactId) : null;
+        return {
+          contactId: r.buyerContactId,
+          contactName: contact?.name ?? "",
+          buyerNeedText: r.buyerNeedText,
+          geography: r.geography,
+          propertyTypes: r.propertyTypes,
+          subtypes: r.subtypes,
+        };
+      })
+    );
+    return {
+      deal: {
+        property: deal.property,
+        tenant: deal.tenant,
+        propertyType: deal.propertyType,
+        subtype: deal.subtype,
+        state: deal.state,
+        price: deal.price,
+        noi: deal.noi,
+        capRate: deal.capRate,
+      },
+      candidates,
+    };
   },
 });

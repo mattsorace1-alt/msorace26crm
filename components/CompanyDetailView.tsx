@@ -148,8 +148,11 @@ export default function CompanyDetailView({
         <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-dim)" }}>
           AI Summary
           <span className="text-xs font-normal ml-2" style={{ color: "var(--text-dimmer)" }}>
-            Synthesized from the Account Summary, notes, its contacts' Buyer Needs, and this account's website/LinkedIn — ask Claude to refresh it
+            Synthesized from the Account Summary, notes, its contacts' Buyer Needs, and this account's website/LinkedIn — auto-refreshes on new notes/Account Summary changes, or ask Claude to refresh it
           </span>
+          {account.aiSummaryPending && (
+            <span className="text-xs font-normal ml-2" style={{ color: "var(--accent-ring)" }}>Updating…</span>
+          )}
         </h2>
         <textarea
           className="input"

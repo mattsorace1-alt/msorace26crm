@@ -302,8 +302,11 @@ export default function ContactDetailView({
         <div className="detail-section-title">
           AI Summary
           <span className="text-xs font-normal ml-2" style={{ color: "var(--text-dimmer)" }}>
-            Synthesized from notes, Buyer Need, and the linked account's website/LinkedIn — ask Claude to refresh it
+            Synthesized from notes, Buyer Need, and the linked account's website/LinkedIn — auto-refreshes on new notes/Buyer Need changes, or ask Claude to refresh it
           </span>
+          {contact.aiSummaryPending && (
+            <span className="text-xs font-normal ml-2" style={{ color: "var(--accent-ring)" }}>Updating…</span>
+          )}
         </div>
         <textarea
           className="input"
