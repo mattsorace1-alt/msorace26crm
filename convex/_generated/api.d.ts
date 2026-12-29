@@ -28,6 +28,7 @@ import type * as mcpTools from "../mcpTools.js";
 import type * as mcpWriteTools from "../mcpWriteTools.js";
 import type * as oauthStore from "../oauthStore.js";
 import type * as peFirms from "../peFirms.js";
+import type * as psaExtraction from "../psaExtraction.js";
 import type * as search from "../search.js";
 import type * as tasks from "../tasks.js";
 import type * as tenantTypeAssignments from "../tenantTypeAssignments.js";
@@ -61,6 +62,7 @@ declare const fullApi: ApiFromModules<{
   mcpWriteTools: typeof mcpWriteTools;
   oauthStore: typeof oauthStore;
   peFirms: typeof peFirms;
+  psaExtraction: typeof psaExtraction;
   search: typeof search;
   tasks: typeof tasks;
   tenantTypeAssignments: typeof tenantTypeAssignments;

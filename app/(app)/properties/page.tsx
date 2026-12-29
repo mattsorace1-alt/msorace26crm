@@ -1,9 +1,9 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Modal from "@/components/Modal";
@@ -23,7 +23,7 @@ import {
   DEAL_STAGES, LEASE_TYPES, DEFAULT_TENANTS, US_STATES, LISTING_INTEREST_LEVELS,
 } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
-import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
+import { yearsRemaining, formatYearsRemaining, formatMonthsDaysUntil } from "@/lib/dateMath";
 import { geocodeCityState } from "@/lib/geocode";
 import { downloadCSV } from "@/lib/csvExport";
 import { recordVisit } from "@/lib/recentlyViewed";
@@ -808,6 +808,17 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
                 <InlineText value={deal.leaseTermAtListing ?? ""} onCommit={(v) => update({ id: editId, leaseTermAtListing: v })} />
               </FieldR>
             </div>
+            <div className="grid grid-cols-2 gap-3 mt-2">
+              <FieldR label="Due Diligence Expiration">
+                <input type="date" className="inline-cell" value={deal.dueDiligenceExpiration ?? ""} onChange={(e) => update({ id: editId, dueDiligenceExpiration: e.target.value || undefined })} />
+              </FieldR>
+              <FieldR label="Closing (Target Close)">
+                <input type="date" className="inline-cell" value={deal.targetClose ?? ""} onChange={(e) => update({ id: editId, targetClose: e.target.value || undefined })} />
+              </FieldR>
+            </div>
+            <div className="mt-2">
+              <UploadPsaSection dealId={editId} deal={deal} />
+            </div>
           </div>
         )}
 
@@ -1146,6 +1157,106 @@ function BovsForPropertySection({ dealId }: { dealId: Id<"deals"> }) {
         onConfirm={async () => { await create({ dealId }); setConfirmOpen(false); }}
         onCancel={() => setConfirmOpen(false)}
       />
+    </div>
+  );
+}
+
+// ---------- Purchase & Sale Agreement upload + AI date extraction ----------
+function UploadPsaSection({
+  dealId,
+  deal,
+}: {
+  dealId: Id<"deals">;
+  deal: {
+    psaFileId?: Id<"files">;
+    psaExtractionStatus?: string;
+    psaExtractionError?: string;
+    psaExtractionNotes?: string;
+    dueDiligenceExpiration?: string;
+    targetClose?: string;
+  };
+}) {
+  const psaFile = useQuery(api.files.get, deal.psaFileId ? { id: deal.psaFileId } : "skip");
+  const generateUploadUrl = useMutation(api.files.generateUploadUrl);
+  const saveFile = useMutation(api.files.saveFile);
+  const extract = useAction(api.psaExtraction.extractFromPsa);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const uploadUrl = await generateUploadUrl();
+      const res = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": file.type }, body: file });
+      const { storageId } = await res.json();
+      const fileId = await saveFile({ storageId, name: file.name, dealId });
+      await extract({ dealId, fileId, storageId });
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  const status = deal.psaExtractionStatus;
+  const busy = uploading || status === "pending";
+
+  return (
+    <div className="panel p-3" style={{ background: "var(--panel-2)" }}>
+      <div className="text-xs font-semibold mb-2" style={{ color: "var(--text-dim)" }}>PURCHASE & SALE AGREEMENT</div>
+      {psaFile && (
+        <div className="mb-2 text-sm">
+          {psaFile.url ? (
+            <a href={psaFile.url} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ color: "var(--accent-ring)" }}>
+              {psaFile.name}
+            </a>
+          ) : (
+            <span>{psaFile.name}</span>
+          )}
+        </div>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="application/pdf"
+        onChange={handleFileChange}
+        disabled={busy}
+        className="text-sm"
+      />
+      {busy && (
+        <p className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>
+          {uploading ? "Uploading…" : "Reading the PSA for Due Diligence and Closing dates…"}
+        </p>
+      )}
+      {status === "error" && deal.psaExtractionError && (
+        <p className="text-xs mt-1" style={{ color: "var(--danger-text)" }}>{deal.psaExtractionError}</p>
+      )}
+      {status === "not_a_psa" && (
+        <p className="text-xs mt-1" style={{ color: "var(--danger-text)" }}>
+          That doesn&apos;t look like a Purchase &amp; Sale Agreement — no dates were extracted.
+          {deal.psaExtractionNotes ? ` (${deal.psaExtractionNotes})` : ""}
+        </p>
+      )}
+      {status === "done" && (
+        <div className="mt-2 text-sm space-y-0.5">
+          <div>
+            <span style={{ color: "var(--text-dim)" }}>Due Diligence expires: </span>
+            <span className="font-medium">{deal.dueDiligenceExpiration ? new Date(deal.dueDiligenceExpiration).toLocaleDateString() : "—"}</span>
+            {deal.dueDiligenceExpiration && (
+              <span className="text-xs ml-1" style={{ color: "var(--text-dimmer)" }}>({formatMonthsDaysUntil(deal.dueDiligenceExpiration)})</span>
+            )}
+          </div>
+          <div>
+            <span style={{ color: "var(--text-dim)" }}>Closing: </span>
+            <span className="font-medium">{deal.targetClose ? new Date(deal.targetClose).toLocaleDateString() : "—"}</span>
+            {deal.targetClose && (
+              <span className="text-xs ml-1" style={{ color: "var(--text-dimmer)" }}>({formatMonthsDaysUntil(deal.targetClose)})</span>
+            )}
+          </div>
+          {deal.psaExtractionNotes && <p className="text-xs" style={{ color: "var(--text-dimmer)" }}>{deal.psaExtractionNotes}</p>}
+        </div>
+      )}
     </div>
   );
 }

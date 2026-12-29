@@ -8,13 +8,16 @@ import { useRef, useState } from "react";
 export default function FileAttachments({
   dealId,
   contactId,
+  accountId,
 }: {
   dealId?: Id<"deals">;
   contactId?: Id<"contacts">;
+  accountId?: Id<"accounts">;
 }) {
+  const query = dealId ? api.files.listForDeal : contactId ? api.files.listForContact : api.files.listForAccount;
   const files = useQuery(
-    dealId ? api.files.listForDeal : api.files.listForContact,
-    dealId ? { dealId } : contactId ? { contactId } : "skip"
+    query,
+    dealId ? { dealId } : contactId ? { contactId } : accountId ? { accountId } : "skip"
   );
   const generateUploadUrl = useMutation(api.files.generateUploadUrl);
   const saveFile = useMutation(api.files.saveFile);
@@ -34,7 +37,7 @@ export default function FileAttachments({
         body: file,
       });
       const { storageId } = await res.json();
-      await saveFile({ storageId, name: file.name, dealId, contactId });
+      await saveFile({ storageId, name: file.name, dealId, contactId, accountId });
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -44,24 +47,24 @@ export default function FileAttachments({
   return (
     <div>
       <div className="space-y-1 mb-2">
-        {(files ?? []).length === 0 && <div className="text-sm text-slate-400">No files attached yet.</div>}
+        {(files ?? []).length === 0 && <div className="text-sm" style={{ color: "var(--text-dimmer)" }}>No files attached yet.</div>}
         {(files ?? []).map((f) => (
-          <div key={f._id} className="flex justify-between items-center bg-slate-50 border border-slate-100 rounded px-3 py-1.5 text-sm">
+          <div key={f._id} className="flex justify-between items-center rounded px-3 py-1.5 text-sm border" style={{ background: "var(--panel-2)", borderColor: "var(--border)" }}>
             {f.url ? (
-              <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline truncate">
+              <a href={f.url} target="_blank" rel="noopener noreferrer" className="hover:underline truncate" style={{ color: "var(--accent-ring)" }}>
                 {f.name}
               </a>
             ) : (
               <span className="truncate">{f.name}</span>
             )}
-            <button onClick={() => removeFile({ id: f._id })} className="text-red-500 text-xs ml-2 shrink-0">
+            <button onClick={() => removeFile({ id: f._id })} className="btn-danger-text text-xs ml-2 shrink-0">
               Remove
             </button>
           </div>
         ))}
       </div>
-      <input ref={inputRef} type="file" onChange={handleFileChange} disabled={uploading} className="text-sm" />
-      {uploading && <div className="text-xs text-slate-400 mt-1">Uploading...</div>}
+      <input ref={inputRef} type="file" accept="application/pdf,image/jpeg,image/png" onChange={handleFileChange} disabled={uploading} className="text-sm" />
+      {uploading && <div className="text-xs mt-1" style={{ color: "var(--text-dimmer)" }}>Uploading...</div>}
     </div>
   );
 }

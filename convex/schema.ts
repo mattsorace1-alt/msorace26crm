@@ -118,6 +118,17 @@ export default defineSchema({
     noi: v.optional(v.number()),
     capRate: v.optional(v.number()), // derived: noi / price * 100
     leaseTermAtListing: v.optional(v.string()), // frozen snapshot
+    targetCloseTaskId: v.optional(v.id("tasks")),
+    // Set once a PSA is uploaded for this listing (convex/psaExtraction.ts)
+    // — dueDiligenceExpiration/targetClose get auto-filled from it, but stay
+    // plain editable fields either way (manual entry works with no PSA at
+    // all, same as every other date field on a deal).
+    dueDiligenceExpiration: v.optional(v.string()),
+    dueDiligenceExpirationTaskId: v.optional(v.id("tasks")),
+    psaFileId: v.optional(v.id("files")),
+    psaExtractionStatus: v.optional(v.string()), // "pending" | "done" | "not_a_psa" | "error"
+    psaExtractionError: v.optional(v.string()),
+    psaExtractionNotes: v.optional(v.string()), // Claude's one-line "how I got this date"
     createdAt: v.string(),
   })
     .index("by_stage", ["stage"])
@@ -297,9 +308,11 @@ export default defineSchema({
     name: v.string(),
     dealId: v.optional(v.id("deals")),
     contactId: v.optional(v.id("contacts")),
+    accountId: v.optional(v.id("accounts")),
   })
     .index("by_deal", ["dealId"])
-    .index("by_contact", ["contactId"]),
+    .index("by_contact", ["contactId"])
+    .index("by_account", ["accountId"]),
 
   // Read-only MCP connector (convex/http.ts) — lets claude.ai query this CRM
   // directly via OAuth 2.0 + Dynamic Client Registration. Claude registers

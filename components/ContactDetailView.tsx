@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
 import AddExchangeModal from "@/components/AddExchangeModal";
+import FileAttachments from "@/components/FileAttachments";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DatePresets from "@/components/DatePresets";
 import BackLink, { withBack } from "@/components/BackLink";
@@ -324,6 +325,11 @@ export default function ContactDetailView({
       </div>
 
       <BuyerNeedBox contactId={id} buyerNeed={buyerNeed ?? null} />
+
+      <div className="detail-section">
+        <div className="detail-section-title">Files</div>
+        <FileAttachments contactId={id} />
+      </div>
 
       <PropertiesSection here={here} own={ownDeals ?? []} contactId={id} accountId={contact.companyId} />
 

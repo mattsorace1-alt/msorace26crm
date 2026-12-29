@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, internalMutation } from "./_generated/server";
 import { cascadeOnDealDelete, crossPostNote, newId, lastContactedForContactOrAccount } from "./helpers";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -9,15 +9,19 @@ function deriveCapRate(noi: number | undefined, price: number | undefined) {
   return Math.round((noi / price) * 100 * 100) / 100;
 }
 
-// Keeps a Task in sync with a listing's expiration date — created the first
+// Keeps a Task in sync with one of a deal's deadline dates (listing
+// expiration, due diligence expiration, target close) — created the first
 // time a date is set, re-dated/re-labeled on every change, and cleared out
-// entirely (task deleted) if the date is removed.
-async function syncListingExpirationTask(
+// entirely (task deleted) if the date is removed. One shared helper so all
+// three deadlines behave identically.
+async function syncDealDeadlineTask(
   ctx: MutationCtx,
   taskId: Id<"tasks"> | undefined,
   due: string | undefined,
   desc: string,
-  contactId: Id<"contacts"> | undefined
+  contactId: Id<"contacts"> | undefined,
+  dealId: Id<"deals">,
+  source: string
 ): Promise<Id<"tasks"> | undefined> {
   if (!due) {
     if (taskId) await ctx.db.delete(taskId).catch(() => {});
@@ -26,7 +30,7 @@ async function syncListingExpirationTask(
   if (taskId) {
     const existing = await ctx.db.get(taskId);
     if (existing) {
-      await ctx.db.patch(taskId, { due, desc, contactId, source: "listing-expiration" });
+      await ctx.db.patch(taskId, { due, desc, contactId, dealId, source });
       return taskId;
     }
   }
@@ -36,7 +40,8 @@ async function syncListingExpirationTask(
     priority: "Medium",
     done: false,
     contactId,
-    source: "listing-expiration",
+    dealId,
+    source,
     createdAt: new Date().toISOString(),
   });
 }
@@ -144,6 +149,7 @@ export const update = mutation({
     price: v.optional(v.number()),
     noi: v.optional(v.number()),
     leaseTermAtListing: v.optional(v.string()),
+    dueDiligenceExpiration: v.optional(v.string()),
   },
   handler: async (ctx, { id, ...rest }) => {
     const patch: Record<string, unknown> = { ...rest };
@@ -153,13 +159,25 @@ export const update = mutation({
       const noi = "noi" in rest ? rest.noi : deal?.noi;
       patch.capRate = deriveCapRate(noi, price);
     }
-    if ("listingExpiration" in rest) {
+    if ("listingExpiration" in rest || "targetClose" in rest || "dueDiligenceExpiration" in rest) {
       const deal = await ctx.db.get(id);
       const contactId = "contactId" in rest ? rest.contactId : deal?.contactId;
       const label = ("tenant" in rest ? rest.tenant : deal?.tenant) || deal?.property || deal?.address || "Property";
-      patch.listingExpirationTaskId = await syncListingExpirationTask(
-        ctx, deal?.listingExpirationTaskId, rest.listingExpiration, `Listing Expiration — ${label}`, contactId
-      );
+      if ("listingExpiration" in rest) {
+        patch.listingExpirationTaskId = await syncDealDeadlineTask(
+          ctx, deal?.listingExpirationTaskId, rest.listingExpiration, `Listing Expiration — ${label}`, contactId, id, "listing-expiration"
+        );
+      }
+      if ("targetClose" in rest) {
+        patch.targetCloseTaskId = await syncDealDeadlineTask(
+          ctx, deal?.targetCloseTaskId, rest.targetClose, `Closing — ${label}`, contactId, id, "target-close"
+        );
+      }
+      if ("dueDiligenceExpiration" in rest) {
+        patch.dueDiligenceExpirationTaskId = await syncDealDeadlineTask(
+          ctx, deal?.dueDiligenceExpirationTaskId, rest.dueDiligenceExpiration, `Due Diligence Expires — ${label}`, contactId, id, "due-diligence-expiration"
+        );
+      }
     }
     await ctx.db.patch(id, patch);
   },
@@ -170,8 +188,64 @@ export const remove = mutation({
   handler: async (ctx, { id }) => {
     const existing = await ctx.db.get(id);
     if (existing?.listingExpirationTaskId) await ctx.db.delete(existing.listingExpirationTaskId).catch(() => {});
+    if (existing?.targetCloseTaskId) await ctx.db.delete(existing.targetCloseTaskId).catch(() => {});
+    if (existing?.dueDiligenceExpirationTaskId) await ctx.db.delete(existing.dueDiligenceExpirationTaskId).catch(() => {});
     await cascadeOnDealDelete(ctx, id);
     await ctx.db.delete(id);
+  },
+});
+
+// Called by the PSA-reading action (convex/psaExtraction.ts) before/around
+// its Anthropic call so the UI has something to show while that's in
+// flight, and to record a clear reason when it can't finish (no API key
+// yet, the PDF wasn't actually a PSA, or the call itself failed).
+export const setPsaStatus = internalMutation({
+  args: {
+    dealId: v.id("deals"),
+    status: v.string(),
+    fileId: v.optional(v.id("files")), // only passed on the first ("pending") call
+    error: v.optional(v.string()),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, { dealId, status, fileId, error, notes }) => {
+    const patch: Record<string, unknown> = { psaExtractionStatus: status, psaExtractionError: error, psaExtractionNotes: notes };
+    if (fileId !== undefined) patch.psaFileId = fileId;
+    await ctx.db.patch(dealId, patch);
+  },
+});
+
+// Applies a successful PSA read: fills in Due Diligence Expiration and
+// Target Close (both stay plain editable fields — this just pre-fills
+// them, same as a human reading the contract would) and syncs their
+// reminder tasks the same way a manual edit to either field would.
+export const applyPsaExtraction = internalMutation({
+  args: {
+    dealId: v.id("deals"),
+    dueDiligenceExpiration: v.optional(v.string()),
+    closingDate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, { dealId, dueDiligenceExpiration, closingDate, notes }) => {
+    const deal = await ctx.db.get(dealId);
+    if (!deal) return;
+    const label = deal.tenant || deal.property || deal.address || "Property";
+
+    const dueDiligenceExpirationTaskId = await syncDealDeadlineTask(
+      ctx, deal.dueDiligenceExpirationTaskId, dueDiligenceExpiration, `Due Diligence Expires — ${label}`, deal.contactId, dealId, "due-diligence-expiration"
+    );
+    const targetCloseTaskId = await syncDealDeadlineTask(
+      ctx, deal.targetCloseTaskId, closingDate, `Closing — ${label}`, deal.contactId, dealId, "target-close"
+    );
+
+    await ctx.db.patch(dealId, {
+      dueDiligenceExpiration,
+      dueDiligenceExpirationTaskId,
+      targetClose: closingDate,
+      targetCloseTaskId,
+      psaExtractionStatus: "done",
+      psaExtractionError: undefined,
+      psaExtractionNotes: notes,
+    });
   },
 });
 
@@ -274,8 +348,8 @@ export const createListing = mutation({
     const finalPrice = price ?? deal?.price;
     const finalNoi = noi ?? deal?.noi;
     const label = deal?.tenant || deal?.property || deal?.address || "Property";
-    const listingExpirationTaskId = await syncListingExpirationTask(
-      ctx, deal?.listingExpirationTaskId, rest.listingExpiration, `Listing Expiration — ${label}`, deal?.contactId
+    const listingExpirationTaskId = await syncDealDeadlineTask(
+      ctx, deal?.listingExpirationTaskId, rest.listingExpiration, `Listing Expiration — ${label}`, deal?.contactId, id, "listing-expiration"
     );
     await ctx.db.patch(id, {
       isListing: true,

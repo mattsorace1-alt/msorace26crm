@@ -17,9 +17,19 @@ export const saveFile = mutation({
     name: v.string(),
     dealId: v.optional(v.id("deals")),
     contactId: v.optional(v.id("contacts")),
+    accountId: v.optional(v.id("accounts")),
   },
   handler: async (ctx, args) => {
     return await ctx.db.insert("files", args);
+  },
+});
+
+export const get = query({
+  args: { id: v.id("files") },
+  handler: async (ctx, { id }) => {
+    const file = await ctx.db.get(id);
+    if (!file) return null;
+    return { ...file, url: await ctx.storage.getUrl(file.storageId) };
   },
 });
 
@@ -42,6 +52,19 @@ export const listForContact = query({
     const files = await ctx.db
       .query("files")
       .withIndex("by_contact", (q) => q.eq("contactId", contactId))
+      .collect();
+    return await Promise.all(
+      files.map(async (f) => ({ ...f, url: await ctx.storage.getUrl(f.storageId) }))
+    );
+  },
+});
+
+export const listForAccount = query({
+  args: { accountId: v.id("accounts") },
+  handler: async (ctx, { accountId }) => {
+    const files = await ctx.db
+      .query("files")
+      .withIndex("by_account", (q) => q.eq("accountId", accountId))
       .collect();
     return await Promise.all(
       files.map(async (f) => ({ ...f, url: await ctx.storage.getUrl(f.storageId) }))

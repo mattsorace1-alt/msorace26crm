@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ContactDetailView from "@/components/ContactDetailView";
+import FileAttachments from "@/components/FileAttachments";
 import BackLink, { withBack } from "@/components/BackLink";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import EntityCombobox from "@/components/EntityCombobox";
@@ -157,6 +158,11 @@ export default function CompanyDetailView({
           onBlur={(e) => update({ id, aiSummary: e.target.value })}
           placeholder="No AI summary yet — ask Claude to generate one"
         />
+      </div>
+
+      <div className="panel p-5 mb-6">
+        <h2 className="text-sm font-semibold mb-2" style={{ color: "var(--text-dim)" }}>Files</h2>
+        <FileAttachments accountId={id} />
       </div>
 
       <div className="flex items-center justify-between mb-3">

@@ -130,6 +130,15 @@ export async function cascadeOnContactDelete(ctx: Ctx, contactId: Id<"contacts">
 
   const tasks = await ctx.db.query("tasks").collect();
   for (const t of tasks) if (t.contactId === contactId) await ctx.db.patch(t._id, { contactId: undefined });
+
+  // Files have no meaning without the contact they were attached to (unlike
+  // the records above, which can just lose the link) — delete the record
+  // and release the underlying storage blob.
+  const files = await ctx.db
+    .query("files")
+    .withIndex("by_contact", (q) => q.eq("contactId", contactId))
+    .collect();
+  for (const f of files) { await ctx.storage.delete(f.storageId); await ctx.db.delete(f._id); }
 }
 
 export async function cascadeOnAccountDelete(ctx: Ctx, accountId: Id<"accounts">) {
@@ -141,6 +150,12 @@ export async function cascadeOnAccountDelete(ctx: Ctx, accountId: Id<"accounts">
 
   const tasks = await ctx.db.query("tasks").collect();
   for (const t of tasks) if (t.accountId === accountId) await ctx.db.patch(t._id, { accountId: undefined });
+
+  const files = await ctx.db
+    .query("files")
+    .withIndex("by_account", (q) => q.eq("accountId", accountId))
+    .collect();
+  for (const f of files) { await ctx.storage.delete(f.storageId); await ctx.db.delete(f._id); }
 
   const contacts = await ctx.db
     .query("contacts")
