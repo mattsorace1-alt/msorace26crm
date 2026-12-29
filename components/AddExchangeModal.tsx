@@ -61,7 +61,13 @@ export default function AddExchangeModal({
   const [relinquishedProperty, setRelinquishedProperty] = useState(initial?.relinquishedProperty ?? "");
   const [relinquishedPrice, setRelinquishedPrice] = useState(initial?.relinquishedPrice !== undefined ? String(initial.relinquishedPrice) : "");
   const [relinquishedCloseDate, setRelinquishedCloseDate] = useState(initial?.relinquishedCloseDate ?? "");
-  const [deadline45, setDeadline45] = useState(initial?.deadline45 ?? "");
+  // A prefilled close date (converting from an Upcoming Exchange) should
+  // immediately show its derived 45-day deadline, same as typing the close
+  // date in by hand would — not sit blank until the user re-triggers the
+  // calculation themselves.
+  const [deadline45, setDeadline45] = useState(
+    initial?.deadline45 ?? (initial?.relinquishedCloseDate ? addDaysPreview(initial.relinquishedCloseDate, 45) ?? "" : "")
+  );
   const [status, setStatus] = useState(initial?.status ?? EXCHANGE_STATUSES[0]);
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [quickContactOpen, setQuickContactOpen] = useState(false);
