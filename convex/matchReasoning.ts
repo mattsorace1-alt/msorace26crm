@@ -14,6 +14,26 @@ import { internal } from "./_generated/api";
 type FitResult = { contactId?: string; verdict: string; reason: string };
 type AnalyzeFitResult = { error?: string; results: FitResult[] };
 
+// Falls back to salvaging whatever complete {...} objects exist if the
+// array got cut off (e.g. hit the token budget on an unusually large
+// candidate list) — partial results beat none.
+function parseResultsLenient(text: string): FitResult[] {
+  try {
+    return JSON.parse(text) as FitResult[];
+  } catch {
+    const matches = text.match(/\{[^{}]*\}/g) ?? [];
+    const results: FitResult[] = [];
+    for (const m of matches) {
+      try {
+        results.push(JSON.parse(m) as FitResult);
+      } catch {
+        // skip the one truncated object at the cut-off point
+      }
+    }
+    return results;
+  }
+}
+
 export const analyzeFit = action({
   args: { dealId: v.id("deals") },
   handler: async (ctx, { dealId }): Promise<AnalyzeFitResult> => {
@@ -27,8 +47,8 @@ export const analyzeFit = action({
     const prompt = `A commercial real estate broker has this property for sale:
 ${JSON.stringify(context.deal, null, 2)}
 
-These buyer needs already passed a basic property-type + geography filter. For EACH one, judge the ACTUAL fit — read their full free-text description for anything the basic filter can't see (an exclusion, a cap rate floor, a size requirement, a dealbreaker). Return ONLY a JSON array, no markdown fences, exactly one object per candidate in the same order given:
-[{"contactId": "<their contactId exactly as given>", "verdict": "Good" | "Maybe" | "Poor", "reason": "one short sentence"}]
+These buyer needs already passed a basic property-type + geography filter. For EACH one, judge the ACTUAL fit — read their full free-text description for anything the basic filter can't see (an exclusion, a cap rate floor, a size requirement, a dealbreaker). Keep "reason" under 12 words — there may be many candidates and the full response must fit. Return ONLY a JSON array, no markdown fences, exactly one object per candidate in the same order given:
+[{"contactId": "<their contactId exactly as given>", "verdict": "Good" | "Maybe" | "Poor", "reason": "under 12 words"}]
 
 Candidates:
 ${JSON.stringify(context.candidates, null, 2)}`;
@@ -43,7 +63,9 @@ ${JSON.stringify(context.candidates, null, 2)}`;
         },
         body: JSON.stringify({
           model: "claude-sonnet-5",
-          max_tokens: 2048,
+          // Scales with candidate count (capped) — a fixed small budget was
+          // cutting the JSON off mid-string on listings with ~20+ matches.
+          max_tokens: Math.min(8192, 1024 + context.candidates.length * 150),
           messages: [{ role: "user", content: prompt }],
         }),
       });
@@ -54,7 +76,8 @@ ${JSON.stringify(context.candidates, null, 2)}`;
       const data = await res.json();
       const text: string = (data.content ?? []).map((b: { text?: string }) => b.text ?? "").join("");
       const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
-      const results = JSON.parse(cleaned) as FitResult[];
+      const results = parseResultsLenient(cleaned);
+      if (results.length === 0) return { error: "Couldn't parse the AI's response.", results: [] };
       return { error: undefined, results };
     } catch (err) {
       return { error: err instanceof Error ? err.message.slice(0, 300) : "Couldn't read the AI's response.", results: [] };
