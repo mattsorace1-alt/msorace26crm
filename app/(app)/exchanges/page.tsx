@@ -4,13 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
-import dynamic from "next/dynamic";
 import Modal from "@/components/Modal";
-// Same reason as BuyerNeedsView: the map's state-label positions go
-// through d3-geo projection math that can differ by a hair of
-// floating-point precision between SSR and the browser, which React
-// flags as a hydration mismatch even though nothing is visibly wrong.
-const BuyerNeedsMap = dynamic(() => import("@/components/BuyerNeedsMap"), { ssr: false });
 import ContactDetailView from "@/components/ContactDetailView";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
@@ -58,6 +52,22 @@ function daysSince(dateStr: string): number {
   return Math.floor((todayUTC - close.getTime()) / 86400000);
 }
 
+// A fixed, perceptually-distinct palette (not the phase colors, which are
+// reserved for the bar's two zones) so each buyer keeps a recognizable
+// dot color of their own — picked deterministically from their contact
+// id so it stays stable across renders/sessions rather than shifting
+// whenever the sort order changes.
+const DOT_COLORS = [
+  "#60A5FA", "#F472B6", "#FB923C", "#A78BFA", "#22D3EE",
+  "#E879F9", "#A3E635", "#FDE047", "#2DD4BF", "#FDA4AF",
+];
+function colorForKey(key: string): string {
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  return DOT_COLORS[Math.abs(hash) % DOT_COLORS.length];
+}
+const ID_DEADLINE_PERCENT = (ID_PERIOD_DAYS / TOTAL_EXCHANGE_DAYS) * 100;
+
 function ExchangeTimeline({
   exchanges, onOpenContact,
 }: {
@@ -82,9 +92,9 @@ function ExchangeTimeline({
     .sort((a, b) => b.elapsed - a.elapsed);
 
   return (
-    <div className="panel p-5 mb-6">
+    <div className="panel p-6 mb-6">
       <div className="flex items-baseline justify-between mb-1">
-        <h2 className="font-semibold">Exchange Timeline</h2>
+        <h2 className="text-lg font-semibold">Exchange Timeline</h2>
         <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>
           Each exchange plotted on its own 180-day clock from its downleg close date
         </span>
@@ -96,61 +106,76 @@ function ExchangeTimeline({
         </p>
       ) : (
         <>
-          <div className="relative mt-5" style={{ height: 36 }}>
+          <div className="relative mt-8" style={{ height: 72 }}>
             <div
-              className="absolute inset-y-0 left-0 rounded-l-lg"
-              style={{ width: `${(ID_PERIOD_DAYS / TOTAL_EXCHANGE_DAYS) * 100}%`, background: "var(--chip-amber-bg)" }}
+              className="absolute inset-y-0 left-0 rounded-l-xl"
+              style={{ width: `${ID_DEADLINE_PERCENT}%`, background: "var(--chip-amber-bg)" }}
             />
             <div
-              className="absolute inset-y-0 right-0 rounded-r-lg"
-              style={{ width: `${100 - (ID_PERIOD_DAYS / TOTAL_EXCHANGE_DAYS) * 100}%`, background: "var(--chip-emerald-bg)" }}
+              className="absolute inset-y-0 right-0 rounded-r-xl"
+              style={{ width: `${100 - ID_DEADLINE_PERCENT}%`, background: "var(--chip-emerald-bg)" }}
             />
             <div
               className="absolute inset-y-0"
-              style={{ left: `${(ID_PERIOD_DAYS / TOTAL_EXCHANGE_DAYS) * 100}%`, width: 1.5, background: "var(--border)" }}
+              style={{ left: `${ID_DEADLINE_PERCENT}%`, width: 2, background: "var(--text-dimmer)" }}
             />
-            {points.map((p) => (
-              <div
-                key={p._id}
-                title={`${p.contactName} — day ${p.elapsed} of ${TOTAL_EXCHANGE_DAYS}${p.overdue ? " (past the 180-day deadline)" : p.inIdPeriod ? " (identification period)" : " (closing period)"}`}
-                className="absolute top-0 cursor-pointer"
-                style={{ left: `${p.percent}%`, transform: "translateX(-50%)" }}
-                onClick={() => p.clientContactId && onOpenContact(p.clientContactId)}
-              >
+            {/* "Day 45" sits exactly on the seam between the two zones,
+                not spread evenly across the bar's width — 45/180 of the
+                way across, same x-position as the divider line above. */}
+            <span
+              className="absolute text-xs font-semibold whitespace-nowrap"
+              style={{ left: `${ID_DEADLINE_PERCENT}%`, transform: "translateX(-50%)", top: -22, color: "var(--text)" }}
+            >
+              Day {ID_PERIOD_DAYS} — ID Deadline
+            </span>
+            {points.map((p) => {
+              const color = colorForKey(p.clientContactId ?? p._id);
+              return (
                 <div
-                  className="rounded-full"
-                  style={{
-                    width: 11, height: 11, marginTop: -3,
-                    background: p.overdue ? "var(--chip-red-text)" : "var(--accent-ring)",
-                    border: "2px solid var(--panel)",
-                    boxShadow: "0 1px 3px rgba(var(--shadow-tint),0.4)",
-                  }}
-                />
-              </div>
-            ))}
+                  key={p._id}
+                  title={`${p.contactName} — day ${p.elapsed} of ${TOTAL_EXCHANGE_DAYS}${p.overdue ? " (past the 180-day deadline)" : p.inIdPeriod ? " (identification period)" : " (closing period)"}`}
+                  className="absolute cursor-pointer"
+                  style={{ left: `${p.percent}%`, top: "50%", transform: "translate(-50%, -50%)" }}
+                  onClick={() => p.clientContactId && onOpenContact(p.clientContactId)}
+                >
+                  <div
+                    className="rounded-full"
+                    style={{
+                      width: 30, height: 30,
+                      background: color,
+                      border: p.overdue ? "4px solid var(--chip-red-text)" : "3px solid var(--panel)",
+                      boxShadow: "0 2px 6px rgba(var(--shadow-tint),0.5)",
+                    }}
+                  />
+                </div>
+              );
+            })}
           </div>
-          <div className="flex justify-between text-xs mt-2" style={{ color: "var(--text-dimmer)" }}>
-            <span>Day 0 — Downleg Closes</span>
-            <span>Day {ID_PERIOD_DAYS} — ID Deadline</span>
-            <span>Day {TOTAL_EXCHANGE_DAYS} — Must Close</span>
+          <div className="relative text-xs mt-3" style={{ height: 16, color: "var(--text-dimmer)" }}>
+            <span className="absolute left-0">Day 0 — Downleg Closes</span>
+            <span className="absolute right-0">Day {TOTAL_EXCHANGE_DAYS} — Must Close</span>
           </div>
 
-          <div className="flex flex-wrap gap-2 mt-4">
-            {points.map((p) => (
-              <button
-                key={p._id}
-                type="button"
-                className="pill"
-                style={{
-                  background: p.overdue ? "var(--chip-red-bg)" : p.inIdPeriod ? "var(--chip-amber-bg)" : "var(--chip-emerald-bg)",
-                  color: p.overdue ? "var(--chip-red-text)" : p.inIdPeriod ? "var(--chip-amber-text)" : "var(--chip-emerald-text)",
-                  cursor: p.clientContactId ? "pointer" : "default",
-                }}
-                onClick={() => p.clientContactId && onOpenContact(p.clientContactId)}
-              >
-                {p.contactName || "—"} · Day {p.elapsed}{p.overdue ? " (overdue)" : ""}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-2 mt-5">
+            {points.map((p) => {
+              const color = colorForKey(p.clientContactId ?? p._id);
+              return (
+                <button
+                  key={p._id}
+                  type="button"
+                  className="pill flex items-center gap-1.5"
+                  style={{
+                    background: p.overdue ? "var(--chip-red-bg)" : p.inIdPeriod ? "var(--chip-amber-bg)" : "var(--chip-emerald-bg)",
+                    color: p.overdue ? "var(--chip-red-text)" : p.inIdPeriod ? "var(--chip-amber-text)" : "var(--chip-emerald-text)",
+                    cursor: p.clientContactId ? "pointer" : "default",
+                  }}
+                  onClick={() => p.clientContactId && onOpenContact(p.clientContactId)}
+                >
+                  <span className="rounded-full flex-shrink-0" style={{ width: 9, height: 9, background: color }} />
+                  {p.contactName || "—"} · Day {p.elapsed}{p.overdue ? " (overdue)" : ""}
+                </button>
+              );
+            })}
           </div>
         </>
       )}
@@ -171,25 +196,6 @@ export default function ExchangesPage() {
   const remove = useMutation(api.exchanges.remove);
   const [addOpen, setAddOpen] = useState(false);
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
-  const [selectedStates, setSelectedStates] = useState<string[]>([]);
-  const toggleState = (abbr: string) =>
-    setSelectedStates((v) => (v.includes(abbr) ? v.filter((x) => x !== abbr) : [...v, abbr]));
-
-  // Where the client is based (their own contact record), not a property
-  // state — exchanges don't carry their own geography field the way a
-  // buyer need does, so this re-derives a single-state "geography" array
-  // per exchange to reuse the exact same map/filter component as Buyer
-  // Needs.
-  const contactsById = new Map((contacts ?? []).map((c) => [c._id, c]));
-  const stateFor = (e: { clientContactId?: Id<"contacts"> }) =>
-    e.clientContactId ? contactsById.get(e.clientContactId)?.state : undefined;
-  const mapItems = (exchanges ?? []).map((e) => ({ geography: stateFor(e) ? [stateFor(e) as string] : [] }));
-  const filteredExchanges = selectedStates.length === 0
-    ? (exchanges ?? [])
-    : (exchanges ?? []).filter((e) => {
-        const s = stateFor(e);
-        return !!s && selectedStates.includes(s);
-      });
 
   return (
     <div>
@@ -201,14 +207,7 @@ export default function ExchangesPage() {
         <button onClick={() => setAddOpen(true)} className="btn-primary">+ Add exchange</button>
       </div>
 
-      <BuyerNeedsMap
-        items={mapItems}
-        label="Where my active exchange clients are based"
-        selectedStates={selectedStates}
-        onToggleState={toggleState}
-      />
-
-      <ExchangeTimeline exchanges={filteredExchanges} onOpenContact={setOpenContactId} />
+      <ExchangeTimeline exchanges={exchanges ?? []} onOpenContact={setOpenContactId} />
 
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
@@ -233,7 +232,7 @@ export default function ExchangesPage() {
             </tr>
           </thead>
           <tbody>
-            {filteredExchanges.map((e) => (
+            {(exchanges ?? []).map((e) => (
               <tr key={e._id} className="group">
                 <td>
                   <div className="flex items-center gap-2">
@@ -278,7 +277,7 @@ export default function ExchangesPage() {
                 </td>
               </tr>
             ))}
-            {filteredExchanges.length === 0 && (
+            {(exchanges ?? []).length === 0 && (
               <tr><td colSpan={13}><EmptyState icon={Repeat} message="No active exchanges yet." /></td></tr>
             )}
           </tbody>
