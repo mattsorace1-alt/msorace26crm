@@ -740,7 +740,7 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
           <FieldR label="Stage">
             <InlineSelect value={deal.stage ?? ""} options={DEAL_STAGES} allowCreate={false} onCommit={(stage) => update({ id: editId, stage })} />
           </FieldR>
-          {(deal.stage === "Under Contract" || deal.stage === "Under Contract - Non-Refundable") && (
+          {deal.stage === "Under Contract" && (
             <FieldR label="Target Close">
               <input type="date" className="inline-cell" value={deal.targetClose ?? ""} onChange={(e) => update({ id: editId, targetClose: e.target.value || undefined })} />
             </FieldR>

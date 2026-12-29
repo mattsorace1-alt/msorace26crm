@@ -5,7 +5,6 @@ export const DEAL_STAGES = [
   "Negotiating LOI",
   "Negotiating PSA",
   "Under Contract",
-  "Under Contract - Non-Refundable",
 ];
 
 export const DEAL_TYPES = ["NNN Sale", "Sale-Leaseback", "Acquisition", "Ground Lease"];
@@ -74,7 +73,6 @@ export const STAGE_COLORS: Record<string, string> = {
   "Negotiating LOI": "pill pill-amber",
   "Negotiating PSA": "pill pill-amber",
   "Under Contract": "pill pill-emerald",
-  "Under Contract - Non-Refundable": "pill pill-emerald",
 };
 
 export const EXCHANGE_STATUSES = [

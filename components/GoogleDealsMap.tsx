@@ -16,7 +16,6 @@ const STAGE_HEX: Record<string, string> = {
   "Negotiating LOI": "#96601A",
   "Negotiating PSA": "#96601A",
   "Under Contract": "#276350",
-  "Under Contract - Non-Refundable": "#276350",
 };
 const CONTACT_COLOR = "#334155";
 
