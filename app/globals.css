@@ -6,9 +6,16 @@
   --panel-2: #F1E9D8;
   --text: #241D14;
   --text-dim: #5A4A33;
-  --text-dimmer: #8F8066;
-  --border: #DDCFAE;
-  --border-soft: #E8DCC0;
+  /* Was #8F8066 — measured ~3.2:1 against --panel-2 and ~3.9:1 against
+     --panel, both below the 4.5:1 WCAG AA minimum for normal text. Every
+     table header (.crm-table thead is --panel-2 background + this color),
+     every timestamp, hint, and placeholder-ish label across the app used
+     this token, so that one failing pair was "beige on beige" everywhere.
+     This value clears ~5.5:1 against both surfaces while staying lighter
+     than --text-dim, preserving the text > text-dim > text-dimmer hierarchy. */
+  --text-dimmer: #6B5A3E;
+  --border: #C9B896;
+  --border-soft: #DCCCA8;
   --sidebar-bg: #0B3B37;
   --sidebar-bg-2: #0E4A44;
   --sidebar-border: rgba(255,255,255,0.10);
