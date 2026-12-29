@@ -182,7 +182,7 @@ function ExchangeTimeline({
                   style={{
                     background: "var(--panel-2)",
                     border: `1.5px solid ${color}`,
-                    color: "var(--text)",
+                    color,
                     cursor: p.clientContactId ? "pointer" : "default",
                   }}
                   onClick={() => p.clientContactId && onOpenContact(p.clientContactId)}
