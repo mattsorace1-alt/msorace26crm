@@ -43,9 +43,16 @@ export default function ContactDetailView({
   // Embedded callers (e.g. clicking a contact from the Buyer Needs table)
   // pass both props to render this as an in-place overlay with no
   // navigation at all — closing it just unmounts the overlay and leaves
-  // the caller's own page/URL untouched, instead of router.back() landing
-  // wherever history happens to have been.
-  const close = onClose ?? (() => router.back());
+  // the caller's own page/URL untouched. The remaining route-based callers
+  // (sidebar Contact Groups shortcuts, global search, tenant lookup, map
+  // popups, EditTaskModal's "View contact" link — none of which wrap their
+  // link in withBack()) have no specific "came from" page to return to, so
+  // this used to fall back to router.back() — which depends on the
+  // browser's history stack actually having a usable entry, and silently
+  // does nothing if it doesn't (e.g. this was the first page loaded in the
+  // tab). router.push to the Contacts list is deterministic: Close always
+  // does something, every time, regardless of history state.
+  const close = onClose ?? (() => router.push("/contacts"));
   const mainRef = useScrollRestoration<HTMLDivElement>(`contact-main:${id}`);
   const sideRef = useScrollRestoration<HTMLDivElement>(`contact-side:${id}`);
 

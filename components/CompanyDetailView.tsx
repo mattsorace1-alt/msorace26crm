@@ -28,8 +28,12 @@ import { useAutoPinOnCreate } from "@/lib/useAutoPinOnCreate";
 // to render this in place (no navigation at all, e.g. from Tasks) so the
 // dimmed background behind it stays exactly whatever page you were
 // actually looking at, instead of always navigating to /companies/[id]
-// and showing the Companies list behind it. With no props (the Companies
-// page's own usage), falls back to the route param + router.back().
+// and showing the Companies list behind it. With no props (reached via
+// the sidebar, global search, or another route-based link), Close uses
+// router.push to the Companies list rather than router.back() — back()
+// depends on the browser's history stack having a usable entry and can
+// silently do nothing if it doesn't (e.g. this was the first page loaded
+// in the tab); push is deterministic no matter how this was reached.
 export default function CompanyDetailView({
   id: propId, onClose,
 }: { id?: Id<"accounts">; onClose?: () => void } = {}) {
@@ -37,7 +41,7 @@ export default function CompanyDetailView({
   const router = useRouter();
   const id = propId ?? (params.id as Id<"accounts">);
   const here = `/companies/${id}`;
-  const close = onClose ?? (() => router.back());
+  const close = onClose ?? (() => router.push("/companies"));
   const mainRef = useScrollRestoration<HTMLDivElement>(`company-main:${id}`);
 
   const account = useQuery(api.accounts.get, { id });
