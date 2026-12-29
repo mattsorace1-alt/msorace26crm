@@ -169,8 +169,21 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
   const contactItems = contacts.map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
 
-  const effectiveDeadline45 = deadline45 || addDaysPreview(relinquishedCloseDate, 45) || "";
-  const deadline180Preview = addDaysPreview(effectiveDeadline45, 135);
+  // Same flexibility as the list view: the broker fills in whichever date
+  // the client actually gave them, and the other one derives from it —
+  // editing the close date re-derives the 45-day deadline (close + 45),
+  // editing the 45-day deadline re-derives the close date instead
+  // (45-day - 45), and the 180-day deadline always follows the 45-day
+  // deadline (+135), whichever way it got set.
+  function onCloseDateChange(v: string) {
+    setRelinquishedCloseDate(v);
+    if (v) setDeadline45(addDaysPreview(v, 45) ?? "");
+  }
+  function onDeadline45Change(v: string) {
+    setDeadline45(v);
+    if (v) setRelinquishedCloseDate(addDaysPreview(v, -45) ?? "");
+  }
+  const deadline180Preview = addDaysPreview(deadline45, 135) ?? "";
   const ltvPreview = debtAmount
     ? ltvRangeText(Number(debtAmount), estValueMin ? Number(estValueMin) : undefined, estValueMax ? Number(estValueMax) : undefined)
     : "";
@@ -207,23 +220,17 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
           <label className="field-label">Relinquished Property (Downleg)</label>
           <input className="input" value={relinquishedProperty} onChange={(e) => setRelinquishedProperty(e.target.value)} placeholder='Address, or a description like "NYC apartment"' />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="field-label">Relinquished Property (Downleg) Sale Price ($)</label>
-            <input type="number" className="input" value={relinquishedPrice} onChange={(e) => setRelinquishedPrice(e.target.value)} />
-          </div>
-          <div>
-            <label className="field-label">Relinquished Property (Downleg) Close Date</label>
-            <input type="date" className="input" value={relinquishedCloseDate} onChange={(e) => setRelinquishedCloseDate(e.target.value)} />
-          </div>
+        <div>
+          <label className="field-label">Relinquished Property (Downleg) Sale Price ($)</label>
+          <input type="number" className="input" value={relinquishedPrice} onChange={(e) => setRelinquishedPrice(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="field-label">Estimated Value ($) <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>while still sourcing</span></label>
+            <label className="field-label">Estimated Low Value ($)</label>
             <input type="number" className="input" value={estValueMin} onChange={(e) => setEstValueMin(e.target.value)} placeholder="4000000" />
           </div>
           <div>
-            <label className="field-label">High Range ($)</label>
+            <label className="field-label">Estimated High Value ($)</label>
             <input type="number" className="input" value={estValueMax} onChange={(e) => setEstValueMax(e.target.value)} placeholder="4500000" />
           </div>
         </div>
@@ -233,19 +240,23 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="field-label">45-Day ID Period Expiration</label>
-            <input type="date" className="input" value={effectiveDeadline45} onChange={(e) => setDeadline45(e.target.value)} />
+            <label className="field-label">Downleg Closing Date</label>
+            <input type="date" className="input" value={relinquishedCloseDate} onChange={(e) => onCloseDateChange(e.target.value)} />
+          </div>
+          <div>
+            <label className="field-label">45-Day ID Period Deadline</label>
+            <input type="date" className="input" value={deadline45} onChange={(e) => onDeadline45Change(e.target.value)} />
           </div>
           <div>
             <label className="field-label">180-Day Deadline <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>(auto-set)</span></label>
-            <input type="date" className="input" value={deadline180Preview ?? ""} disabled />
+            <input type="date" className="input" value={deadline180Preview} disabled />
           </div>
-          <div>
-            <label className="field-label">Status</label>
-            <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              {EXCHANGE_STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </div>
+        </div>
+        <div>
+          <label className="field-label">Status</label>
+          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+            {EXCHANGE_STATUSES.map((s) => <option key={s}>{s}</option>)}
+          </select>
         </div>
         <div>
           <label className="field-label">Notes</label>
