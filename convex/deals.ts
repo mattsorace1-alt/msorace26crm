@@ -186,19 +186,6 @@ export const update = mutation({
   },
 });
 
-// TEMP: one-off cleanup — a real record picked up an empty aiSummary field
-// while that UI existed; undefined passed through a public mutation's
-// *external* args gets dropped by JSON serialization before it ever
-// reaches the handler, so the only way to actually delete the field is a
-// patch built server-side, which this provides. Remove this export (and
-// the temporary schema field above) once run.
-export const fixDealAiSummary = mutation({
-  args: { id: v.id("deals") },
-  handler: async (ctx, { id }) => {
-    await ctx.db.patch(id, { aiSummary: undefined });
-  },
-});
-
 export const remove = mutation({
   args: { id: v.id("deals") },
   handler: async (ctx, { id }) => {
