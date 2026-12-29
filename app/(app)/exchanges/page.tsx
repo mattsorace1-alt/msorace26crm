@@ -109,24 +109,37 @@ function ExchangeTimeline({
           <div className="relative mt-8" style={{ height: 72 }}>
             <div
               className="absolute inset-y-0 left-0 rounded-l-xl"
-              style={{ width: `${ID_DEADLINE_PERCENT}%`, background: "var(--chip-amber-bg)" }}
+              style={{ width: `${ID_DEADLINE_PERCENT}%`, background: "#92400E" }}
             />
             <div
               className="absolute inset-y-0 right-0 rounded-r-xl"
-              style={{ width: `${100 - ID_DEADLINE_PERCENT}%`, background: "var(--chip-emerald-bg)" }}
+              style={{ width: `${100 - ID_DEADLINE_PERCENT}%`, background: "#065F46" }}
             />
             <div
               className="absolute inset-y-0"
-              style={{ left: `${ID_DEADLINE_PERCENT}%`, width: 2, background: "var(--text-dimmer)" }}
+              style={{ left: `${ID_DEADLINE_PERCENT}%`, width: 2, background: "var(--text)" }}
             />
-            {/* "Day 45" sits exactly on the seam between the two zones,
-                not spread evenly across the bar's width — 45/180 of the
-                way across, same x-position as the divider line above. */}
+            {/* All three day labels get the same bold, bright treatment —
+                Day 45 sits exactly on the seam between the two zones
+                (45/180 of the way across, same x-position as the divider
+                line), not spread evenly across the bar's width. */}
             <span
               className="absolute text-xs font-semibold whitespace-nowrap"
-              style={{ left: `${ID_DEADLINE_PERCENT}%`, transform: "translateX(-50%)", top: -22, color: "var(--text)" }}
+              style={{ left: 0, top: -24, color: "var(--text)" }}
+            >
+              Day 0 — Downleg Closes
+            </span>
+            <span
+              className="absolute text-xs font-semibold whitespace-nowrap"
+              style={{ left: `${ID_DEADLINE_PERCENT}%`, transform: "translateX(-50%)", top: -24, color: "var(--text)" }}
             >
               Day {ID_PERIOD_DAYS} — ID Deadline
+            </span>
+            <span
+              className="absolute text-xs font-semibold whitespace-nowrap"
+              style={{ right: 0, top: -24, color: "var(--text)" }}
+            >
+              Day {TOTAL_EXCHANGE_DAYS} — Must Close
             </span>
             {points.map((p) => {
               const color = colorForKey(p.clientContactId ?? p._id);
@@ -151,11 +164,13 @@ function ExchangeTimeline({
               );
             })}
           </div>
-          <div className="relative text-xs mt-3" style={{ height: 16, color: "var(--text-dimmer)" }}>
-            <span className="absolute left-0">Day 0 — Downleg Closes</span>
-            <span className="absolute right-0">Day {TOTAL_EXCHANGE_DAYS} — Must Close</span>
-          </div>
 
+          {/* One color per person everywhere — the dot on the bar, the
+              swatch here, and this pill's own border all use the exact
+              same colorForKey() value, so there's never a case where a
+              buyer appears as one color on the bar and a different one
+              in the legend. Phase/urgency is conveyed separately, as
+              text, not by recoloring the whole pill. */}
           <div className="flex flex-wrap gap-2 mt-5">
             {points.map((p) => {
               const color = colorForKey(p.clientContactId ?? p._id);
@@ -165,14 +180,16 @@ function ExchangeTimeline({
                   type="button"
                   className="pill flex items-center gap-1.5"
                   style={{
-                    background: p.overdue ? "var(--chip-red-bg)" : p.inIdPeriod ? "var(--chip-amber-bg)" : "var(--chip-emerald-bg)",
-                    color: p.overdue ? "var(--chip-red-text)" : p.inIdPeriod ? "var(--chip-amber-text)" : "var(--chip-emerald-text)",
+                    background: "var(--panel-2)",
+                    border: `1.5px solid ${color}`,
+                    color: "var(--text)",
                     cursor: p.clientContactId ? "pointer" : "default",
                   }}
                   onClick={() => p.clientContactId && onOpenContact(p.clientContactId)}
                 >
                   <span className="rounded-full flex-shrink-0" style={{ width: 9, height: 9, background: color }} />
-                  {p.contactName || "—"} · Day {p.elapsed}{p.overdue ? " (overdue)" : ""}
+                  {p.contactName || "—"} · Day {p.elapsed}
+                  {p.overdue && <span style={{ color: "var(--chip-red-text)", fontWeight: 700 }}> · OVERDUE</span>}
                 </button>
               );
             })}
