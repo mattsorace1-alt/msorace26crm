@@ -181,7 +181,7 @@ function ExchangeTimeline({
                   className="pill flex items-center gap-1.5"
                   style={{
                     background: "var(--panel-2)",
-                    border: `1.5px solid ${color}`,
+                    border: `4px solid ${color}`,
                     color,
                     cursor: p.clientContactId ? "pointer" : "default",
                   }}
