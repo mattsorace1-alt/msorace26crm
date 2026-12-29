@@ -4,7 +4,13 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Modal from "@/components/Modal";
+// Same reason as BuyerNeedsView: the map's state-label positions go
+// through d3-geo projection math that can differ by a hair of
+// floating-point precision between SSR and the browser, which React
+// flags as a hydration mismatch even though nothing is visibly wrong.
+const BuyerNeedsMap = dynamic(() => import("@/components/BuyerNeedsMap"), { ssr: false });
 import ContactDetailView from "@/components/ContactDetailView";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
@@ -165,6 +171,25 @@ export default function ExchangesPage() {
   const remove = useMutation(api.exchanges.remove);
   const [addOpen, setAddOpen] = useState(false);
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  const [selectedStates, setSelectedStates] = useState<string[]>([]);
+  const toggleState = (abbr: string) =>
+    setSelectedStates((v) => (v.includes(abbr) ? v.filter((x) => x !== abbr) : [...v, abbr]));
+
+  // Where the client is based (their own contact record), not a property
+  // state — exchanges don't carry their own geography field the way a
+  // buyer need does, so this re-derives a single-state "geography" array
+  // per exchange to reuse the exact same map/filter component as Buyer
+  // Needs.
+  const contactsById = new Map((contacts ?? []).map((c) => [c._id, c]));
+  const stateFor = (e: { clientContactId?: Id<"contacts"> }) =>
+    e.clientContactId ? contactsById.get(e.clientContactId)?.state : undefined;
+  const mapItems = (exchanges ?? []).map((e) => ({ geography: stateFor(e) ? [stateFor(e) as string] : [] }));
+  const filteredExchanges = selectedStates.length === 0
+    ? (exchanges ?? [])
+    : (exchanges ?? []).filter((e) => {
+        const s = stateFor(e);
+        return !!s && selectedStates.includes(s);
+      });
 
   return (
     <div>
@@ -176,7 +201,14 @@ export default function ExchangesPage() {
         <button onClick={() => setAddOpen(true)} className="btn-primary">+ Add exchange</button>
       </div>
 
-      <ExchangeTimeline exchanges={exchanges ?? []} onOpenContact={setOpenContactId} />
+      <BuyerNeedsMap
+        items={mapItems}
+        label="Where my active exchange clients are based"
+        selectedStates={selectedStates}
+        onToggleState={toggleState}
+      />
+
+      <ExchangeTimeline exchanges={filteredExchanges} onOpenContact={setOpenContactId} />
 
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
@@ -201,7 +233,7 @@ export default function ExchangesPage() {
             </tr>
           </thead>
           <tbody>
-            {(exchanges ?? []).map((e) => (
+            {filteredExchanges.map((e) => (
               <tr key={e._id} className="group">
                 <td>
                   <div className="flex items-center gap-2">
@@ -246,7 +278,7 @@ export default function ExchangesPage() {
                 </td>
               </tr>
             ))}
-            {(exchanges ?? []).length === 0 && (
+            {filteredExchanges.length === 0 && (
               <tr><td colSpan={13}><EmptyState icon={Repeat} message="No active exchanges yet." /></td></tr>
             )}
           </tbody>
