@@ -34,6 +34,129 @@ function ltvRangeText(debtAmount: number | undefined, min: number | undefined, m
   return `${lo}%–${hi}%`;
 }
 
+// Every exchange runs on its own 180-day clock starting from its own
+// downleg close date, so there's no single shared calendar axis that
+// would let two exchanges' real dates sit side by side meaningfully.
+// What IS comparable across all of them is "how many days into my own
+// 180-day window am I" — so the chart normalizes every exchange onto
+// one shared 0-180-day bar (day 0 = their close date) instead of a
+// real-date Gantt chart, which is what actually answers "who's furthest
+// along / closest to blowing a deadline" at a glance.
+const ID_PERIOD_DAYS = 45;
+const TOTAL_EXCHANGE_DAYS = 180;
+
+function daysSince(dateStr: string): number {
+  const close = new Date(dateStr + "T00:00:00Z");
+  const today = new Date();
+  const todayUTC = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.floor((todayUTC - close.getTime()) / 86400000);
+}
+
+function ExchangeTimeline({
+  exchanges, onOpenContact,
+}: {
+  exchanges: Array<{ _id: Id<"exchanges">; contactName: string; clientContactId?: Id<"contacts">; relinquishedCloseDate?: string; status: string }>;
+  onOpenContact: (id: Id<"contacts">) => void;
+}) {
+  const active = exchanges.filter((e) => !e.status.startsWith("Closed") && !e.status.startsWith("Failed"));
+  const withDate = active.filter((e) => e.relinquishedCloseDate);
+  const withoutDate = active.length - withDate.length;
+
+  const points = withDate
+    .map((e) => {
+      const elapsed = daysSince(e.relinquishedCloseDate!);
+      return {
+        ...e,
+        elapsed,
+        percent: Math.min(100, Math.max(0, (elapsed / TOTAL_EXCHANGE_DAYS) * 100)),
+        overdue: elapsed > TOTAL_EXCHANGE_DAYS,
+        inIdPeriod: elapsed <= ID_PERIOD_DAYS,
+      };
+    })
+    .sort((a, b) => b.elapsed - a.elapsed);
+
+  return (
+    <div className="panel p-5 mb-6">
+      <div className="flex items-baseline justify-between mb-1">
+        <h2 className="font-semibold">Exchange Timeline</h2>
+        <span className="text-xs" style={{ color: "var(--text-dimmer)" }}>
+          Each exchange plotted on its own 180-day clock from its downleg close date
+        </span>
+      </div>
+
+      {points.length === 0 ? (
+        <p className="text-sm py-4" style={{ color: "var(--text-dimmer)" }}>
+          No active exchange has a Downleg Closing Date set yet — add one to plot it here.
+        </p>
+      ) : (
+        <>
+          <div className="relative mt-5" style={{ height: 36 }}>
+            <div
+              className="absolute inset-y-0 left-0 rounded-l-lg"
+              style={{ width: `${(ID_PERIOD_DAYS / TOTAL_EXCHANGE_DAYS) * 100}%`, background: "var(--chip-amber-bg)" }}
+            />
+            <div
+              className="absolute inset-y-0 right-0 rounded-r-lg"
+              style={{ width: `${100 - (ID_PERIOD_DAYS / TOTAL_EXCHANGE_DAYS) * 100}%`, background: "var(--chip-emerald-bg)" }}
+            />
+            <div
+              className="absolute inset-y-0"
+              style={{ left: `${(ID_PERIOD_DAYS / TOTAL_EXCHANGE_DAYS) * 100}%`, width: 1.5, background: "var(--border)" }}
+            />
+            {points.map((p) => (
+              <div
+                key={p._id}
+                title={`${p.contactName} — day ${p.elapsed} of ${TOTAL_EXCHANGE_DAYS}${p.overdue ? " (past the 180-day deadline)" : p.inIdPeriod ? " (identification period)" : " (closing period)"}`}
+                className="absolute top-0 cursor-pointer"
+                style={{ left: `${p.percent}%`, transform: "translateX(-50%)" }}
+                onClick={() => p.clientContactId && onOpenContact(p.clientContactId)}
+              >
+                <div
+                  className="rounded-full"
+                  style={{
+                    width: 11, height: 11, marginTop: -3,
+                    background: p.overdue ? "var(--chip-red-text)" : "var(--accent-ring)",
+                    border: "2px solid var(--panel)",
+                    boxShadow: "0 1px 3px rgba(var(--shadow-tint),0.4)",
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-between text-xs mt-2" style={{ color: "var(--text-dimmer)" }}>
+            <span>Day 0 — Downleg Closes</span>
+            <span>Day {ID_PERIOD_DAYS} — ID Deadline</span>
+            <span>Day {TOTAL_EXCHANGE_DAYS} — Must Close</span>
+          </div>
+
+          <div className="flex flex-wrap gap-2 mt-4">
+            {points.map((p) => (
+              <button
+                key={p._id}
+                type="button"
+                className="pill"
+                style={{
+                  background: p.overdue ? "var(--chip-red-bg)" : p.inIdPeriod ? "var(--chip-amber-bg)" : "var(--chip-emerald-bg)",
+                  color: p.overdue ? "var(--chip-red-text)" : p.inIdPeriod ? "var(--chip-amber-text)" : "var(--chip-emerald-text)",
+                  cursor: p.clientContactId ? "pointer" : "default",
+                }}
+                onClick={() => p.clientContactId && onOpenContact(p.clientContactId)}
+              >
+                {p.contactName || "—"} · Day {p.elapsed}{p.overdue ? " (overdue)" : ""}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {withoutDate > 0 && (
+        <p className="text-xs mt-3" style={{ color: "var(--text-dimmer)" }}>
+          {withoutDate} active exchange{withoutDate === 1 ? "" : "s"} not shown — no Downleg Closing Date set yet.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function ExchangesPage() {
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("exchanges", EXCHANGES_COL_DEFAULTS, { 1: 110 });
   const exchanges = useQuery(api.exchanges.list);
@@ -52,6 +175,8 @@ export default function ExchangesPage() {
         </div>
         <button onClick={() => setAddOpen(true)} className="btn-primary">+ Add exchange</button>
       </div>
+
+      <ExchangeTimeline exchanges={exchanges ?? []} onOpenContact={setOpenContactId} />
 
       <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
