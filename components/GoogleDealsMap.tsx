@@ -10,12 +10,11 @@ import { fetchTrafficSegments, trafficColor, TRAFFIC_MIN_ZOOM } from "@/lib/traf
 import TrafficToggle from "./TrafficToggle";
 
 const STAGE_HEX: Record<string, string> = {
-  "Selling Soon": "#7A8AA3",
-  "BOV/Proposal": "#2E5D91",
   "Listed - On Market": "#2E5D91",
   "Negotiating LOI": "#96601A",
   "Negotiating PSA": "#96601A",
   "Under Contract": "#276350",
+  "Closed": "#7A8AA3",
 };
 const CONTACT_COLOR = "#334155";
 

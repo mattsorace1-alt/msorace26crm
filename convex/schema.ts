@@ -119,8 +119,14 @@ export default defineSchema({
     capRate: v.optional(v.number()), // derived: noi / price * 100
     leaseTermAtListing: v.optional(v.string()), // frozen snapshot
     targetCloseTaskId: v.optional(v.id("tasks")),
-    // Due Diligence deadline — a plain editable field with a synced
-    // reminder task, same pattern as listingExpiration/targetClose above.
+    // Due Diligence / Closing period calculator, shown once a deal is Under
+    // Contract (convex/deals.ts update). contractDate anchors DD Period
+    // Days -> dueDiligenceExpiration, which in turn anchors Closing Period
+    // Days -> targetClose — each pair stays bidirectionally in sync
+    // (editing either the day-count or the date recomputes the other).
+    contractDate: v.optional(v.string()),
+    ddPeriodDays: v.optional(v.number()),
+    closingPeriodDays: v.optional(v.number()),
     dueDiligenceExpiration: v.optional(v.string()),
     dueDiligenceExpirationTaskId: v.optional(v.id("tasks")),
     // Lease terms — plain editable fields, filled in by hand.

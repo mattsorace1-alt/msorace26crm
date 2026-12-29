@@ -740,12 +740,33 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
           <FieldR label="Stage">
             <InlineSelect value={deal.stage ?? ""} options={DEAL_STAGES} allowCreate={false} onCommit={(stage) => update({ id: editId, stage })} />
           </FieldR>
-          {deal.stage === "Under Contract" && (
-            <FieldR label="Target Close">
-              <input type="date" className="inline-cell" value={deal.targetClose ?? ""} onChange={(e) => update({ id: editId, targetClose: e.target.value || undefined })} />
-            </FieldR>
-          )}
         </div>
+
+        {deal.stage === "Under Contract" && (
+          <div className="panel p-3" style={{ background: "var(--panel-2)" }}>
+            <div className="text-xs font-semibold mb-2" style={{ color: "var(--text-dim)" }}>DUE DILIGENCE / CLOSING</div>
+            <div className="grid grid-cols-3 gap-3">
+              <FieldR label="Contract Date">
+                <input type="date" className="inline-cell" value={deal.contractDate ?? ""} onChange={(e) => update({ id: editId, contractDate: e.target.value || undefined })} />
+              </FieldR>
+              <FieldR label="DD Period Length (Days)">
+                <InlineText value={deal.ddPeriodDays?.toString() ?? ""} onCommit={(v) => update({ id: editId, ddPeriodDays: v ? Number(v) : undefined })} placeholder="—" />
+              </FieldR>
+              <FieldR label="DD Period Expiration">
+                <input type="date" className="inline-cell" value={deal.dueDiligenceExpiration ?? ""} onChange={(e) => update({ id: editId, dueDiligenceExpiration: e.target.value || undefined })} />
+              </FieldR>
+            </div>
+            <div className="grid grid-cols-3 gap-3 mt-2">
+              <div />
+              <FieldR label="Closing Period (Days)">
+                <InlineText value={deal.closingPeriodDays?.toString() ?? ""} onCommit={(v) => update({ id: editId, closingPeriodDays: v ? Number(v) : undefined })} placeholder="—" />
+              </FieldR>
+              <FieldR label="Closing Date">
+                <input type="date" className="inline-cell" value={deal.targetClose ?? ""} onChange={(e) => update({ id: editId, targetClose: e.target.value || undefined })} />
+              </FieldR>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <FieldR label="Contact">
@@ -821,11 +842,6 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
               </FieldR>
               <FieldR label="Lease Term at Listing">
                 <InlineText value={deal.leaseTermAtListing ?? ""} onCommit={(v) => update({ id: editId, leaseTermAtListing: v })} />
-              </FieldR>
-            </div>
-            <div className="grid grid-cols-2 gap-3 mt-2">
-              <FieldR label="Due Diligence Expiration">
-                <input type="date" className="inline-cell" value={deal.dueDiligenceExpiration ?? ""} onChange={(e) => update({ id: editId, dueDiligenceExpiration: e.target.value || undefined })} />
               </FieldR>
             </div>
           </div>

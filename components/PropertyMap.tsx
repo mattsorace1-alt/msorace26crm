@@ -11,12 +11,11 @@ const TRAFFIC_SOURCE_ID = "traffic-counts";
 const TRAFFIC_LAYER_ID = "traffic-counts-lines";
 
 const STAGE_HEX: Record<string, string> = {
-  "Selling Soon": "#7A8AA3",
-  "BOV/Proposal": "#2E5D91",
   "Listed - On Market": "#2E5D91",
   "Negotiating LOI": "#96601A",
   "Negotiating PSA": "#96601A",
   "Under Contract": "#276350",
+  "Closed": "#7A8AA3",
 };
 
 export const ACTIVE_EXCHANGE_COLOR = "#7C3AED";

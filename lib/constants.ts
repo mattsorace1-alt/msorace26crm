@@ -1,10 +1,9 @@
 export const DEAL_STAGES = [
-  "Selling Soon",
-  "BOV/Proposal",
   "Listed - On Market",
   "Negotiating LOI",
   "Negotiating PSA",
   "Under Contract",
+  "Closed",
 ];
 
 export const DEAL_TYPES = ["NNN Sale", "Sale-Leaseback", "Acquisition", "Ground Lease"];
@@ -67,12 +66,11 @@ export const STATE_NAME_TO_CODE: Record<string, string> = {
 };
 
 export const STAGE_COLORS: Record<string, string> = {
-  "Selling Soon": "pill pill-slate",
-  "BOV/Proposal": "pill pill-blue",
   "Listed - On Market": "pill pill-blue",
   "Negotiating LOI": "pill pill-amber",
   "Negotiating PSA": "pill pill-amber",
   "Under Contract": "pill pill-emerald",
+  "Closed": "pill pill-slate",
 };
 
 export const EXCHANGE_STATUSES = [

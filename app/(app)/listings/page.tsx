@@ -12,7 +12,7 @@ import { EditPropertyPanel } from "@/app/(app)/properties/page";
 import ResizableTh from "@/components/ResizableTh";
 import { InlineCurrency, InlineDate, InlineMultiSelect, InlineSelect, InlineText } from "@/components/InlineEdit";
 import { withBack } from "@/components/BackLink";
-import { ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, LISTING_INTEREST_LEVELS } from "@/lib/constants";
+import { ACCOUNT_CONTACT_TYPES, DEAL_STAGES, DEFAULT_TAGS, LISTING_INTEREST_LEVELS } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { useColumnWidths } from "@/lib/useColumnWidths";
 import { dealTitle } from "@/lib/dealDisplay";
@@ -29,7 +29,6 @@ const LISTINGS_ACTIVITY_COL_DEFAULTS = [143, 156, 104, 130, 247, 104, 143, 104, 
 
 export default function ListingsPage() {
   const deals = useQuery(api.deals.list);
-  const update = useMutation(api.deals.update);
   const tenantOptions = useMasterList("tenants", []);
   const [addOpen, setAddOpen] = useState(false);
   // Embedded, not a route navigation (see EditPropertyPanel) — opening a
@@ -37,9 +36,14 @@ export default function ListingsPage() {
   // dimmed background behind it showed the unrelated Properties list
   // instead of this Listings table.
   const [openDealId, setOpenDealId] = useState<Id<"deals"> | null>(null);
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("listings", LISTINGS_COL_DEFAULTS, { 5: 110 });
 
   const listings = (deals ?? []).filter((d) => d.isListing);
+  // One section per pipeline stage (DEAL_STAGES is already in pipeline
+  // order), plus a catch-all for anything with a stage that doesn't match
+  // one of those exactly (blank, or a legacy value) so a listing can never
+  // silently disappear from this page.
+  const knownStages = new Set(DEAL_STAGES);
+  const otherStageListings = listings.filter((d) => !knownStages.has(d.stage ?? ""));
 
   return (
     <div>
@@ -51,7 +55,59 @@ export default function ListingsPage() {
         <button className="btn-primary" onClick={() => setAddOpen(true)}>+ Add listing</button>
       </div>
 
-      <div className="crm-table-wrap scrollable mb-10" ref={wrapRef}>
+      {DEAL_STAGES.map((stage) => (
+        <ListingsStageSection
+          key={stage}
+          title={stage}
+          rows={listings.filter((d) => d.stage === stage)}
+          storageKey={`listings-${stage.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+          tenantOptions={tenantOptions}
+          onOpenDeal={setOpenDealId}
+        />
+      ))}
+      {otherStageListings.length > 0 && (
+        <ListingsStageSection
+          title="Other"
+          rows={otherStageListings}
+          storageKey="listings-other"
+          tenantOptions={tenantOptions}
+          onOpenDeal={setOpenDealId}
+        />
+      )}
+
+      <ListingDetailSection deals={deals ?? []} />
+
+      <AddListingModal open={addOpen} onClose={() => setAddOpen(false)} deals={(deals ?? []).filter((d) => !d.isListing)} />
+      {openDealId && <EditPropertyPanel id={openDealId} onClose={() => setOpenDealId(null)} />}
+    </div>
+  );
+}
+
+// ---------- One Listings table, scoped to a single stage ----------
+// Extracted so each stage section (Listed - On Market, Negotiating LOI,
+// Negotiating PSA, Under Contract, Closed, plus a Other catch-all) gets its
+// own independently resizable/persisted set of columns, same pattern as
+// Active vs. Closed & Past Exchanges on the 1031 Exchanges page.
+function ListingsStageSection({
+  title,
+  rows,
+  storageKey,
+  tenantOptions,
+  onOpenDeal,
+}: {
+  title: string;
+  rows: any[];
+  storageKey: string;
+  tenantOptions: string[];
+  onOpenDeal: (id: Id<"deals">) => void;
+}) {
+  const update = useMutation(api.deals.update);
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(storageKey, LISTINGS_COL_DEFAULTS, { 5: 110 });
+
+  return (
+    <div className="mb-10">
+      <h2 className="text-sm font-semibold mb-2" style={{ color: "var(--text-dim)" }}>{title} ({rows.length})</h2>
+      <div className="crm-table-wrap scrollable" ref={wrapRef}>
         <table className="crm-table crm-table-fixed" style={tableWidthStyle}>
           <colgroup>
             {colWidths.map((w, i) => <col key={i} style={{ width: `${w}${widthUnit}` }} />)}
@@ -70,14 +126,14 @@ export default function ListingsPage() {
             </tr>
           </thead>
           <tbody>
-            {listings.map((d) => (
+            {rows.map((d) => (
               <tr key={d._id}>
                 <td className="font-medium">
                   <button
                     type="button"
                     className="hover:underline text-left"
                     style={{ color: "var(--text)" }}
-                    onClick={() => setOpenDealId(d._id)}
+                    onClick={() => onOpenDeal(d._id)}
                   >
                     {dealTitle(d)} - {d.address}
                   </button>
@@ -96,17 +152,12 @@ export default function ListingsPage() {
                 <td className="text-slate-500">{formatYearsRemaining(d.leaseExpiration)}</td>
               </tr>
             ))}
-            {listings.length === 0 && (
-              <tr><td colSpan={9}><EmptyState icon={ClipboardList} message="No active listings yet." /></td></tr>
+            {rows.length === 0 && (
+              <tr><td colSpan={9}><EmptyState icon={ClipboardList} message={`No listings in ${title} yet.`} /></td></tr>
             )}
           </tbody>
         </table>
       </div>
-
-      <ListingDetailSection deals={deals ?? []} />
-
-      <AddListingModal open={addOpen} onClose={() => setAddOpen(false)} deals={(deals ?? []).filter((d) => !d.isListing)} />
-      {openDealId && <EditPropertyPanel id={openDealId} onClose={() => setOpenDealId(null)} />}
     </div>
   );
 }

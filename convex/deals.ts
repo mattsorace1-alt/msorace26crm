@@ -9,6 +9,23 @@ function deriveCapRate(noi: number | undefined, price: number | undefined) {
   return Math.round((noi / price) * 100 * 100) / 100;
 }
 
+// Guards against malformed/incomplete date strings — <input type=date> can
+// emit a partial or invalid value mid-edit, and this must never crash the
+// mutation, just skip the derived calculation for that update.
+function addDays(dateStr: string, days: number): string | undefined {
+  const d = new Date(dateStr + "T00:00:00Z");
+  if (Number.isNaN(d.getTime())) return undefined;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function diffDays(laterStr: string, earlierStr: string): number | undefined {
+  const later = new Date(laterStr + "T00:00:00Z");
+  const earlier = new Date(earlierStr + "T00:00:00Z");
+  if (Number.isNaN(later.getTime()) || Number.isNaN(earlier.getTime())) return undefined;
+  return Math.round((later.getTime() - earlier.getTime()) / 86400000);
+}
+
 // Keeps a Task in sync with one of a deal's deadline dates (listing
 // expiration, due diligence expiration, target close) — created the first
 // time a date is set, re-dated/re-labeled on every change, and cleared out
@@ -153,6 +170,9 @@ export const update = mutation({
     leaseBaseRent: v.optional(v.number()),
     leaseEscalations: v.optional(v.string()),
     leaseRenewalOptions: v.optional(v.string()),
+    contractDate: v.optional(v.string()),
+    ddPeriodDays: v.optional(v.number()),
+    closingPeriodDays: v.optional(v.number()),
   },
   handler: async (ctx, { id, ...rest }) => {
     const patch: Record<string, unknown> = { ...rest };
@@ -162,23 +182,64 @@ export const update = mutation({
       const noi = "noi" in rest ? rest.noi : deal?.noi;
       patch.capRate = deriveCapRate(noi, price);
     }
-    if ("listingExpiration" in rest || "targetClose" in rest || "dueDiligenceExpiration" in rest) {
+
+    const settingUnderContract = "stage" in rest && rest.stage === "Under Contract";
+    const touchesDeadlines =
+      "listingExpiration" in rest || "targetClose" in rest || "dueDiligenceExpiration" in rest ||
+      "contractDate" in rest || "ddPeriodDays" in rest || "closingPeriodDays" in rest || settingUnderContract;
+
+    if (touchesDeadlines) {
       const deal = await ctx.db.get(id);
       const contactId = "contactId" in rest ? rest.contactId : deal?.contactId;
       const label = ("tenant" in rest ? rest.tenant : deal?.tenant) || deal?.property || deal?.address || "Property";
+
+      // Contract Date defaults to today the first time a deal goes Under
+      // Contract (still freely editable afterward) — it anchors the DD
+      // Period calculation below.
+      let contractDate = "contractDate" in rest ? rest.contractDate : deal?.contractDate;
+      if (settingUnderContract && !contractDate) contractDate = new Date().toISOString().slice(0, 10);
+
+      // DD Period Length (days) <-> DD Expiration, anchored on Contract Date.
+      let ddPeriodDays = "ddPeriodDays" in rest ? rest.ddPeriodDays : deal?.ddPeriodDays;
+      let dueDiligenceExpiration = "dueDiligenceExpiration" in rest ? rest.dueDiligenceExpiration : deal?.dueDiligenceExpiration;
+      if ("ddPeriodDays" in rest && rest.ddPeriodDays != null && contractDate) {
+        dueDiligenceExpiration = addDays(contractDate, rest.ddPeriodDays);
+      } else if ("dueDiligenceExpiration" in rest && rest.dueDiligenceExpiration && contractDate) {
+        ddPeriodDays = diffDays(rest.dueDiligenceExpiration, contractDate);
+      } else if ("contractDate" in rest && contractDate && ddPeriodDays != null) {
+        dueDiligenceExpiration = addDays(contractDate, ddPeriodDays);
+      }
+
+      // Closing Period (days) <-> Closing Date, anchored on DD Expiration.
+      let closingPeriodDays = "closingPeriodDays" in rest ? rest.closingPeriodDays : deal?.closingPeriodDays;
+      let targetClose = "targetClose" in rest ? rest.targetClose : deal?.targetClose;
+      if ("closingPeriodDays" in rest && rest.closingPeriodDays != null && dueDiligenceExpiration) {
+        targetClose = addDays(dueDiligenceExpiration, rest.closingPeriodDays);
+      } else if ("targetClose" in rest && rest.targetClose && dueDiligenceExpiration) {
+        closingPeriodDays = diffDays(rest.targetClose, dueDiligenceExpiration);
+      } else if (dueDiligenceExpiration && dueDiligenceExpiration !== deal?.dueDiligenceExpiration && closingPeriodDays != null) {
+        targetClose = addDays(dueDiligenceExpiration, closingPeriodDays);
+      }
+
+      patch.contractDate = contractDate;
+      patch.ddPeriodDays = ddPeriodDays;
+      patch.dueDiligenceExpiration = dueDiligenceExpiration;
+      patch.closingPeriodDays = closingPeriodDays;
+      patch.targetClose = targetClose;
+
       if ("listingExpiration" in rest) {
         patch.listingExpirationTaskId = await syncDealDeadlineTask(
           ctx, deal?.listingExpirationTaskId, rest.listingExpiration, `Listing Expiration — ${label}`, contactId, id, "listing-expiration"
         );
       }
-      if ("targetClose" in rest) {
+      if (targetClose !== deal?.targetClose) {
         patch.targetCloseTaskId = await syncDealDeadlineTask(
-          ctx, deal?.targetCloseTaskId, rest.targetClose, `Closing — ${label}`, contactId, id, "target-close"
+          ctx, deal?.targetCloseTaskId, targetClose, `Closing — ${label}`, contactId, id, "target-close"
         );
       }
-      if ("dueDiligenceExpiration" in rest) {
+      if (dueDiligenceExpiration !== deal?.dueDiligenceExpiration) {
         patch.dueDiligenceExpirationTaskId = await syncDealDeadlineTask(
-          ctx, deal?.dueDiligenceExpirationTaskId, rest.dueDiligenceExpiration, `Due Diligence Expires — ${label}`, contactId, id, "due-diligence-expiration"
+          ctx, deal?.dueDiligenceExpirationTaskId, dueDiligenceExpiration, `Due Diligence Expires — ${label}`, contactId, id, "due-diligence-expiration"
         );
       }
     }
