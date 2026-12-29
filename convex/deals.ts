@@ -1,6 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation, internalQuery } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { mutation, query } from "./_generated/server";
 import { cascadeOnDealDelete, crossPostNote, newId, lastContactedForContactOrAccount } from "./helpers";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -200,101 +199,6 @@ export const remove = mutation({
   },
 });
 
-// Called by the PSA-reading action (convex/psaExtraction.ts) before/around
-// its Anthropic call so the UI has something to show while that's in
-// flight, and to record a clear reason when it can't finish (no API key
-// yet, the PDF wasn't actually a PSA, or the call itself failed).
-export const setPsaStatus = internalMutation({
-  args: {
-    dealId: v.id("deals"),
-    status: v.string(),
-    fileId: v.optional(v.id("files")), // only passed on the first ("pending") call
-    error: v.optional(v.string()),
-    notes: v.optional(v.string()),
-  },
-  handler: async (ctx, { dealId, status, fileId, error, notes }) => {
-    const patch: Record<string, unknown> = { psaExtractionStatus: status, psaExtractionError: error, psaExtractionNotes: notes };
-    if (fileId !== undefined) patch.psaFileId = fileId;
-    await ctx.db.patch(dealId, patch);
-  },
-});
-
-// Applies a successful PSA read: fills in Due Diligence Expiration and
-// Target Close (both stay plain editable fields — this just pre-fills
-// them, same as a human reading the contract would) and syncs their
-// reminder tasks the same way a manual edit to either field would.
-export const applyPsaExtraction = internalMutation({
-  args: {
-    dealId: v.id("deals"),
-    dueDiligenceExpiration: v.optional(v.string()),
-    closingDate: v.optional(v.string()),
-    notes: v.optional(v.string()),
-  },
-  handler: async (ctx, { dealId, dueDiligenceExpiration, closingDate, notes }) => {
-    const deal = await ctx.db.get(dealId);
-    if (!deal) return;
-    const label = deal.tenant || deal.property || deal.address || "Property";
-
-    const dueDiligenceExpirationTaskId = await syncDealDeadlineTask(
-      ctx, deal.dueDiligenceExpirationTaskId, dueDiligenceExpiration, `Due Diligence Expires — ${label}`, deal.contactId, dealId, "due-diligence-expiration"
-    );
-    const targetCloseTaskId = await syncDealDeadlineTask(
-      ctx, deal.targetCloseTaskId, closingDate, `Closing — ${label}`, deal.contactId, dealId, "target-close"
-    );
-
-    await ctx.db.patch(dealId, {
-      dueDiligenceExpiration,
-      dueDiligenceExpirationTaskId,
-      targetClose: closingDate,
-      targetCloseTaskId,
-      psaExtractionStatus: "done",
-      psaExtractionError: undefined,
-      psaExtractionNotes: notes,
-    });
-  },
-});
-
-// Called by the Lease-reading action (convex/leaseExtraction.ts) before/
-// around its Anthropic call — same shape as setPsaStatus above.
-export const setLeaseStatus = internalMutation({
-  args: {
-    dealId: v.id("deals"),
-    status: v.string(),
-    fileId: v.optional(v.id("files")),
-    error: v.optional(v.string()),
-    notes: v.optional(v.string()),
-  },
-  handler: async (ctx, { dealId, status, fileId, error, notes }) => {
-    const patch: Record<string, unknown> = { leaseExtractionStatus: status, leaseExtractionError: error, leaseExtractionNotes: notes };
-    if (fileId !== undefined) patch.leaseFileId = fileId;
-    await ctx.db.patch(dealId, patch);
-  },
-});
-
-// Applies a successful Lease read: fills in Lease Expiration, Base Rent,
-// Escalations, and Renewal Options — all stay plain editable fields.
-export const applyLeaseExtraction = internalMutation({
-  args: {
-    dealId: v.id("deals"),
-    leaseExpiration: v.optional(v.string()),
-    leaseBaseRent: v.optional(v.number()),
-    leaseEscalations: v.optional(v.string()),
-    leaseRenewalOptions: v.optional(v.string()),
-    notes: v.optional(v.string()),
-  },
-  handler: async (ctx, { dealId, leaseExpiration, leaseBaseRent, leaseEscalations, leaseRenewalOptions, notes }) => {
-    await ctx.db.patch(dealId, {
-      leaseExpiration,
-      leaseBaseRent,
-      leaseEscalations,
-      leaseRenewalOptions,
-      leaseExtractionStatus: "done",
-      leaseExtractionError: undefined,
-      leaseExtractionNotes: notes,
-    });
-  },
-});
-
 // Bulk CSV import (e.g. a Crexi "My Listings" export) — one contact/account
 // picked at import time gets applied to every row (every deal requires both,
 // rule 6), and every row lands pre-flagged isListing + "Listed - On Market"
@@ -415,48 +319,9 @@ export const addNote = mutation({
     const deal = await ctx.db.get(id);
     if (!deal || !text.trim()) return;
     const notesLog = deal.notesLog ?? [];
-    await ctx.db.patch(id, { notesLog: [...notesLog, { id: newId(), date: new Date().toISOString(), text }], aiSummaryPending: true });
+    await ctx.db.patch(id, { notesLog: [...notesLog, { id: newId(), date: new Date().toISOString(), text }] });
     const label = deal.tenant || deal.property || deal.address || "Property";
     await crossPostNote(ctx, deal.contactId, text, `via ${label} (Property)`);
-    await ctx.scheduler.runAfter(0, internal.aiSummaries.refreshDealSummary, { dealId: id });
-  },
-});
-
-// Gathers what the AI Summary should be based on (convex/aiSummaries.ts).
-export const getAiSummaryContext = internalQuery({
-  args: { id: v.id("deals") },
-  handler: async (ctx, { id }) => {
-    const deal = await ctx.db.get(id);
-    if (!deal) return null;
-    return {
-      property: deal.property,
-      tenant: deal.tenant,
-      propertyType: deal.propertyType,
-      subtype: deal.subtype,
-      address: deal.address,
-      city: deal.city,
-      state: deal.state,
-      stage: deal.stage,
-      isListing: deal.isListing,
-      price: deal.price,
-      noi: deal.noi,
-      capRate: deal.capRate,
-      leaseExpiration: deal.leaseExpiration,
-      leaseEscalations: deal.leaseEscalations,
-      leaseRenewalOptions: deal.leaseRenewalOptions,
-      dueDiligenceExpiration: deal.dueDiligenceExpiration,
-      targetClose: deal.targetClose,
-      notesLog: (deal.notesLog ?? []).slice(-3).map((n) => n.text),
-    };
-  },
-});
-
-export const setAiSummary = internalMutation({
-  args: { id: v.id("deals"), summary: v.optional(v.string()) },
-  handler: async (ctx, { id, summary }) => {
-    const patch: Record<string, unknown> = { aiSummaryPending: false };
-    if (summary !== undefined) patch.aiSummary = summary;
-    await ctx.db.patch(id, patch);
   },
 });
 

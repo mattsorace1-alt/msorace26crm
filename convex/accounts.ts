@@ -1,6 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation, internalQuery } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { mutation, query } from "./_generated/server";
 import { cascadeOnAccountDelete, newId, lastContactedForContactOrAccount } from "./helpers";
 
 export const list = query({
@@ -97,10 +96,6 @@ export const update = mutation({
         await ctx.db.patch(c._id, patch);
       }
     }
-    if (rest.summary !== undefined) {
-      await ctx.db.patch(id, { aiSummaryPending: true });
-      await ctx.scheduler.runAfter(0, internal.aiSummaries.refreshAccountSummary, { accountId: id });
-    }
   },
 });
 
@@ -132,44 +127,7 @@ export const addNote = mutation({
     const notesLog = account.notesLog ?? [];
     await ctx.db.patch(id, {
       notesLog: [...notesLog, { id: newId(), date: new Date().toISOString(), text }],
-      aiSummaryPending: true,
     });
-    await ctx.scheduler.runAfter(0, internal.aiSummaries.refreshAccountSummary, { accountId: id });
-  },
-});
-
-// Gathers what the AI Summary should be based on (convex/aiSummaries.ts).
-export const getAiSummaryContext = internalQuery({
-  args: { id: v.id("accounts") },
-  handler: async (ctx, { id }) => {
-    const account = await ctx.db.get(id);
-    if (!account) return null;
-    const contacts = await ctx.db
-      .query("contacts")
-      .withIndex("by_company", (q) => q.eq("companyId", id))
-      .collect();
-    const buyerNeeds = await Promise.all(
-      contacts.map((c) =>
-        ctx.db.query("buyerNeeds").withIndex("by_contact", (q) => q.eq("buyerContactId", c._id)).unique()
-      )
-    );
-    return {
-      name: account.name,
-      summary: account.summary,
-      notesLog: (account.notesLog ?? []).slice(-3).map((n) => n.text),
-      website: account.website,
-      contactNames: contacts.map((c) => c.name),
-      buyerNeedTexts: buyerNeeds.filter((b) => b?.buyerNeedText).map((b) => b!.buyerNeedText),
-    };
-  },
-});
-
-export const setAiSummary = internalMutation({
-  args: { id: v.id("accounts"), summary: v.optional(v.string()) },
-  handler: async (ctx, { id, summary }) => {
-    const patch: Record<string, unknown> = { aiSummaryPending: false };
-    if (summary !== undefined) patch.aiSummary = summary;
-    await ctx.db.patch(id, patch);
   },
 });
 

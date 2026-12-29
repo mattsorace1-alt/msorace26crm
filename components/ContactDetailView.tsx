@@ -8,7 +8,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
 import AddExchangeModal from "@/components/AddExchangeModal";
-import FileAttachments from "@/components/FileAttachments";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DatePresets from "@/components/DatePresets";
 import BackLink, { withBack } from "@/components/BackLink";
@@ -302,11 +301,8 @@ export default function ContactDetailView({
         <div className="detail-section-title">
           AI Summary
           <span className="text-xs font-normal ml-2" style={{ color: "var(--text-dimmer)" }}>
-            Synthesized from notes, Buyer Need, and the linked account's website/LinkedIn — auto-refreshes on new notes/Buyer Need changes, or ask Claude to refresh it
+            Synthesized from notes, Buyer Need, and the linked account's website/LinkedIn — ask Claude to refresh it
           </span>
-          {contact.aiSummaryPending && (
-            <span className="text-xs font-normal ml-2" style={{ color: "var(--accent-ring)" }}>Updating…</span>
-          )}
         </div>
         <textarea
           className="input"
@@ -328,11 +324,6 @@ export default function ContactDetailView({
       </div>
 
       <BuyerNeedBox contactId={id} buyerNeed={buyerNeed ?? null} />
-
-      <div className="detail-section">
-        <div className="detail-section-title">Files</div>
-        <FileAttachments contactId={id} />
-      </div>
 
       <PropertiesSection here={here} own={ownDeals ?? []} contactId={id} accountId={contact.companyId} />
 

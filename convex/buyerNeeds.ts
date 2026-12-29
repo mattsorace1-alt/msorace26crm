@@ -1,21 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query, MutationCtx } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
-import { internal } from "./_generated/api";
 import { lastContactedForContact, developerAccountSiblings } from "./helpers";
-
-// A Buyer Need is a direct input to both the contact's AI Summary and
-// (via "its contacts' Buyer Needs") the linked account's — refresh both
-// whenever one is written, same as a new note would.
-async function scheduleSummaryRefresh(ctx: MutationCtx, contactId: Id<"contacts">) {
-  await ctx.db.patch(contactId, { aiSummaryPending: true });
-  await ctx.scheduler.runAfter(0, internal.aiSummaries.refreshContactSummary, { contactId });
-  const contact = await ctx.db.get(contactId);
-  if (contact?.companyId) {
-    await ctx.db.patch(contact.companyId, { aiSummaryPending: true });
-    await ctx.scheduler.runAfter(0, internal.aiSummaries.refreshAccountSummary, { accountId: contact.companyId });
-  }
-}
 
 // Shared account-wide Buyer Need (see developerAccountSiblings): every
 // other contact at an account with a Developer-tagged contact mirrors
@@ -77,10 +63,7 @@ export const update = mutation({
   handler: async (ctx, { id, ...rest }) => {
     await ctx.db.patch(id, rest);
     const doc = await ctx.db.get(id);
-    if (doc?.buyerContactId) {
-      await propagateBuyerNeed(ctx, doc.buyerContactId, id);
-      await scheduleSummaryRefresh(ctx, doc.buyerContactId);
-    }
+    if (doc?.buyerContactId) await propagateBuyerNeed(ctx, doc.buyerContactId, id);
   },
 });
 
@@ -120,7 +103,6 @@ export const upsertForContact = mutation({
       });
     }
     await propagateBuyerNeed(ctx, contactId, id);
-    await scheduleSummaryRefresh(ctx, contactId);
     return id;
   },
 });

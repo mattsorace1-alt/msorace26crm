@@ -1,6 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation, internalQuery } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { mutation, query } from "./_generated/server";
 import { cascadeOnContactDelete, developerAccountSiblings, newId } from "./helpers";
 
 function lastContactedFrom(activityLog: Array<{ date: string; type: string }> | undefined) {
@@ -174,46 +173,7 @@ export const addNote = mutation({
     const notesLog = contact.notesLog ?? [];
     await ctx.db.patch(id, {
       notesLog: [...notesLog, { id: newId(), date: new Date().toISOString(), subject, text }],
-      aiSummaryPending: true,
     });
-    await ctx.scheduler.runAfter(0, internal.aiSummaries.refreshContactSummary, { contactId: id });
-  },
-});
-
-// Gathers what the AI Summary should be based on (convex/aiSummaries.ts) —
-// kept in this file (not aiSummaries.ts, which is "use node" and can only
-// contain actions) since it reads straight off this table.
-export const getAiSummaryContext = internalQuery({
-  args: { id: v.id("contacts") },
-  handler: async (ctx, { id }) => {
-    const contact = await ctx.db.get(id);
-    if (!contact) return null;
-    const account = contact.companyId ? await ctx.db.get(contact.companyId) : null;
-    const buyerNeed = await ctx.db
-      .query("buyerNeeds")
-      .withIndex("by_contact", (q) => q.eq("buyerContactId", id))
-      .unique();
-    return {
-      name: contact.name,
-      tags: contact.tags,
-      notes: contact.notes,
-      notesLog: (contact.notesLog ?? []).slice(-3).map((n) => n.text),
-      developerTenants: contact.developerTenants,
-      accountName: account?.name,
-      accountWebsite: account?.website,
-      buyerNeedText: buyerNeed?.buyerNeedText,
-      buyerNeedGeography: buyerNeed?.geography,
-      buyerNeedTypes: buyerNeed?.propertyTypes,
-    };
-  },
-});
-
-export const setAiSummary = internalMutation({
-  args: { id: v.id("contacts"), summary: v.optional(v.string()) },
-  handler: async (ctx, { id, summary }) => {
-    const patch: Record<string, unknown> = { aiSummaryPending: false };
-    if (summary !== undefined) patch.aiSummary = summary;
-    await ctx.db.patch(id, patch);
   },
 });
 
