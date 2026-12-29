@@ -64,6 +64,7 @@ export const EXCHANGE_STATUSES = [
   "Sourcing Replacement",
   "Upleg Under Contract",
   "Closed - Won",
+  "Closed - Lost",
   "Failed - Did Not Use Us",
   "Failed - Tax Taken",
 ];

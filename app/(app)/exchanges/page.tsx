@@ -289,6 +289,20 @@ export default function ExchangesPage() {
                 <td><InlineText value={e.notes ?? ""} onCommit={(notes) => update({ id: e._id, notes })} placeholder="—" /></td>
                 <td className="row-actions">
                   <div className="row-actions-float">
+                    <button
+                      className="btn-text"
+                      style={{ color: "var(--chip-emerald-text)" }}
+                      onClick={() => update({ id: e._id, status: "Closed - Won" })}
+                    >
+                      Closed Won
+                    </button>
+                    <button
+                      className="btn-text"
+                      style={{ color: "var(--chip-red-text)" }}
+                      onClick={() => update({ id: e._id, status: "Closed - Lost" })}
+                    >
+                      Closed Lost
+                    </button>
                     <button className="btn-danger-text" onClick={() => remove({ id: e._id })}>Delete</button>
                   </div>
                 </td>
