@@ -20,7 +20,7 @@ import { useColumnWidths } from "@/lib/useColumnWidths";
 import { InlineText, InlineSelect, InlineCurrency } from "@/components/InlineEdit";
 import BackLink, { withBack } from "@/components/BackLink";
 import {
-  DEAL_STAGES, LEASE_TYPES, DEFAULT_TENANTS, US_STATES, LISTING_INTEREST_LEVELS,
+  DEAL_STAGES, LEASE_TYPES, LEASE_ESCALATION_OPTIONS, LEASE_RENEWAL_OPTIONS, DEFAULT_TENANTS, US_STATES, LISTING_INTEREST_LEVELS,
 } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
@@ -729,10 +729,10 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
             <InlineText value={deal.leaseBaseRent?.toString() ?? ""} onCommit={(v) => update({ id: editId, leaseBaseRent: v ? Number(v) : undefined })} placeholder="—" />
           </FieldR>
           <FieldR label="Escalations">
-            <InlineText value={deal.leaseEscalations ?? ""} onCommit={(leaseEscalations) => update({ id: editId, leaseEscalations })} placeholder="—" />
+            <InlineSelect value={deal.leaseEscalations ?? ""} options={LEASE_ESCALATION_OPTIONS} createLabel="escalation" onCommit={(leaseEscalations) => update({ id: editId, leaseEscalations })} placeholder="—" />
           </FieldR>
           <FieldR label="Renewal Options">
-            <InlineText value={deal.leaseRenewalOptions ?? ""} onCommit={(leaseRenewalOptions) => update({ id: editId, leaseRenewalOptions })} placeholder="—" />
+            <InlineSelect value={deal.leaseRenewalOptions ?? ""} options={LEASE_RENEWAL_OPTIONS} createLabel="renewal option" onCommit={(leaseRenewalOptions) => update({ id: editId, leaseRenewalOptions })} placeholder="—" />
           </FieldR>
         </div>
 

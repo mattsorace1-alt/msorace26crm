@@ -14,6 +14,23 @@ export const DEAL_SIDES = ["Buyer", "Seller", "Dual"];
 
 export const LEASE_TYPES = ["NNN", "Ground Lease", "NN"];
 
+export const LEASE_ESCALATION_OPTIONS = [
+  "1% Annually", "1.5% Annually", "2% Annually", "2.5% Annually", "3% Annually", "4% Annually",
+  "CPI-Based",
+  "3% Every 5 Years", "5% Every 5 Years", "5% Every 5 Years Beginning Year 5", "5% Every 5 Years Beginning Year 10",
+  "7.5% Every 5 Years", "8% Every 5 Years", "10% Every 5 Years", "10% Every 10 Years",
+  "5% In Options", "10% In Options",
+  "Percentage Rent",
+  "Flat",
+];
+
+export const LEASE_RENEWAL_OPTIONS = [
+  "None",
+  "1x5", "2x5", "3x5", "4x5", "5x5", "6x5", "7x5", "8x5", "9x5",
+  "1x10", "2x10", "3x10",
+  "50x1",
+];
+
 export const TASK_PRIORITIES = ["Low", "Medium", "High"];
 
 // Seed lists — the effective option list is always:
