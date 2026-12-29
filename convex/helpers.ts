@@ -73,14 +73,14 @@ export async function crossPostNote(ctx: Ctx, contactId: Id<"contacts"> | undefi
   });
 }
 
-// Contacts on the same account (companyId) whose account counts at least
-// one contact tagged "Developer" (Contact Group) treat their Buyer Need and
+// Every contact on the same account (companyId) treats its Buyer Need and
 // "Tenants This Developer Builds For" as one shared record for the whole
-// account — e.g. Austin Heath and Curt Frost both at WMG. Editing either on
-// ANY contact at that account should update every other contact there to
-// match, regardless of which one of them is actually tagged Developer.
-// Returns every OTHER contact at the account when that condition holds,
-// else [] (no account, or no Developer-tagged contact at that account).
+// account — e.g. Austin Heath and Curt Frost both at WMG — regardless of
+// whether any of them is actually tagged "Developer" (Contact Group); a
+// shared company means shared answers to "what do they build/buy," full
+// stop. Editing either field on ANY contact at the account updates every
+// other contact there to match. Returns every OTHER contact at the
+// account, or [] if this contact has no linked account.
 export async function developerAccountSiblings(ctx: Ctx, contactId: Id<"contacts">) {
   const contact = await ctx.db.get(contactId);
   if (!contact?.companyId) return [];
@@ -88,8 +88,6 @@ export async function developerAccountSiblings(ctx: Ctx, contactId: Id<"contacts
     .query("contacts")
     .withIndex("by_company", (q) => q.eq("companyId", contact.companyId))
     .collect();
-  const hasDeveloper = accountContacts.some((c) => (c.tags ?? []).includes("Developer"));
-  if (!hasDeveloper) return [];
   return accountContacts.filter((c) => c._id !== contactId);
 }
 
