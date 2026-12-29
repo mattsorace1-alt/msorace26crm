@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
 import ContactDetailView from "@/components/ContactDetailView";
+import AddExchangeModal from "@/components/AddExchangeModal";
 import EntityCombobox from "@/components/EntityCombobox";
 import QuickContactForm from "@/components/QuickContactForm";
 import ResizableTh from "@/components/ResizableTh";
@@ -43,11 +44,11 @@ export default function UpcomingExchangesPage() {
   const contacts = useQuery(api.contacts.list);
   const update = useMutation(api.upcomingExchanges.update);
   const remove = useMutation(api.upcomingExchanges.remove);
-  const convert = useMutation(api.upcomingExchanges.convertToActive);
   const router = useRouter();
   const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths("upcoming-exchanges", UPX_COL_DEFAULTS, { 1: 110 });
   const [addOpen, setAddOpen] = useState(false);
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  const [convertingRow, setConvertingRow] = useState<NonNullable<typeof rows>[number] | null>(null);
   const statusOptions = Array.from(new Set([...UPX_STATUSES, ...(rows ?? []).map((r) => r.status)]));
 
   return (
@@ -110,7 +111,7 @@ export default function UpcomingExchangesPage() {
                   <div className="row-actions-float">
                     <button
                       className="btn-text"
-                      onClick={async () => { const newId = await convert({ id: r._id }); if (newId) router.push("/exchanges"); }}
+                      onClick={() => setConvertingRow(r)}
                     >
                       → Convert to Active
                     </button>
@@ -128,6 +129,28 @@ export default function UpcomingExchangesPage() {
 
       <AddUpcomingModal open={addOpen} onClose={() => setAddOpen(false)} contacts={contacts ?? []} />
       {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
+      {convertingRow && (
+        <AddExchangeModal
+          title="Convert to Active 1031 Exchange"
+          submitLabel="Convert to Active"
+          onClose={() => setConvertingRow(null)}
+          contacts={contacts ?? []}
+          initial={{
+            clientContactId: convertingRow.clientContactId,
+            debtAmount: convertingRow.debtAmount,
+            estValueMin: convertingRow.estValueMin ?? convertingRow.estValue,
+            estValueMax: convertingRow.estValueMax ?? convertingRow.estValue,
+            relinquishedProperty: convertingRow.property,
+            relinquishedCloseDate: convertingRow.expectedTiming,
+            notes: convertingRow.notes,
+          }}
+          onCreated={async () => {
+            await remove({ id: convertingRow._id });
+            setConvertingRow(null);
+            router.push("/exchanges");
+          }}
+        />
+      )}
     </div>
   );
 }

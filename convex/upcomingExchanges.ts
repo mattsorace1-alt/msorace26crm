@@ -4,15 +4,6 @@ import { crossPostNote, lastContactedForContact } from "./helpers";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 
-// Guards against malformed/incomplete date strings — same as exchanges.ts's
-// own addDays, duplicated here since convertToActive needs it locally.
-function addDays(dateStr: string, days: number): string | undefined {
-  const d = new Date(dateStr + "T00:00:00Z");
-  if (Number.isNaN(d.getTime())) return undefined;
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 // Same reasoning as exchanges.ts's copy — the broker wants the contact's
 // name in the task desc, not just the property or the bare fallback string.
 async function contactAndPropertyLabel(
@@ -143,51 +134,5 @@ export const remove = mutation({
     const existing = await ctx.db.get(id);
     if (existing?.expectedTimingTaskId) await ctx.db.delete(existing.expectedTimingTaskId).catch(() => {});
     await ctx.db.delete(id);
-  },
-});
-
-// Convert to Active (§1 upcomingExchanges) — creates a new exchanges record
-// carrying over every data point collected while this was still a prospect
-// (contact, property, estimated value range, debt, expected timing →
-// relinquished close date), not just contact/property/notes. The
-// relinquished close date then drives the same 45/180-day auto-calc and
-// reminder tasks a normal Active exchange gets, so nothing has to be
-// re-entered by hand once it's time to start writing LOIs.
-export const convertToActive = mutation({
-  args: { id: v.id("upcomingExchanges") },
-  handler: async (ctx, { id }) => {
-    const existing = await ctx.db.get(id);
-    if (!existing) return null;
-
-    const relinquishedCloseDate = existing.expectedTiming;
-    const deadline45 = relinquishedCloseDate ? addDays(relinquishedCloseDate, 45) : undefined;
-    const deadline180 = deadline45 ? addDays(deadline45, 135) : undefined;
-
-    const newExchangeId = await ctx.db.insert("exchanges", {
-      clientContactId: existing.clientContactId,
-      relinquishedProperty: existing.property,
-      // The old estimate carries forward as a range (not relinquishedPrice,
-      // which is the actual sale price once known) — falls back to the
-      // legacy single estValue for exchanges created before the range
-      // existed.
-      estValueMin: existing.estValueMin ?? existing.estValue,
-      estValueMax: existing.estValueMax ?? existing.estValue,
-      relinquishedCloseDate,
-      debtAmount: existing.debtAmount,
-      deadline45,
-      deadline180,
-      notes: existing.notes,
-      status: "Sourcing Replacement",
-      createdAt: new Date().toISOString(),
-    });
-
-    const label = await contactAndPropertyLabel(ctx, existing.clientContactId, existing.property, "1031 Exchange");
-    const deadline45TaskId = await syncFollowUpTask(ctx, undefined, deadline45, `45-Day ID Period — ${label}`, existing.clientContactId);
-    const deadline180TaskId = await syncFollowUpTask(ctx, undefined, deadline180, `180-Day Deadline — ${label}`, existing.clientContactId);
-    await ctx.db.patch(newExchangeId, { deadline45TaskId, deadline180TaskId });
-
-    if (existing.expectedTimingTaskId) await ctx.db.delete(existing.expectedTimingTaskId).catch(() => {});
-    await ctx.db.delete(id);
-    return newExchangeId;
   },
 });

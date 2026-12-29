@@ -7,6 +7,7 @@ import { useMemo, useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
+import AddExchangeModal from "@/components/AddExchangeModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DatePresets from "@/components/DatePresets";
 import BackLink, { withBack } from "@/components/BackLink";
@@ -1254,8 +1255,19 @@ function ExchangesSection({ contactId, here, rows }: { contactId: Id<"contacts">
 function UpcomingExchangesSection({ contactId, here, rows }: { contactId: Id<"contacts">; here: string; rows: any[] }) {
   const create = useMutation(api.upcomingExchanges.create);
   const remove = useMutation(api.upcomingExchanges.remove);
-  const convert = useMutation(api.upcomingExchanges.convertToActive);
+  const contacts = useQuery(api.contacts.list) ?? [];
   const [open, setOpen] = useState(false);
+  const [convertingRow, setConvertingRow] = useState<{
+    _id: Id<"upcomingExchanges">;
+    clientContactId?: Id<"contacts">;
+    property?: string;
+    estValue?: number;
+    estValueMin?: number;
+    estValueMax?: number;
+    debtAmount?: number;
+    expectedTiming?: string;
+    notes?: string;
+  } | null>(null);
   const [property, setProperty] = useState("");
   const [estValueMin, setEstValueMin] = useState("");
   const [estValueMax, setEstValueMax] = useState("");
@@ -1295,7 +1307,7 @@ function UpcomingExchangesSection({ contactId, here, rows }: { contactId: Id<"co
         <div key={u._id} className="detail-list-item flex items-center justify-between group">
           <div className="n">{u.property} — {u.status}</div>
           <div className="flex gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button className="btn-text" onClick={() => convert({ id: u._id })}>→ Convert to Active</button>
+            <button className="btn-text" onClick={() => setConvertingRow(u)}>→ Convert to Active</button>
             <button className="btn-danger-text" onClick={() => remove({ id: u._id })}>Delete</button>
           </div>
         </div>
@@ -1363,6 +1375,27 @@ function UpcomingExchangesSection({ contactId, here, rows }: { contactId: Id<"co
           </div>
         </div>
       </Modal>
+      {convertingRow && (
+        <AddExchangeModal
+          title="Convert to Active 1031 Exchange"
+          submitLabel="Convert to Active"
+          onClose={() => setConvertingRow(null)}
+          contacts={contacts}
+          initial={{
+            clientContactId: convertingRow.clientContactId ?? contactId,
+            debtAmount: convertingRow.debtAmount,
+            estValueMin: convertingRow.estValueMin ?? convertingRow.estValue,
+            estValueMax: convertingRow.estValueMax ?? convertingRow.estValue,
+            relinquishedProperty: convertingRow.property,
+            relinquishedCloseDate: convertingRow.expectedTiming,
+            notes: convertingRow.notes,
+          }}
+          onCreated={async () => {
+            await remove({ id: convertingRow._id });
+            setConvertingRow(null);
+          }}
+        />
+      )}
     </div>
   );
 }
