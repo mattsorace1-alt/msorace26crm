@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { cascadeOnContactDelete, newId } from "./helpers";
+import { cascadeOnContactDelete, developerAccountSiblings, newId } from "./helpers";
 
 function lastContactedFrom(activityLog: Array<{ date: string; type: string }> | undefined) {
   const calls = (activityLog ?? []).filter((a) => a.type === "Call" || a.type === "Email");
@@ -118,6 +118,14 @@ export const update = mutation({
     if (rest.website !== undefined) {
       const contact = await ctx.db.get(id);
       if (contact?.companyId) await ctx.db.patch(contact.companyId, { website: rest.website });
+    }
+
+    // Shared account-wide "Tenants This Developer Builds For" (see
+    // developerAccountSiblings): every other contact at an account with a
+    // Developer-tagged contact mirrors this field exactly.
+    if (rest.developerTenants !== undefined) {
+      const siblings = await developerAccountSiblings(ctx, id);
+      for (const s of siblings) await ctx.db.patch(s._id, { developerTenants: rest.developerTenants });
     }
   },
 });

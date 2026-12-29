@@ -1,6 +1,37 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { lastContactedForContact } from "./helpers";
+import { mutation, query, MutationCtx } from "./_generated/server";
+import { Id } from "./_generated/dataModel";
+import { lastContactedForContact, developerAccountSiblings } from "./helpers";
+
+// Shared account-wide Buyer Need (see developerAccountSiblings): every
+// other contact at an account with a Developer-tagged contact mirrors
+// buyerNeedText/geography/propertyTypes/subtypes/status/notes exactly —
+// called after the primary contact's own buyerNeeds row is written, using
+// its now-current field values as the source of truth to copy.
+async function propagateBuyerNeed(ctx: MutationCtx, contactId: Id<"contacts">, id: Id<"buyerNeeds">) {
+  const doc = await ctx.db.get(id);
+  if (!doc) return;
+  const fields = {
+    buyerNeedText: doc.buyerNeedText,
+    geography: doc.geography,
+    propertyTypes: doc.propertyTypes,
+    subtypes: doc.subtypes,
+    status: doc.status,
+    notes: doc.notes,
+  };
+  const siblings = await developerAccountSiblings(ctx, contactId);
+  for (const sibling of siblings) {
+    const existing = await ctx.db
+      .query("buyerNeeds")
+      .withIndex("by_contact", (q) => q.eq("buyerContactId", sibling._id))
+      .unique();
+    if (existing) {
+      await ctx.db.patch(existing._id, fields);
+    } else {
+      await ctx.db.insert("buyerNeeds", { buyerContactId: sibling._id, ...fields, createdAt: new Date().toISOString() });
+    }
+  }
+}
 
 export const list = query({
   args: {},
@@ -31,6 +62,8 @@ export const update = mutation({
   },
   handler: async (ctx, { id, ...rest }) => {
     await ctx.db.patch(id, rest);
+    const doc = await ctx.db.get(id);
+    if (doc?.buyerContactId) await propagateBuyerNeed(ctx, doc.buyerContactId, id);
   },
 });
 
@@ -57,16 +90,20 @@ export const upsertForContact = mutation({
       .query("buyerNeeds")
       .withIndex("by_contact", (q) => q.eq("buyerContactId", contactId))
       .unique();
+    let id: Id<"buyerNeeds">;
     if (existing) {
       await ctx.db.patch(existing._id, { ...rest, ...(status !== undefined ? { status } : {}) });
-      return existing._id;
+      id = existing._id;
+    } else {
+      id = await ctx.db.insert("buyerNeeds", {
+        buyerContactId: contactId,
+        status: status ?? "Active",
+        ...rest,
+        createdAt: new Date().toISOString(),
+      });
     }
-    return await ctx.db.insert("buyerNeeds", {
-      buyerContactId: contactId,
-      status: status ?? "Active",
-      ...rest,
-      createdAt: new Date().toISOString(),
-    });
+    await propagateBuyerNeed(ctx, contactId, id);
+    return id;
   },
 });
 

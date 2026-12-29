@@ -73,6 +73,26 @@ export async function crossPostNote(ctx: Ctx, contactId: Id<"contacts"> | undefi
   });
 }
 
+// Contacts on the same account (companyId) whose account counts at least
+// one contact tagged "Developer" (Contact Group) treat their Buyer Need and
+// "Tenants This Developer Builds For" as one shared record for the whole
+// account — e.g. Austin Heath and Curt Frost both at WMG. Editing either on
+// ANY contact at that account should update every other contact there to
+// match, regardless of which one of them is actually tagged Developer.
+// Returns every OTHER contact at the account when that condition holds,
+// else [] (no account, or no Developer-tagged contact at that account).
+export async function developerAccountSiblings(ctx: Ctx, contactId: Id<"contacts">) {
+  const contact = await ctx.db.get(contactId);
+  if (!contact?.companyId) return [];
+  const accountContacts = await ctx.db
+    .query("contacts")
+    .withIndex("by_company", (q) => q.eq("companyId", contact.companyId))
+    .collect();
+  const hasDeveloper = accountContacts.some((c) => (c.tags ?? []).includes("Developer"));
+  if (!hasDeveloper) return [];
+  return accountContacts.filter((c) => c._id !== contactId);
+}
+
 export async function cascadeOnContactDelete(ctx: Ctx, contactId: Id<"contacts">) {
   const deals = await ctx.db.query("deals").collect();
   for (const d of deals) if (d.contactId === contactId) await ctx.db.patch(d._id, { contactId: undefined });
