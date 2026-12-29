@@ -620,7 +620,7 @@ export default function ContactsPage() {
             <ListingTiePicker dealIds={listingIds} onChange={setListingIds} autoSuggested={listingAutoSuggested} />
           </div>
 
-          {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
+          {error && <p className="text-sm" style={{ color: "var(--danger-text)" }}>{error}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button className="btn-secondary" onClick={() => setAddOpen(false)}>
               Back
@@ -742,7 +742,7 @@ function StalenessCell({ lastContacted }: { lastContacted?: string }) {
       {stale && (
         <span
           title={dsc === null ? "Never contacted" : `${dsc} days since last contact`}
-          style={{ width: 7, height: 7, borderRadius: 999, background: "#C0392B", display: "inline-block", flexShrink: 0 }}
+          style={{ width: 7, height: 7, borderRadius: 999, background: "var(--danger-text)", display: "inline-block", flexShrink: 0 }}
         />
       )}
       {lastContacted ? new Date(lastContacted).toLocaleDateString() : "—"}

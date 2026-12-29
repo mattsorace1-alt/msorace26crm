@@ -237,20 +237,20 @@ export default function DashboardPage() {
       >
         <div className="min-w-0 flex-1">
           <span className="inline-flex items-baseline gap-2 min-w-0">
-            <button type="button" onClick={() => setEditingTaskId(t._id)} className="hover:underline truncate text-left" style={{ color: "#7A4E12" }}>{t.desc}</button>
+            <button type="button" onClick={() => setEditingTaskId(t._id)} className="hover:underline truncate text-left" style={{ color: "var(--chip-amber-text)" }}>{t.desc}</button>
             {linked && (
               <button
                 type="button"
                 onClick={() => (linked.kind === "contact" ? setOpenContactId(linked.id) : setOpenAccountId(linked.id))}
                 className="hover:underline shrink-0 text-xs pl-2"
-                style={{ color: "#96601A", borderLeft: "1px solid #D9B87A" }}
+                style={{ color: "var(--chip-amber-text)", borderLeft: "1px solid var(--border)" }}
               >
                 {linked.name}
               </button>
             )}
           </span>
           {activeWorkspace && wsReasonByTask.get(t._id) && (
-            <div className="text-xs truncate" style={{ color: "#96601A" }}>{wsReasonByTask.get(t._id)}</div>
+            <div className="text-xs truncate" style={{ color: "var(--chip-amber-text)" }}>{wsReasonByTask.get(t._id)}</div>
           )}
         </div>
         <div className="shrink-0 flex items-center gap-1">
@@ -259,9 +259,9 @@ export default function DashboardPage() {
             value={t.due ?? ""}
             onChange={(e) => updateTask({ id: t._id, due: e.target.value || undefined })}
             className={`text-xs px-2 py-0.5 rounded border-0 bg-transparent ${isPastDue ? "font-semibold" : ""}`}
-            style={isPastDue ? { color: "#A3352E", background: "#F6C9C2" } : { color: "#96601A" }}
+            style={isPastDue ? { color: "var(--chip-red-text)", background: "var(--chip-red-bg)" } : { color: "var(--chip-amber-text)" }}
           />
-          {t.dueTime && <span className="text-xs" style={{ color: "#96601A" }}>at {fmtTime(t.dueTime)}</span>}
+          {t.dueTime && <span className="text-xs" style={{ color: "var(--chip-amber-text)" }}>at {fmtTime(t.dueTime)}</span>}
         </div>
       </div>
     );
@@ -286,8 +286,8 @@ export default function DashboardPage() {
       <WeeklyRecap />
 
       {overdueOrDueToday.length > 0 && (
-        <div className="panel p-4 mb-6" style={{ background: "#F5E8D3", borderColor: "#E6CFA0" }}>
-          <h2 className="font-semibold mb-3" style={{ color: "#7A4E12" }}>Due today & overdue ({overdueOrDueToday.length})</h2>
+        <div className="panel p-4 mb-6" style={{ background: "var(--chip-amber-bg)", borderColor: "var(--chip-amber-text)" }}>
+          <h2 className="font-semibold mb-3" style={{ color: "var(--chip-amber-text)" }}>Due today & overdue ({overdueOrDueToday.length})</h2>
           <div className="space-y-2">
             {overdueOrDueToday.slice(0, DUE_PREVIEW_COUNT).map(dueRow)}
           </div>
@@ -295,7 +295,7 @@ export default function DashboardPage() {
             <button
               type="button"
               className="text-sm font-semibold mt-3 hover:underline"
-              style={{ color: "#7A4E12" }}
+              style={{ color: "var(--chip-amber-text)" }}
               onClick={() => setShowAllDue(true)}
             >
               See all {overdueOrDueToday.length} &rarr;

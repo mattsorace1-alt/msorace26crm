@@ -176,7 +176,7 @@ export default function EditTaskModal({
             Done
           </label>
           <div className="flex gap-2">
-            <button className="btn-secondary" style={{ color: "#C0392B" }} onClick={() => setDelConfirm(true)}>Delete</button>
+            <button className="btn-secondary" style={{ color: "var(--danger-text)" }} onClick={() => setDelConfirm(true)}>Delete</button>
             <button className="btn-secondary" onClick={onClose}>Cancel</button>
             <button className="btn-primary" onClick={handleSave}>Save</button>
           </div>

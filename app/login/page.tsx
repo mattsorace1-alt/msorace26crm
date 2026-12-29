@@ -63,7 +63,7 @@ function LoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        {error && <p className="text-sm mb-3" style={{ color: "#C0392B" }}>{error}</p>}
+        {error && <p className="text-sm mb-3" style={{ color: "var(--danger-text)" }}>{error}</p>}
         <button type="submit" className="btn-primary w-full" disabled={loading || !password}>
           {loading ? "Checking…" : "Enter"}
         </button>

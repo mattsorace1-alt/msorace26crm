@@ -82,7 +82,7 @@ export default function CompanyDetailView({
           </div>
         </div>
         <div className="flex gap-2">
-          <button className="btn-secondary" style={{ color: "#C0392B" }} onClick={() => setDelOpen(true)}>Delete account</button>
+          <button className="btn-secondary" style={{ color: "var(--danger-text)" }} onClick={() => setDelOpen(true)}>Delete account</button>
           <button className="btn-primary" onClick={() => close()}>Close</button>
         </div>
       </div>
@@ -462,7 +462,7 @@ function AddPropertyForAccountModal({
           <label className="field-label">Notes</label>
           <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
+        {error && <p className="text-sm" style={{ color: "var(--danger-text)" }}>{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button className="btn-secondary" onClick={close}>Back</button>
           <button className="btn-primary" onClick={handleSave}>Add property</button>

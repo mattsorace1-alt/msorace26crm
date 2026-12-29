@@ -496,7 +496,7 @@ function AddBuyerNeedModal({
           <label className="field-label">Notes</label>
           <textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
+        {error && <p className="text-sm" style={{ color: "var(--danger-text)" }}>{error}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <button className="btn-secondary" onClick={close}>Cancel</button>
           <button className="btn-primary" onClick={save}>Add buyer need</button>

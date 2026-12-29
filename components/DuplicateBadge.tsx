@@ -5,7 +5,7 @@ export default function DuplicateBadge() {
   return (
     <span
       className="text-xs font-semibold ml-2 align-middle"
-      style={{ color: "#A3352E" }}
+      style={{ color: "var(--danger-text)" }}
       title="Shares an email, phone, website, or name with another record — worth a look."
     >
       Duplicate

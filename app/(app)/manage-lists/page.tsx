@@ -126,7 +126,7 @@ export default function ManageListsPage() {
             Add
           </button>
         </div>
-        {addError && <p className="text-sm mt-1.5" style={{ color: "#A3352E" }}>{addError}</p>}
+        {addError && <p className="text-sm mt-1.5" style={{ color: "var(--danger-text)" }}>{addError}</p>}
       </div>
 
       <div className="crm-table-wrap">
@@ -225,7 +225,7 @@ export default function ManageListsPage() {
               ? `Used on ${editImpact} record${editImpact === 1 ? "" : "s"} — renaming updates all of them.`
               : "Not used on any records yet."}
             {editDraft.trim() && editDraft.trim() !== editingValue && values.includes(editDraft.trim()) && (
-              <span style={{ color: "#A3352E" }}> &quot;{editDraft.trim()}&quot; already exists — saving will merge the two.</span>
+              <span style={{ color: "var(--danger-text)" }}> &quot;{editDraft.trim()}&quot; already exists — saving will merge the two.</span>
             )}
           </p>
           <div className="flex justify-end gap-2">

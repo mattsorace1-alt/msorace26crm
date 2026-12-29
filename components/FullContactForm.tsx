@@ -306,7 +306,7 @@ export default function FullContactForm({
         <ListingTiePicker dealIds={listingIds} onChange={setListingIds} autoSuggested={listingAutoSuggested} />
       </div>
 
-      {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
+      {error && <p className="text-sm" style={{ color: "var(--danger-text)" }}>{error}</p>}
       <div className="flex justify-end gap-2 pt-1">
         <button className="btn-secondary" onClick={onBack}>Back</button>
         <button className="btn-primary" onClick={handleSave}>Add contact</button>

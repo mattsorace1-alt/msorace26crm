@@ -195,7 +195,7 @@ export default function ImportListingsModal({ open, onClose }: { open: boolean; 
                 className="input"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
               />
-              {fileError && <p className="text-sm mt-1.5" style={{ color: "#A3352E" }}>{fileError}</p>}
+              {fileError && <p className="text-sm mt-1.5" style={{ color: "var(--danger-text)" }}>{fileError}</p>}
             </div>
 
             {headers.length > 0 && (
@@ -222,7 +222,7 @@ export default function ImportListingsModal({ open, onClose }: { open: boolean; 
                     ))}
                   </div>
                   {!addressMapped && (
-                    <p className="text-sm mt-1.5" style={{ color: "#A3352E" }}>Street Address must be mapped to import.</p>
+                    <p className="text-sm mt-1.5" style={{ color: "var(--danger-text)" }}>Street Address must be mapped to import.</p>
                   )}
                 </div>
 

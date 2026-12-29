@@ -269,7 +269,7 @@ function WorkspaceCard({
           <button className="btn-secondary text-xs" onClick={() => setExpanded((v) => !v)}>
             {expanded ? "Collapse" : "Details"}
           </button>
-          <button className="btn-secondary text-xs" style={{ color: "#C0392B" }} onClick={onDelete}>Delete</button>
+          <button className="btn-secondary text-xs" style={{ color: "var(--danger-text)" }} onClick={onDelete}>Delete</button>
         </div>
       </div>
 

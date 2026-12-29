@@ -530,7 +530,7 @@ function AddPropertyModal({ open, onClose }: { open: boolean; onClose: () => voi
           <label className="field-label">Notes</label>
           <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {error && <p className="text-sm" style={{ color: "#C0392B" }}>{error}</p>}
+        {error && <p className="text-sm" style={{ color: "var(--danger-text)" }}>{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button className="btn-secondary" onClick={onClose}>Back</button>
           <button className="btn-primary" onClick={handleSave}>Add property</button>

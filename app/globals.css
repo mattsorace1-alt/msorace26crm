@@ -25,36 +25,70 @@
   --accent-ring: var(--accent);
   --shadow-tint: 45, 32, 14;
   --sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Semantic chip colors (status pills, activity quick-actions) and the
+     danger/delete text color — split into their own tokens (instead of
+     hardcoded hex in each class) purely so dark mode, below, can swap
+     each to a variant that stays readable on a dark surface. */
+  --chip-slate-bg: #E7EAEE; --chip-slate-text: #5B6B82;
+  --chip-blue-bg: #DCE7F5; --chip-blue-text: #2E5D91;
+  --chip-amber-bg: #F5E8D3; --chip-amber-text: #96601A;
+  --chip-emerald-bg: #DBEEE6; --chip-emerald-text: #276350;
+  --chip-red-bg: #F5DCDA; --chip-red-text: #A3352E;
+  --danger-text: #C0392B;
+  --danger-text-hover: #96281D;
 }
 
+/* Dark mode is a deliberately neutral, near-black palette (not a tinted
+   version of the light theme's cream/brown) — modeled on the dark modes
+   of Gmail/Outlook/X/Instagram: a true dark base, a clearly-stepped-up
+   surface for cards/modals, visible (not just technically-passing)
+   borders, and crisp neutral grays for secondary/tertiary text rather
+   than a muddy same-hue-as-background tint. Chip/pill colors flip from
+   solid light pastels to translucent color-on-dark, which is how those
+   same products render tags/labels at night — a bright pastel badge
+   pasted onto a near-black page reads as a light-mode bug, not a feature. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #17120D;
-    --panel: #221B14;
-    --panel-2: #2B2219;
-    --text: #F3ECE0;
-    --text-dim: #CBBEA8;
-    --text-dimmer: #9C8F78;
-    --border: #463A2B;
-    --border-soft: #352B20;
+    --bg: #121212;
+    --panel: #1E1E1E;
+    --panel-2: #292929;
+    --text: #F2F2F2;
+    --text-dim: #C9C9C9;
+    --text-dimmer: #9A9A9A;
+    --border: #3D3D3D;
+    --border-soft: #2C2C2C;
     --accent-ring: var(--accent-mint);
     --accent-rgb: 127, 230, 206;
     --shadow-tint: 0, 0, 0;
+    --chip-slate-bg: rgba(148, 163, 184, 0.18); --chip-slate-text: #CBD5E1;
+    --chip-blue-bg: rgba(59, 130, 246, 0.2); --chip-blue-text: #93C5FD;
+    --chip-amber-bg: rgba(245, 158, 11, 0.2); --chip-amber-text: #FBBF66;
+    --chip-emerald-bg: rgba(16, 185, 129, 0.2); --chip-emerald-text: #6EE7B7;
+    --chip-red-bg: rgba(239, 68, 68, 0.2); --chip-red-text: #FCA5A5;
+    --danger-text: #F87171;
+    --danger-text-hover: #FCA5A5;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #17120D;
-  --panel: #221B14;
-  --panel-2: #2B2219;
-  --text: #F3ECE0;
-  --text-dim: #CBBEA8;
-  --text-dimmer: #9C8F78;
-  --border: #463A2B;
-  --border-soft: #352B20;
+  --bg: #121212;
+  --panel: #1E1E1E;
+  --panel-2: #292929;
+  --text: #F2F2F2;
+  --text-dim: #C9C9C9;
+  --text-dimmer: #9A9A9A;
+  --border: #3D3D3D;
+  --border-soft: #2C2C2C;
   --accent-ring: var(--accent-mint);
   --accent-rgb: 127, 230, 206;
   --shadow-tint: 0, 0, 0;
+  --chip-slate-bg: rgba(148, 163, 184, 0.18); --chip-slate-text: #CBD5E1;
+  --chip-blue-bg: rgba(59, 130, 246, 0.2); --chip-blue-text: #93C5FD;
+  --chip-amber-bg: rgba(245, 158, 11, 0.2); --chip-amber-text: #FBBF66;
+  --chip-emerald-bg: rgba(16, 185, 129, 0.2); --chip-emerald-text: #6EE7B7;
+  --chip-red-bg: rgba(239, 68, 68, 0.2); --chip-red-text: #FCA5A5;
+  --danger-text: #F87171;
+  --danger-text-hover: #FCA5A5;
 }
 
 * { box-sizing: border-box; }
@@ -107,11 +141,11 @@ body {
 .btn-text:hover { color: var(--text); }
 
 .btn-danger-text {
-  color: #C0392B;
+  color: var(--danger-text);
   font-size: 13px;
   font-weight: 500;
 }
-.btn-danger-text:hover { color: #96281D; }
+.btn-danger-text:hover { color: var(--danger-text-hover); }
 
 .btn-danger {
   background: #C0392B;
@@ -147,7 +181,7 @@ body {
   cursor: auto;
 }
 .inline-cell-empty { color: var(--text-dimmer); font-style: italic; }
-.inline-link { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.inline-link { color: var(--accent-ring); text-decoration: underline; cursor: pointer; }
 
 /* In dense table rows, inline-cell stays subtle (bordered only on
    hover/focus) so a grid of them doesn't turn into a wall of boxes. But
@@ -274,21 +308,17 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 .activity-btn:hover { box-shadow: 0 2px 8px rgba(var(--shadow-tint),0.1); transform: translateY(-1px); }
 .activity-btn:active { transform: translateY(0); }
 
-.activity-btn-task { background: #F5E8D3; color: #96601A; }
-.activity-btn-task:hover { background: #EFDCB6; }
-
-.activity-btn-note { background: #E7EAEE; color: #5B6B82; }
-.activity-btn-note:hover { background: #DBDFE5; }
-
-.activity-btn-call { background: #DBEEE6; color: #276350; }
-.activity-btn-call:hover { background: #C7E6D9; }
-
-.activity-btn-email { background: #DCE7F5; color: #2E5D91; }
-.activity-btn-email:hover { background: #C9DBF0; }
+.activity-btn-task { background: var(--chip-amber-bg); color: var(--chip-amber-text); }
+.activity-btn-note { background: var(--chip-slate-bg); color: var(--chip-slate-text); }
+.activity-btn-call { background: var(--chip-emerald-bg); color: var(--chip-emerald-text); }
+.activity-btn-email { background: var(--chip-blue-bg); color: var(--chip-blue-text); }
+.activity-btn-task:hover, .activity-btn-note:hover, .activity-btn-call:hover, .activity-btn-email:hover {
+  filter: brightness(1.12);
+}
 
 .activity-btn-ai {
   background: linear-gradient(135deg, rgba(127,230,206,0.35), rgba(11,59,55,0.08));
-  color: var(--accent);
+  color: var(--accent-ring);
   border-color: rgba(127,230,206,0.6);
 }
 .activity-btn-ai:hover { background: linear-gradient(135deg, rgba(127,230,206,0.55), rgba(11,59,55,0.12)); }
@@ -383,11 +413,11 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
   border-radius: 999px;
   white-space: nowrap;
 }
-.pill-slate { background: #E7EAEE; color: #5B6B82; }
-.pill-blue { background: #DCE7F5; color: #2E5D91; }
-.pill-amber { background: #F5E8D3; color: #96601A; }
-.pill-emerald { background: #DBEEE6; color: #276350; }
-.pill-red { background: #F5DCDA; color: #A3352E; }
+.pill-slate { background: var(--chip-slate-bg); color: var(--chip-slate-text); }
+.pill-blue { background: var(--chip-blue-bg); color: var(--chip-blue-text); }
+.pill-amber { background: var(--chip-amber-bg); color: var(--chip-amber-text); }
+.pill-emerald { background: var(--chip-emerald-bg); color: var(--chip-emerald-text); }
+.pill-red { background: var(--chip-red-bg); color: var(--chip-red-text); }
 
 /* Multi-select cells (e.g. Contact Group) must wrap long pill labels onto
    their own line instead of overflowing into the neighboring column. */
@@ -510,7 +540,7 @@ tr:hover .row-actions-float { opacity: 1; pointer-events: auto; }
 .detail-grid .inline-cell:hover { background: transparent; border-bottom-color: var(--accent-mint); color: var(--accent-mint); }
 .detail-grid .inline-cell:focus {
   background: var(--panel);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-ring);
   border-radius: 5px;
   padding: 2px 6px;
   margin: -2px -6px;
