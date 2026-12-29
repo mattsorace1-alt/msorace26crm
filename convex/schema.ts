@@ -127,6 +127,10 @@ export default defineSchema({
     leaseBaseRent: v.optional(v.number()),
     leaseEscalations: v.optional(v.string()),
     leaseRenewalOptions: v.optional(v.string()),
+    // TEMP: kept one more deploy cycle so a leftover value on one real
+    // record can be stripped via a patch (see deals.fixDealAiSummary)
+    // before this field is removed from the schema for good.
+    aiSummary: v.optional(v.string()),
     createdAt: v.string(),
   })
     .index("by_stage", ["stage"])
