@@ -158,7 +158,6 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
   const [relinquishedProperty, setRelinquishedProperty] = useState("");
   const [relinquishedPrice, setRelinquishedPrice] = useState("");
   const [relinquishedCloseDate, setRelinquishedCloseDate] = useState("");
-  const [replacementProperty, setReplacementProperty] = useState("");
   const [deadline45, setDeadline45] = useState("");
   const [status, setStatus] = useState(EXCHANGE_STATUSES[0]);
   const [notes, setNotes] = useState("");
@@ -180,7 +179,6 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
     setClientContactId(null);
     setDebtAmount(""); setEstValueMin(""); setEstValueMax("");
     setRelinquishedProperty(""); setRelinquishedPrice(""); setRelinquishedCloseDate("");
-    setReplacementProperty("");
     setDeadline45(""); setStatus(EXCHANGE_STATUSES[0]); setNotes("");
     onClose();
   }
@@ -218,10 +216,6 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
             <label className="field-label">Relinquished Property (Downleg) Close Date</label>
             <input type="date" className="input" value={relinquishedCloseDate} onChange={(e) => setRelinquishedCloseDate(e.target.value)} />
           </div>
-        </div>
-        <div>
-          <label className="field-label">Replacement Property (Upleg)</label>
-          <input className="input" value={replacementProperty} onChange={(e) => setReplacementProperty(e.target.value)} placeholder='Address, or a description like "Land in Texas"' />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -270,7 +264,6 @@ function AddExchangeModal({ open, onClose, contacts }: { open: boolean; onClose:
                 relinquishedProperty: relinquishedProperty || undefined,
                 relinquishedPrice: relinquishedPrice ? Number(relinquishedPrice) : undefined,
                 relinquishedCloseDate: relinquishedCloseDate || undefined,
-                replacementProperty: replacementProperty || undefined,
                 deadline45: deadline45 || undefined,
                 status,
                 notes: notes || undefined,
