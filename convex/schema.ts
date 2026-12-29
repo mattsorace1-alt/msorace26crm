@@ -127,9 +127,6 @@ export default defineSchema({
     leaseBaseRent: v.optional(v.number()),
     leaseEscalations: v.optional(v.string()),
     leaseRenewalOptions: v.optional(v.string()),
-    // Synthesized read of this deal — same pattern as the contacts/accounts
-    // aiSummary: hand-written/refreshed on request, not auto-generated.
-    aiSummary: v.optional(v.string()),
     createdAt: v.string(),
   })
     .index("by_stage", ["stage"])

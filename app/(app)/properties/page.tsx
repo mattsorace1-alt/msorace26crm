@@ -641,22 +641,6 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
           <WorkspaceMultiSelect kind="deal" recordId={editId} />
         </div>
 
-        <div className="panel p-3" style={{ background: "var(--panel-2)" }}>
-          <div className="text-xs font-semibold mb-2" style={{ color: "var(--text-dim)" }}>
-            AI SUMMARY
-            <span className="text-xs font-normal ml-2" style={{ color: "var(--text-dimmer)" }}>
-              Synthesized from the property details, lease terms, and notes log — ask Claude to refresh it
-            </span>
-          </div>
-          <textarea
-            className="input"
-            rows={3}
-            defaultValue={deal.aiSummary ?? ""}
-            onBlur={(e) => update({ id: editId, aiSummary: e.target.value })}
-            placeholder="No AI summary yet — ask Claude to generate one"
-          />
-        </div>
-
         <div className="grid grid-cols-2 gap-3">
           <FieldR label="Property Description">
             <InlineText value={deal.property ?? ""} onCommit={(property) => update({ id: editId, property })} placeholder="—" />

@@ -153,7 +153,6 @@ export const update = mutation({
     leaseBaseRent: v.optional(v.number()),
     leaseEscalations: v.optional(v.string()),
     leaseRenewalOptions: v.optional(v.string()),
-    aiSummary: v.optional(v.string()),
   },
   handler: async (ctx, { id, ...rest }) => {
     const patch: Record<string, unknown> = { ...rest };
