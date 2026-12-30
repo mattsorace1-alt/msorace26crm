@@ -23,6 +23,7 @@ import type * as helpers from "../helpers.js";
 import type * as http from "../http.js";
 import type * as listingActivity from "../listingActivity.js";
 import type * as lists from "../lists.js";
+import type * as lois from "../lois.js";
 import type * as matching from "../matching.js";
 import type * as mcpTools from "../mcpTools.js";
 import type * as mcpWriteTools from "../mcpWriteTools.js";
@@ -56,6 +57,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   listingActivity: typeof listingActivity;
   lists: typeof lists;
+  lois: typeof lois;
   matching: typeof matching;
   mcpTools: typeof mcpTools;
   mcpWriteTools: typeof mcpWriteTools;

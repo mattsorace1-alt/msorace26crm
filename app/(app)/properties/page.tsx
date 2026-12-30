@@ -20,7 +20,7 @@ import { useColumnWidths } from "@/lib/useColumnWidths";
 import { InlineText, InlineSelect, InlineCurrency } from "@/components/InlineEdit";
 import BackLink, { withBack } from "@/components/BackLink";
 import {
-  DEAL_STAGES, LEASE_TYPES, LEASE_ESCALATION_OPTIONS, LEASE_RENEWAL_OPTIONS, DEFAULT_TENANTS, US_STATES, LISTING_INTEREST_LEVELS,
+  DEAL_STAGES, LEASE_TYPES, LEASE_ESCALATION_OPTIONS, LEASE_RENEWAL_OPTIONS, DEFAULT_TENANTS, US_STATES, LISTING_INTEREST_LEVELS, LOI_STATUSES,
 } from "@/lib/constants";
 import { useMasterList } from "@/lib/useMasterList";
 import { yearsRemaining, formatYearsRemaining } from "@/lib/dateMath";
@@ -614,6 +614,7 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
   const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
   const [quickCompanyName, setQuickCompanyName] = useState("");
   const [openContactId, setOpenContactId] = useState<Id<"contacts"> | null>(null);
+  const [underContractPromptOpen, setUnderContractPromptOpen] = useState(false);
   const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
   const companyItems = (companies ?? []).map((c) => ({ id: c._id, name: c.name }));
 
@@ -738,7 +739,18 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
 
         <div className="grid grid-cols-2 gap-3">
           <FieldR label="Stage">
-            <InlineSelect value={deal.stage ?? ""} options={DEAL_STAGES} allowCreate={false} onCommit={(stage) => update({ id: editId, stage })} />
+            <InlineSelect
+              value={deal.stage ?? ""}
+              options={DEAL_STAGES}
+              allowCreate={false}
+              onCommit={(stage) => {
+                if (stage === "Under Contract" && deal.stage !== "Under Contract") {
+                  setUnderContractPromptOpen(true);
+                } else {
+                  update({ id: editId, stage });
+                }
+              }}
+            />
           </FieldR>
         </div>
 
@@ -763,6 +775,11 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
               </FieldR>
               <FieldR label="Closing Date">
                 <input type="date" className="inline-cell" value={deal.targetClose ?? ""} onChange={(e) => update({ id: editId, targetClose: e.target.value || undefined })} />
+              </FieldR>
+            </div>
+            <div className="grid grid-cols-3 gap-3 mt-2">
+              <FieldR label="Earnest Money Deposit">
+                <InlineCurrency value={deal.earnestMoneyDeposit} onCommit={(earnestMoneyDeposit) => update({ id: editId, earnestMoneyDeposit })} />
               </FieldR>
             </div>
           </div>
@@ -849,6 +866,7 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
 
         {deal.isListing && <MatchingBuyersSection dealId={editId} />}
         {deal.isListing && <ContactsForListingSection dealId={editId} />}
+        {deal.isListing && <LoisForPropertySection dealId={editId} />}
 
         <BovsForPropertySection dealId={editId} />
 
@@ -936,9 +954,92 @@ export function EditPropertyPanel({ id: propId, onClose }: { id?: Id<"deals">; o
           </div>
         </div>
       </Modal>
+
+      <UnderContractModal
+        open={underContractPromptOpen}
+        onClose={() => setUnderContractPromptOpen(false)}
+        dealId={editId}
+        onConfirm={async (payload) => {
+          await update({ id: editId, stage: "Under Contract", ...payload });
+          setUnderContractPromptOpen(false);
+        }}
+      />
     </Modal>
     {openContactId && <ContactDetailView id={openContactId} onClose={() => setOpenContactId(null)} />}
     </>
+  );
+}
+
+// ---------- Move to Under Contract popup ----------
+// Pre-fills DD period / closing period / EMD from the deal's accepted LOI
+// (if any) since those terms are already known by the time the PSA is
+// signed — still freely editable before confirming.
+function UnderContractModal({
+  open,
+  onClose,
+  dealId,
+  onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  dealId: Id<"deals">;
+  onConfirm: (payload: { contractDate?: string; ddPeriodDays?: number; closingPeriodDays?: number; earnestMoneyDeposit?: number }) => Promise<void>;
+}) {
+  const lois = useQuery(api.lois.byDeal, open ? { dealId } : "skip");
+  const accepted = (lois ?? []).find((l) => l.status === "Accepted");
+
+  const [contractDate, setContractDate] = useState("");
+  const [ddDays, setDdDays] = useState("");
+  const [closingDays, setClosingDays] = useState("");
+  const [emd, setEmd] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setContractDate(new Date().toISOString().slice(0, 10));
+    setDdDays(accepted?.ddPeriodDays?.toString() ?? "");
+    setClosingDays(accepted?.closingPeriodDays?.toString() ?? "");
+    setEmd(accepted?.earnestMoneyDeposit?.toString() ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, accepted?._id]);
+
+  return (
+    <Modal open={open} onClose={onClose} title="Move to Under Contract">
+      <div className="space-y-3">
+        {accepted && (
+          <p className="text-sm text-slate-500">Pre-filled from the accepted LOI — adjust if the PSA changed any terms.</p>
+        )}
+        <FieldR label="Contract Date">
+          <input className="input" type="date" value={contractDate} onChange={(e) => setContractDate(e.target.value)} />
+        </FieldR>
+        <div className="grid grid-cols-2 gap-3">
+          <FieldR label="DD Period Length (Days)">
+            <input className="input" type="number" value={ddDays} onChange={(e) => setDdDays(e.target.value)} />
+          </FieldR>
+          <FieldR label="Closing Period (Days)">
+            <input className="input" type="number" value={closingDays} onChange={(e) => setClosingDays(e.target.value)} />
+          </FieldR>
+        </div>
+        <FieldR label="Earnest Money Deposit">
+          <input className="input" type="number" value={emd} onChange={(e) => setEmd(e.target.value)} />
+        </FieldR>
+        <div className="flex justify-end gap-2 pt-2">
+          <button className="btn-secondary" onClick={onClose}>Cancel</button>
+          <button
+            className="btn-primary"
+            onClick={() =>
+              onConfirm({
+                contractDate: contractDate || undefined,
+                ddPeriodDays: ddDays ? Number(ddDays) : undefined,
+                closingPeriodDays: closingDays ? Number(closingDays) : undefined,
+                earnestMoneyDeposit: emd ? Number(emd) : undefined,
+              })
+            }
+          >
+            Move to Under Contract
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -1183,6 +1284,156 @@ function BovsForPropertySection({ dealId }: { dealId: Id<"deals"> }) {
         onCancel={() => setConfirmOpen(false)}
       />
     </div>
+  );
+}
+
+// ---------- Letters of Intent tied to this listing ----------
+function LoisForPropertySection({ dealId }: { dealId: Id<"deals"> }) {
+  const rows = useQuery(api.lois.byDeal, { dealId });
+  const createLoi = useMutation(api.lois.create);
+  const updateLoi = useMutation(api.lois.update);
+  const removeLoi = useMutation(api.lois.remove);
+  const [formOpen, setFormOpen] = useState(false);
+
+  const sorted = (rows ?? []).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  return (
+    <div className="pt-3 border-t" style={{ borderColor: "var(--border-soft)" }}>
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Letters of Intent</h3>
+        <button type="button" className="btn-text text-xs whitespace-nowrap" onClick={() => setFormOpen(true)}>+ Add LOI</button>
+      </div>
+      {sorted.length === 0 && <p className="text-sm text-slate-400">No LOIs logged for this listing yet.</p>}
+      <div className="space-y-1.5">
+        {sorted.map((l) => (
+          <div key={l._id} className="panel p-2 text-sm group">
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-medium">{l.contactName || "No contact"}</div>
+              <div className="flex items-center gap-2 shrink-0">
+                <InlineSelect
+                  value={l.status}
+                  options={LOI_STATUSES}
+                  allowCreate={false}
+                  onCommit={(status) => updateLoi({ id: l._id, status })}
+                />
+                {l.status !== "Accepted" && (
+                  <button type="button" className="btn-text text-xs whitespace-nowrap" onClick={() => updateLoi({ id: l._id, status: "Accepted" })}>
+                    Accept
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="text-xs text-slate-500 mt-1">
+              {l.offerPrice != null ? `$${l.offerPrice.toLocaleString()}` : "—"}
+              {" · DD "}{l.ddPeriodDays ?? "—"}{"d · Closing "}{l.closingPeriodDays ?? "—"}{"d · EMD "}
+              {l.earnestMoneyDeposit != null ? `$${l.earnestMoneyDeposit.toLocaleString()}` : "—"}
+            </div>
+            <div className="flex items-center justify-between mt-1">
+              <div className="text-xs text-slate-400">
+                Submitted {l.submittedDate ? new Date(l.submittedDate).toLocaleDateString() : new Date(l.createdAt).toLocaleDateString()}
+              </div>
+              <button className="btn-danger-text opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeLoi({ id: l._id })}>Delete</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <LoiFormModal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        onCreate={async (payload) => { await createLoi({ dealId, ...payload }); setFormOpen(false); }}
+      />
+    </div>
+  );
+}
+
+function LoiFormModal({
+  open,
+  onClose,
+  onCreate,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreate: (payload: {
+    contactId?: Id<"contacts">;
+    offerPrice?: number;
+    earnestMoneyDeposit?: number;
+    ddPeriodDays?: number;
+    closingPeriodDays?: number;
+    submittedDate?: string;
+    notes?: string;
+  }) => Promise<void>;
+}) {
+  const contacts = useQuery(api.contacts.list);
+  const [contactId, setContactId] = useState<string | null>(null);
+  const [offerPrice, setOfferPrice] = useState("");
+  const [emd, setEmd] = useState("");
+  const [ddDays, setDdDays] = useState("");
+  const [closingDays, setClosingDays] = useState("");
+  const [submittedDate, setSubmittedDate] = useState(new Date().toISOString().slice(0, 10));
+  const [notes, setNotes] = useState("");
+  const contactItems = (contacts ?? []).map((c) => ({ id: c._id, name: c.name, sub: c.companyName }));
+
+  useEffect(() => {
+    if (!open) return;
+    setContactId(null);
+    setOfferPrice("");
+    setEmd("");
+    setDdDays("");
+    setClosingDays("");
+    setSubmittedDate(new Date().toISOString().slice(0, 10));
+    setNotes("");
+  }, [open]);
+
+  return (
+    <Modal open={open} onClose={onClose} title="New LOI">
+      <div className="space-y-3">
+        <FieldR label="Buyer Contact">
+          <EntityCombobox items={contactItems} value={contactId} onSelect={setContactId} placeholder="Search contacts..." allowCreate={false} />
+        </FieldR>
+        <div className="grid grid-cols-2 gap-3">
+          <FieldR label="Offer Price">
+            <input className="input" type="number" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} />
+          </FieldR>
+          <FieldR label="Earnest Money Deposit">
+            <input className="input" type="number" value={emd} onChange={(e) => setEmd(e.target.value)} />
+          </FieldR>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FieldR label="DD Period (Days)">
+            <input className="input" type="number" value={ddDays} onChange={(e) => setDdDays(e.target.value)} />
+          </FieldR>
+          <FieldR label="Closing Period (Days)">
+            <input className="input" type="number" value={closingDays} onChange={(e) => setClosingDays(e.target.value)} />
+          </FieldR>
+        </div>
+        <FieldR label="Submitted Date">
+          <input className="input" type="date" value={submittedDate} onChange={(e) => setSubmittedDate(e.target.value)} />
+        </FieldR>
+        <FieldR label="Notes">
+          <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </FieldR>
+        <div className="flex justify-end gap-2 pt-2">
+          <button className="btn-secondary" onClick={onClose}>Cancel</button>
+          <button
+            className="btn-primary"
+            onClick={() =>
+              onCreate({
+                contactId: contactId ? (contactId as Id<"contacts">) : undefined,
+                offerPrice: offerPrice ? Number(offerPrice) : undefined,
+                earnestMoneyDeposit: emd ? Number(emd) : undefined,
+                ddPeriodDays: ddDays ? Number(ddDays) : undefined,
+                closingPeriodDays: closingDays ? Number(closingDays) : undefined,
+                submittedDate: submittedDate || undefined,
+                notes: notes.trim() || undefined,
+              })
+            }
+          >
+            Add LOI
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

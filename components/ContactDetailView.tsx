@@ -17,7 +17,7 @@ import { InlineText, InlineLink, InlineSelect, InlineMultiSelect } from "@/compo
 import {
   ACCOUNT_CONTACT_TYPES, DEFAULT_TAGS, GEOGRAPHY_OPTIONS, BUYER_NEED_TYPES, BN_STATUSES, PROPERTY_SUBTYPES,
   EXCHANGE_STATUSES, UPX_STATUSES, TASK_PRIORITIES, LISTING_INTEREST_LEVELS, DEAL_STAGES, US_STATES,
-  LEASE_TYPES, DEFAULT_TENANTS,
+  LEASE_TYPES, DEFAULT_TENANTS, LOI_STATUSES,
 } from "@/lib/constants";
 import { dealTitle } from "@/lib/dealDisplay";
 import { useMasterList } from "@/lib/useMasterList";
@@ -81,6 +81,7 @@ export default function ContactDetailView({
 
   const ownDeals = useQuery(api.deals.byContact, { contactId: id });
   const bovs = useQuery(api.bovs.byContact, { contactId: id });
+  const lois = useQuery(api.lois.byContact, { contactId: id });
   const exchanges = useQuery(api.exchanges.byContact, { contactId: id });
   const upcoming = useQuery(api.upcomingExchanges.byContact, { contactId: id });
   const listingActivity = useQuery(api.listingActivity.byContact, { contactId: id });
@@ -330,6 +331,8 @@ export default function ContactDetailView({
       <ListingsOwnedSection here={here} deals={listingsOwned} ownDeals={ownDeals ?? []} contactId={id} accountId={contact.companyId} />
 
       <ListingActivitySection contactId={id} here={here} rows={listingActivity ?? []} allDeals={allDeals ?? []} />
+
+      <LoisSection contactId={id} here={here} rows={lois ?? []} allDeals={allDeals ?? []} />
 
       <BovsSection contactId={id} here={here} rows={bovs ?? []} ownDeals={ownDeals ?? []} />
 
@@ -990,6 +993,90 @@ function ListingActivitySection({ contactId, here, rows, allDeals }: { contactId
         );
       })}
       <Modal open={open} onClose={() => setOpen(false)} title="Log listing activity">
+        <div className="space-y-3">
+          <label className="field-label">Property</label>
+          <input className="input" placeholder="Search properties..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="max-h-40 overflow-y-auto overflow-x-hidden border rounded-md" style={{ borderColor: "var(--border)" }}>
+            {matches.map((d) => (
+              <div
+                key={d._id}
+                className={`dropdown-option ${dealId === d._id ? "dropdown-option-active" : ""}`}
+                onClick={() => setDealId(d._id)}
+              >
+                {dealTitle(d)} - {d.address}
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button className="btn-secondary" onClick={() => setOpen(false)}>Cancel</button>
+            <button
+              className="btn-primary"
+              disabled={!dealId}
+              onClick={async () => {
+                await create({ dealId: dealId as Id<"deals">, contactId });
+                setOpen(false);
+                setDealId("");
+                setSearch("");
+              }}
+            >
+              Add
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+// ---------- LOIs submitted by this contact ----------
+function LoisSection({ contactId, here, rows, allDeals }: { contactId: Id<"contacts">; here: string; rows: any[]; allDeals: any[] }) {
+  const create = useMutation(api.lois.create);
+  const update = useMutation(api.lois.update);
+  const remove = useMutation(api.lois.remove);
+  const [open, setOpen] = useState(false);
+  const [dealId, setDealId] = useState("");
+  const [search, setSearch] = useState("");
+
+  const matches = search
+    ? allDeals.filter((d) => `${d.tenant ?? ""} ${d.address ?? ""}`.toLowerCase().includes(search.toLowerCase()))
+    : allDeals;
+
+  return (
+    <div className="detail-section">
+      <SectionHeader
+        title="LOIs submitted by this contact"
+        action={<button type="button" className="btn-text text-xs whitespace-nowrap" onClick={() => setOpen(true)}>+ Add LOI</button>}
+      />
+      {rows.length === 0 && <div className="detail-empty">No LOIs logged for this contact yet.</div>}
+      {rows.map((l) => (
+        <div key={l._id} className="detail-list-item flex items-center justify-between group">
+          <div>
+            <Link href={withBack(`/properties?edit=${l.dealId}`, here)} className="n hover:underline" style={{ color: "var(--accent-ring)" }}>
+              {l.deal ? `${l.deal.title} - ${l.deal.address || ""}` : "Property"}
+            </Link>
+            <div className="text-xs text-slate-500 mt-0.5">
+              {l.offerPrice != null ? `$${l.offerPrice.toLocaleString()}` : "—"}
+              {" · DD "}{l.ddPeriodDays ?? "—"}{"d · Closing "}{l.closingPeriodDays ?? "—"}{"d · EMD "}
+              {l.earnestMoneyDeposit != null ? `$${l.earnestMoneyDeposit.toLocaleString()}` : "—"}
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              <InlineSelect
+                value={l.status}
+                options={LOI_STATUSES}
+                allowCreate={false}
+                onCommit={(status) => update({ id: l._id, status })}
+              />
+              {l.status !== "Accepted" && (
+                <button type="button" className="btn-text text-xs whitespace-nowrap" onClick={() => update({ id: l._id, status: "Accepted" })}>
+                  Accept
+                </button>
+              )}
+            </div>
+          </div>
+          <button className="btn-danger-text opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => remove({ id: l._id })}>Remove</button>
+        </div>
+      ))}
+      <Modal open={open} onClose={() => setOpen(false)} title="New LOI">
         <div className="space-y-3">
           <label className="field-label">Property</label>
           <input className="input" placeholder="Search properties..." value={search} onChange={(e) => setSearch(e.target.value)} />

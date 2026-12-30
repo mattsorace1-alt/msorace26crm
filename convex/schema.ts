@@ -129,6 +129,9 @@ export default defineSchema({
     closingPeriodDays: v.optional(v.number()),
     dueDiligenceExpiration: v.optional(v.string()),
     dueDiligenceExpirationTaskId: v.optional(v.id("tasks")),
+    // Set when a deal goes Under Contract — defaults from the accepted LOI
+    // (see convex/lois.ts) but stays freely editable afterward.
+    earnestMoneyDeposit: v.optional(v.number()),
     // Lease terms — plain editable fields, filled in by hand.
     leaseBaseRent: v.optional(v.number()),
     leaseEscalations: v.optional(v.string()),
@@ -203,6 +206,28 @@ export default defineSchema({
     .index("by_deal", ["dealId"])
     .index("by_contact", ["contactId"])
     .index("by_account", ["accountId"]),
+
+  // A buyer's submitted Letter of Intent on a listing — distinct from bovs
+  // (the broker's own opinion-of-value sent to a prospect): an loi is the
+  // buyer's actual offer, with terms. Multiple can exist per listing while
+  // it's in "Negotiating LOI"; accepting one (convex/lois.ts update) reverts
+  // any other Accepted sibling back to Submitted, carries that buyer/price
+  // onto the deal, and bumps Stage to Negotiating PSA.
+  lois: defineTable({
+    dealId: v.id("deals"),
+    contactId: v.optional(v.id("contacts")),
+    accountId: v.optional(v.id("accounts")),
+    offerPrice: v.optional(v.number()),
+    earnestMoneyDeposit: v.optional(v.number()),
+    ddPeriodDays: v.optional(v.number()),
+    closingPeriodDays: v.optional(v.number()),
+    status: v.string(), // see LOI_STATUSES in lib/constants.ts
+    submittedDate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    createdAt: v.string(),
+  })
+    .index("by_deal", ["dealId"])
+    .index("by_contact", ["contactId"]),
 
   listingActivity: defineTable({
     dealId: v.id("deals"),

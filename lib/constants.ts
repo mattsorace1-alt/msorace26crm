@@ -98,6 +98,8 @@ export const LISTING_INTEREST_LEVELS = [
   "LOI Submitted",
 ];
 
+export const LOI_STATUSES = ["Submitted", "Countered", "Accepted", "Rejected", "Withdrawn"];
+
 export const GEOGRAPHY_REGIONS = [
   "Northeast", "Mid-Atlantic", "Southeast", "Midwest", "Southwest", "West",
   "Pacific Northwest", "National",

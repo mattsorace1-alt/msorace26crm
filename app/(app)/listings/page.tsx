@@ -20,17 +20,33 @@ import { formatYearsRemaining, formatMonthsDaysUntil } from "@/lib/dateMath";
 import EmptyState from "@/components/EmptyState";
 import { ClipboardList, Users } from "lucide-react";
 
-const LISTINGS_COL_DEFAULTS = [260, 182, 156, 143, 156, 130, 104, 156, 156];
+const LISTINGS_COL_DEFAULTS = [260, 182, 100, 156, 143, 156, 130, 104, 156, 156];
 // Interest Level (an InlineSelect stretched to fill its column, like Buyer
 // Needs' Status) is the last data column here with no buffer column after
 // it — same reason that one keeps a small reserved actions width instead
 // of the floating hover-overlay used elsewhere.
 const LISTINGS_ACTIVITY_COL_DEFAULTS = [143, 156, 104, 130, 247, 104, 143, 104, 91, 143, 70];
 
+// Per-listing LOI summary for the table's LOIs column — count of LOIs still
+// in play (excludes terminal Rejected/Withdrawn), plus whether one of them
+// has been Accepted, so the badge can read "Accepted" instead of a count.
+function loiCountsByDeal(lois: any[]): Map<string, { count: number; accepted: boolean }> {
+  const map = new Map<string, { count: number; accepted: boolean }>();
+  for (const l of lois) {
+    const cur = map.get(l.dealId) ?? { count: 0, accepted: false };
+    if (l.status !== "Rejected" && l.status !== "Withdrawn") cur.count++;
+    if (l.status === "Accepted") cur.accepted = true;
+    map.set(l.dealId, cur);
+  }
+  return map;
+}
+
 export default function ListingsPage() {
   const deals = useQuery(api.deals.list);
+  const lois = useQuery(api.lois.list);
   const tenantOptions = useMasterList("tenants", []);
   const [addOpen, setAddOpen] = useState(false);
+  const loiCounts = loiCountsByDeal(lois ?? []);
   // Embedded, not a route navigation (see EditPropertyPanel) — opening a
   // listing used to jump to /properties?edit=X, a real page change, so the
   // dimmed background behind it showed the unrelated Properties list
@@ -63,6 +79,7 @@ export default function ListingsPage() {
           storageKey={`listings-${stage.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
           tenantOptions={tenantOptions}
           onOpenDeal={setOpenDealId}
+          loiCounts={loiCounts}
         />
       ))}
       {otherStageListings.length > 0 && (
@@ -72,6 +89,7 @@ export default function ListingsPage() {
           storageKey="listings-other"
           tenantOptions={tenantOptions}
           onOpenDeal={setOpenDealId}
+          loiCounts={loiCounts}
         />
       )}
 
@@ -94,15 +112,17 @@ function ListingsStageSection({
   storageKey,
   tenantOptions,
   onOpenDeal,
+  loiCounts,
 }: {
   title: string;
   rows: any[];
   storageKey: string;
   tenantOptions: string[];
   onOpenDeal: (id: Id<"deals">) => void;
+  loiCounts: Map<string, { count: number; accepted: boolean }>;
 }) {
   const update = useMutation(api.deals.update);
-  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(storageKey, LISTINGS_COL_DEFAULTS, { 5: 110 });
+  const { colWidths, widthUnit, tableWidthStyle, startResize, wrapRef } = useColumnWidths(storageKey, LISTINGS_COL_DEFAULTS, { 6: 110 });
 
   return (
     <div className="mb-10">
@@ -116,44 +136,57 @@ function ListingsStageSection({
             <tr>
               <ResizableTh index={0} onResizeStart={startResize}>Property</ResizableTh>
               <ResizableTh index={1} onResizeStart={startResize}>Tenant</ResizableTh>
-              <ResizableTh index={2} onResizeStart={startResize}>Listing Expiration</ResizableTh>
-              <ResizableTh index={3} onResizeStart={startResize}>Time Until Listing Expires</ResizableTh>
-              <ResizableTh index={4} onResizeStart={startResize}>Purchase Price</ResizableTh>
-              <ResizableTh index={5} onResizeStart={startResize}>NOI</ResizableTh>
-              <ResizableTh index={6} onResizeStart={startResize}>Cap Rate</ResizableTh>
-              <ResizableTh index={7} onResizeStart={startResize}>Lease Expiration</ResizableTh>
+              <ResizableTh index={2} onResizeStart={startResize}>LOIs</ResizableTh>
+              <ResizableTh index={3} onResizeStart={startResize}>Listing Expiration</ResizableTh>
+              <ResizableTh index={4} onResizeStart={startResize}>Time Until Listing Expires</ResizableTh>
+              <ResizableTh index={5} onResizeStart={startResize}>Purchase Price</ResizableTh>
+              <ResizableTh index={6} onResizeStart={startResize}>NOI</ResizableTh>
+              <ResizableTh index={7} onResizeStart={startResize}>Cap Rate</ResizableTh>
+              <ResizableTh index={8} onResizeStart={startResize}>Lease Expiration</ResizableTh>
               <ResizableTh index={-1}>Lease Term Remaining</ResizableTh>
             </tr>
           </thead>
           <tbody>
-            {rows.map((d) => (
-              <tr key={d._id}>
-                <td className="font-medium">
-                  <button
-                    type="button"
-                    className="hover:underline text-left"
-                    style={{ color: "var(--text)" }}
-                    onClick={() => onOpenDeal(d._id)}
-                  >
-                    {dealTitle(d)} - {d.address}
-                  </button>
-                </td>
-                <td><InlineSelect value={d.tenant ?? ""} options={tenantOptions} onCommit={(tenant) => update({ id: d._id, tenant })} createLabel="tenant" /></td>
-                <td><InlineDate value={d.listingExpiration} onCommit={(listingExpiration) => update({ id: d._id, listingExpiration })} /></td>
-                <td className="text-slate-500">{formatMonthsDaysUntil(d.listingExpiration)}</td>
-                <td>
-                  <InlineCurrency value={d.price} onCommit={(price) => update({ id: d._id, price })} />
-                </td>
-                <td>
-                  <InlineCurrency value={d.noi} onCommit={(noi) => update({ id: d._id, noi })} />
-                </td>
-                <td className="text-slate-500">{d.capRate ? `${d.capRate}%` : "—"}</td>
-                <td><InlineDate value={d.leaseExpiration} onCommit={(leaseExpiration) => update({ id: d._id, leaseExpiration })} /></td>
-                <td className="text-slate-500">{formatYearsRemaining(d.leaseExpiration)}</td>
-              </tr>
-            ))}
+            {rows.map((d) => {
+              const loiInfo = loiCounts.get(d._id);
+              return (
+                <tr key={d._id}>
+                  <td className="font-medium">
+                    <button
+                      type="button"
+                      className="hover:underline text-left"
+                      style={{ color: "var(--text)" }}
+                      onClick={() => onOpenDeal(d._id)}
+                    >
+                      {dealTitle(d)} - {d.address}
+                    </button>
+                  </td>
+                  <td><InlineSelect value={d.tenant ?? ""} options={tenantOptions} onCommit={(tenant) => update({ id: d._id, tenant })} createLabel="tenant" /></td>
+                  <td>
+                    {!loiInfo || loiInfo.count === 0 ? (
+                      <span className="text-slate-400">—</span>
+                    ) : loiInfo.accepted ? (
+                      <span className="pill pill-emerald">Accepted</span>
+                    ) : (
+                      <span className="pill pill-amber">{loiInfo.count} LOI{loiInfo.count > 1 ? "s" : ""}</span>
+                    )}
+                  </td>
+                  <td><InlineDate value={d.listingExpiration} onCommit={(listingExpiration) => update({ id: d._id, listingExpiration })} /></td>
+                  <td className="text-slate-500">{formatMonthsDaysUntil(d.listingExpiration)}</td>
+                  <td>
+                    <InlineCurrency value={d.price} onCommit={(price) => update({ id: d._id, price })} />
+                  </td>
+                  <td>
+                    <InlineCurrency value={d.noi} onCommit={(noi) => update({ id: d._id, noi })} />
+                  </td>
+                  <td className="text-slate-500">{d.capRate ? `${d.capRate}%` : "—"}</td>
+                  <td><InlineDate value={d.leaseExpiration} onCommit={(leaseExpiration) => update({ id: d._id, leaseExpiration })} /></td>
+                  <td className="text-slate-500">{formatYearsRemaining(d.leaseExpiration)}</td>
+                </tr>
+              );
+            })}
             {rows.length === 0 && (
-              <tr><td colSpan={9}><EmptyState icon={ClipboardList} message={`No listings in ${title} yet.`} /></td></tr>
+              <tr><td colSpan={10}><EmptyState icon={ClipboardList} message={`No listings in ${title} yet.`} /></td></tr>
             )}
           </tbody>
         </table>

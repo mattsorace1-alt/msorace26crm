@@ -173,6 +173,7 @@ export const update = mutation({
     contractDate: v.optional(v.string()),
     ddPeriodDays: v.optional(v.number()),
     closingPeriodDays: v.optional(v.number()),
+    earnestMoneyDeposit: v.optional(v.number()),
   },
   handler: async (ctx, { id, ...rest }) => {
     const patch: Record<string, unknown> = { ...rest };
